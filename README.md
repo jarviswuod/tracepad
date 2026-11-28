@@ -2,7 +2,7 @@
 
 Tracepad is an offline-first notes app in the style of Google Keep that keeps every version of every note. You can write without an account and without a connection: every change is stored on the device first, and older versions stay available in a history you can browse and compare.
 
-**Status:** the web app works fully offline. The server and the Android app are planned but not started; their folders hold only placeholders. See [Roadmap](#roadmap).
+**Status:** the web app works fully offline. The server is scaffolded: a Spring Boot app that creates the database schema on startup, with no endpoints yet. The Android app is planned but not started; its folder holds only a placeholder. See [Roadmap](#roadmap).
 
 - Product behavior: [docs/Tracepad-Full-Flow.md](docs/Tracepad-Full-Flow.md)
 - Data model: [docs/Tracepad-Schema.md](docs/Tracepad-Schema.md)
@@ -107,6 +107,18 @@ npm run preview
 | `npm run e2e` | Playwright end-to-end tests |
 | `npm run lint` | oxlint |
 
+### Server
+
+Needs Java 21 or newer and Docker. Maven comes from the wrapper.
+
+```bash
+docker compose up -d --build   # from the repository root
+```
+
+This starts Postgres on port 5432, Mailpit on 1025 (SMTP) with its inbox at http://localhost:8025, and the server on http://localhost:8080. On startup, Flyway runs `server/src/main/resources/db/migration/V1__init.sql`, which creates every table and index in [docs/Tracepad-Schema.md](docs/Tracepad-Schema.md) except `payments` (v2). The server has no endpoints yet, so every request gets Spring Security's default 401. The database login is `tracepad` / `tracepad`. If one of those ports is already taken on your machine, `docker compose up` fails with "port is already allocated".
+
+To run the server outside Docker against the Compose Postgres: `cd server && ./mvnw spring-boot:run`. Settings are in `server/src/main/resources/application.yaml`. Override them with `SPRING_DATASOURCE_URL`, `SPRING_DATASOURCE_USERNAME`, `SPRING_DATASOURCE_PASSWORD`, `SPRING_MAIL_HOST` and `SPRING_MAIL_PORT`.
+
 ## Testing
 
 Run the whole suite from the repository root:
@@ -115,7 +127,7 @@ Run the whole suite from the repository root:
 ./tests/run-all.sh
 ```
 
-The script first checks the repository skeleton (`tests/repo-skeleton.sh`). Then it runs every part that has a test runner and stops at the first failure. Today that is only the web app, which runs these in order:
+The script first checks the repository skeleton (`tests/repo-skeleton.sh`). Then it runs every part that has a test runner and stops at the first failure. Today that is the web app, then the server. The web app runs these in order:
 
 ```bash
 cd web
@@ -128,7 +140,9 @@ npm run e2e
 - **End-to-end tests** run on Playwright in Chromium and live in `web/e2e/`. Unless a server is already running, Playwright builds the app and serves it at http://127.0.0.1:4173 (`web/playwright.config.ts`). Because of that build, this step is the slowest.
 - **Lint** (`npm run lint`) is not part of `run-all.sh`.
 
-`server/` has no `mvnw` and `android/` has no `gradlew`, so `run-all.sh` skips both. See [tests/README.md](tests/README.md).
+- **Server tests** run with `cd server && ./mvnw verify`, which needs Docker running. `MigrationTest` starts the whole app against a Testcontainers Postgres 16 and checks that the migration created every schema table and the main indexes. `server/src/test/resources/docker-java.properties` pins Docker API version 1.44, because Docker 29 rejects the older version that Testcontainers sends by default.
+
+`android/` has no `gradlew`, so `run-all.sh` skips it. See [tests/README.md](tests/README.md).
 
 ## Architecture
 
@@ -188,7 +202,7 @@ The `conflicts` store and the sync fields on `localSyncState` exist in the schem
 - **IndexedDB through `idb`.** It is a thin, typed wrapper around the browser API with no query layer of its own. Everything that touches it is in `data/`, so it can be replaced without changing screens or rules.
 - **Device-made UUIDs** (`crypto.randomUUID()`). Each row's ID exists before any server sees it, so a retried push can be accepted only once.
 - **Outbox written now, sender later.** Queuing the outbox row in the same transaction as each change fixes the sync shape from the start. When sync is added, it only has to read and send the rows that are already there.
-- **No sync yet.** Accounts, push, pull, and conflicts depend on the server, which doesn't exist yet. Until then the app is fully usable as a single-device notes app.
+- **No sync yet.** Accounts, push, pull, and conflicts depend on server endpoints, which don't exist yet. Until then the app is fully usable as a single-device notes app.
 
 ## Repository layout
 
@@ -202,8 +216,15 @@ docs/                product flow, schema, and the original PDF
 learnings/           owner's notes
 tasks/               roadmap, per-task files, human checkpoints
 tests/               run-all.sh and the repository skeleton check
+docker-compose.yml   Postgres, Mailpit, and the server
 contract/            placeholder (fixtures/.gitkeep)
-server/              placeholder (.gitkeep)
+server/
+  pom.xml            Spring Boot 3.3, Java 21, Flyway, Testcontainers
+  mvnw               Maven wrapper
+  Dockerfile         builds the jar, runs it on a JRE image
+  src/main/java/com/tracepad/   TracepadApplication, plus empty packages from §17
+  src/main/resources/           application.yaml, db/migration/V1__init.sql
+  src/test/java/com/tracepad/   MigrationTest
 android/             placeholder (.gitkeep)
 web/
   package.json
@@ -230,7 +251,7 @@ Between phases, the owner checks the build by hand using [tasks/human-checkpoint
 
 Nothing in this section exists in the repository yet, and none of it runs from this checkout. The full ordered plan is in [tasks/roadmap.md](tasks/roadmap.md).
 
-- **Server (phase 2).** Java 21, Spring Boot with Maven, PostgreSQL, and Flyway. The planned local command is `docker compose up`, which would start Postgres, Mailpit, and the server. There is no Compose file or Maven project yet.
+- **Server (phase 2).** The scaffold and the V1 schema migration are in place (see [Server](#server)). Everything below still needs to be built on top of it.
 - **API contract.** `contract/openapi.yaml` and shared push, pull, and conflict fixtures for all three parts to test against.
 - **Accounts and sync.** Register, login, password reset, and account soft-delete. Push and pull endpoints, a web sync loop that drains the existing outbox, guest notes joining an account, conflict detection and resolution, draft sync between devices, and the server purge job.
 - **Web Push reminders,** so reminders arrive while the tab is closed.
