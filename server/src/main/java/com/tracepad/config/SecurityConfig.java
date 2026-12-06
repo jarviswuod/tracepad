@@ -11,6 +11,7 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.security.config.Customizer;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
@@ -33,7 +34,7 @@ import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.nimbusds.jose.jwk.source.ImmutableSecret;
-import com.tracepad.common.ApiError;
+import com.tracepad.common.Problems;
 
 /**
  * Stateless security: BCrypt passwords, HS256 JWT access tokens, CORS for the
@@ -59,8 +60,8 @@ public class SecurityConfig {
                         .jwt(Customizer.withDefaults())
                         .authenticationEntryPoint((req, res, ex) -> {
                             res.setStatus(401);
-                            res.setContentType(MediaType.APPLICATION_JSON_VALUE);
-                            json.writeValue(res.getOutputStream(), new ApiError("unauthorized", "Sign in again."));
+                            res.setContentType(MediaType.APPLICATION_PROBLEM_JSON_VALUE);
+                            json.writeValue(res.getOutputStream(), Problems.of(HttpStatus.UNAUTHORIZED, "unauthorized", "Sign in again."));
                         }));
         return http.build();
     }

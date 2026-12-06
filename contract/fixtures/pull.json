@@ -226,8 +226,11 @@
       },
       "response": {
         "body": {
+          "type": "about:blank",
+          "title": "Gone",
+          "status": 410,
           "code": "bookmark_too_old",
-          "message": "The bookmark is too old. Download everything again."
+          "detail": "The bookmark is too old. Download everything again."
         }
       }
     },
@@ -243,8 +246,11 @@
       },
       "response": {
         "body": {
+          "type": "about:blank",
+          "title": "Unauthorized",
+          "status": 401,
           "code": "account_deleted",
-          "message": "This account was deleted."
+          "detail": "This account was deleted."
         }
       }
     }

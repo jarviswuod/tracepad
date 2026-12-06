@@ -44,9 +44,9 @@ paths:
         '409':
           description: The email already has an account. The app offers to log in.
           content:
-            application/json:
+            application/problem+json:
               schema: { $ref: '#/components/schemas/Error' }
-              example: { code: email_in_use, message: That email already has an account. }
+              example: { type: about:blank, title: Conflict, status: 409, detail: That email already has an account., code: email_in_use }
 
   /auth/login:
     post:
@@ -74,9 +74,9 @@ paths:
         '401':
           description: Email or password is wrong.
           content:
-            application/json:
+            application/problem+json:
               schema: { $ref: '#/components/schemas/Error' }
-              example: { code: invalid_credentials, message: Email or password is wrong. }
+              example: { type: about:blank, title: Unauthorized, status: 401, detail: Email or password is wrong., code: invalid_credentials }
         '429':
           description: Too many wrong tries. Wait for Retry-After seconds.
           headers:
@@ -84,9 +84,9 @@ paths:
               description: Seconds until the next try is allowed.
               schema: { type: integer, minimum: 1 }
           content:
-            application/json:
+            application/problem+json:
               schema: { $ref: '#/components/schemas/Error' }
-              example: { code: too_many_attempts, message: Too many tries. Try again in a few minutes. }
+              example: { type: about:blank, title: Too Many Requests, status: 429, detail: Too many tries. Try again in a few minutes., code: too_many_attempts }
 
   /auth/refresh:
     post:
@@ -109,9 +109,9 @@ paths:
         '401':
           description: The refresh token is missing, expired or revoked. The app shows "Please log in again."
           content:
-            application/json:
+            application/problem+json:
               schema: { $ref: '#/components/schemas/Error' }
-              example: { code: invalid_token, message: Please log in again. }
+              example: { type: about:blank, title: Unauthorized, status: 401, detail: Please log in again., code: invalid_token }
 
   /auth/logout:
     post:
@@ -163,9 +163,9 @@ paths:
         '410':
           description: The token is unknown, expired or already used.
           content:
-            application/json:
+            application/problem+json:
               schema: { $ref: '#/components/schemas/Error' }
-              example: { code: invalid_token, message: This reset link has expired or was already used. }
+              example: { type: about:blank, title: Unauthorized, status: 401, detail: This reset link has expired or was already used., code: invalid_token }
 
   /account/delete:
     post:
@@ -192,9 +192,9 @@ paths:
         '403':
           description: The password is wrong.
           content:
-            application/json:
+            application/problem+json:
               schema: { $ref: '#/components/schemas/Error' }
-              example: { code: wrong_password, message: The password is wrong. }
+              example: { type: about:blank, title: Forbidden, status: 403, detail: The password is wrong., code: wrong_password }
 
   /sync/push:
     post:
@@ -264,9 +264,9 @@ paths:
             The bookmark is too old, for example because the tombstones it depends on are gone.
             The device downloads everything again from since=0. Pending outbox rows still upload.
           content:
-            application/json:
+            application/problem+json:
               schema: { $ref: '#/components/schemas/Error' }
-              example: { code: bookmark_too_old, message: The bookmark is too old. Download everything again. }
+              example: { type: about:blank, title: Gone, status: 410, detail: The bookmark is too old. Download everything again., code: bookmark_too_old }
 
 components:
   securitySchemes:
@@ -290,15 +290,15 @@ components:
     ValidationError:
       description: The request is malformed or a field breaks a rule (bad email, password under 8 characters).
       content:
-        application/json:
+        application/problem+json:
           schema: { $ref: '#/components/schemas/Error' }
-          example: { code: validation_failed, message: Password must be at least 8 characters. }
+          example: { type: about:blank, title: Bad Request, status: 400, detail: Password must be at least 8 characters., code: validation_failed }
     Unauthorized:
       description: The access token is missing or expired (code unauthorized), or the account was deleted (code account_deleted).
       content:
-        application/json:
+        application/problem+json:
           schema: { $ref: '#/components/schemas/Error' }
-          example: { code: unauthorized, message: Sign in again. }
+          example: { type: about:blank, title: Unauthorized, status: 401, detail: Sign in again., code: unauthorized }
 
   schemas:
     Uuid:
@@ -310,12 +310,28 @@ components:
 
     Error:
       type: object
-      required: [code, message]
+      description: |
+        Every error body is an RFC 9457 problem (Spring's `ProblemDetail`), sent as
+        `application/problem+json`. `detail` is the sentence the app shows. It never holds an
+        exception class, SQL, an email or an id.
+      required: [status, detail]
       additionalProperties: false
       properties:
+        type:
+          type: string
+          description: Always `about:blank`.
+        title:
+          type: string
+          description: The HTTP reason phrase, for example `Conflict`.
+        status:
+          type: integer
+          description: The HTTP status code.
+        detail:
+          type: string
+          description: Text that can be shown to the user.
         code:
           type: string
-          description: Stable machine-readable code.
+          description: Stable machine-readable code. Missing on errors the app does not handle, such as a 500.
           enum:
             - validation_failed
             - email_in_use
@@ -326,10 +342,6 @@ components:
             - account_deleted
             - wrong_password
             - bookmark_too_old
-        message:
-          type: string
-          description: Text that can be shown to the user.
-
     # ---- auth ----
     Platform:
       type: string

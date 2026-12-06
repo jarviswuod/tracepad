@@ -9,7 +9,10 @@ export type DeviceInfo = {
   device_name: string;
   platform: "web";
 };
-/** The server answered with an error. `code` is one of the contract's error codes. */
+/**
+ * The server answered with an error. `code` is one of the contract's error codes, and
+ * `message` is the body's `detail`, the sentence the screens show.
+ */
 export class ApiError extends Error {
   readonly status: number;
   readonly code: string;
@@ -51,10 +54,10 @@ async function toApiError(response: Response): Promise<ApiError> {
   try {
     const body = (await response.json()) as {
       code?: unknown;
-      message?: unknown;
+      detail?: unknown;
     };
     if (typeof body.code === "string") code = body.code;
-    if (typeof body.message === "string") message = body.message;
+    if (typeof body.detail === "string") message = body.detail;
   } catch {
     // A body that isn't JSON keeps the generic text.
   }

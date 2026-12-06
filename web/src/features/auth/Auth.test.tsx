@@ -125,7 +125,7 @@ describe("register screen", () => {
     replyWith(
       json(409, {
         code: "email_in_use",
-        message: "That email already has an account.",
+        detail: "That email already has an account.",
       }),
     );
     renderApp(await open(), "/register");
@@ -185,7 +185,25 @@ describe("login screen", () => {
     replyWith(
       json(401, {
         code: "invalid_credentials",
-        message: "Email or password is wrong.",
+        detail: "Email or password is wrong.",
+      }),
+    );
+    renderApp(await open());
+    const user = await fill("ada@example.com", "nope");
+    await user.click(screen.getByRole("button", { name: "Log in" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Email or password is wrong.",
+    );
+  });
+  it("reads the sentence from a problem body's detail, not from message", async () => {
+    replyWith(
+      json(401, {
+        type: "about:blank",
+        title: "Unauthorized",
+        status: 401,
+        code: "invalid_credentials",
+        detail: "Email or password is wrong.",
+        message: "old field, ignored",
       }),
     );
     renderApp(await open());
@@ -199,7 +217,7 @@ describe("login screen", () => {
     replyWith(
       json(
         429,
-        { code: "too_many_attempts", message: "x" },
+        { code: "too_many_attempts", detail: "x" },
         { "Retry-After": "300" },
       ),
     );
@@ -226,7 +244,7 @@ describe("login screen", () => {
     await setSignedInUserId(db, "someone-else");
     // Refresh at start-up is refused, then the login succeeds as a different user, which is undone.
     replyWith(
-      json(401, { code: "invalid_token", message: "x" }),
+      json(401, { code: "invalid_token", detail: "x" }),
       json(200, authBody),
       new Response(null, { status: 204 }),
     );
@@ -270,7 +288,7 @@ describe("after a reload", () => {
     await setSignedInUserId(db, "u1");
     await saveNote(db);
     replyWith(
-      json(401, { code: "invalid_token", message: "Please log in again." }),
+      json(401, { code: "invalid_token", detail: "Please log in again." }),
     );
     renderApp(db, "/home");
     expect(

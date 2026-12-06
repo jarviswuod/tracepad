@@ -49,7 +49,7 @@ describe("quiet refresh", () => {
     setAccessToken("old", 900);
     mockFetch({
       "/notes": [
-        json(401, { code: "unauthorized", message: "Sign in again." }),
+        json(401, { code: "unauthorized", detail: "Sign in again." }),
         json(200, { ok: true }),
       ],
       "/auth/refresh": [json(200, authBody("new"))],
@@ -103,7 +103,7 @@ describe("quiet refresh", () => {
     mockFetch({
       "/notes": [json(401, {})],
       "/auth/refresh": [
-        json(401, { code: "invalid_token", message: "Please log in again." }),
+        json(401, { code: "invalid_token", detail: "Please log in again." }),
       ],
     });
     const response = await apiFetch("/notes");

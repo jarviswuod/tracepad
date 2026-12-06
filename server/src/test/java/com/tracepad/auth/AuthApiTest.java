@@ -10,6 +10,7 @@ import java.util.concurrent.Future;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import org.junit.jupiter.api.Test;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -32,6 +33,10 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+
+import ch.qos.logback.classic.Logger;
+import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.core.read.ListAppender;
 
 import jakarta.servlet.http.Cookie;
 
@@ -184,7 +189,7 @@ class AuthApiTest {
         MvcResult shortPassword = register(uniqueEmail(), "short", device);
         assertThat(shortPassword.getResponse().getStatus()).isEqualTo(400);
         assertThat(bodyOf(shortPassword).get("code").asText()).isEqualTo("validation_failed");
-        assertThat(bodyOf(shortPassword).get("message").asText()).isEqualTo("Password must be at least 8 characters.");
+        assertThat(bodyOf(shortPassword).get("detail").asText()).isEqualTo("Password must be at least 8 characters.");
 
         assertThat(register("not-an-email", "correct horse", device).getResponse().getStatus()).isEqualTo(400);
         assertThat(register(uniqueEmail(), "x".repeat(73), device).getResponse().getStatus()).isEqualTo(400);
@@ -383,6 +388,100 @@ class AuthApiTest {
         mvc.perform(post("/auth/logout").cookie(new Cookie("refresh_token", laptop))).andReturn();
         assertThat(refresh(laptop).getResponse().getStatus()).isEqualTo(401);
         assertThat(refresh(phone).getResponse().getStatus()).isEqualTo(200);
+    }
+
+    // ---- error bodies are ProblemDetail ----
+
+    private static final java.util.regex.Pattern UUID_TEXT = java.util.regex.Pattern
+            .compile("[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}");
+
+    private void assertProblem(MvcResult r, int status, String code, String detail, String... forbidden)
+            throws Exception {
+        assertThat(r.getResponse().getStatus()).isEqualTo(status);
+        assertThat(r.getResponse().getContentType()).startsWith("application/problem+json");
+        JsonNode body = bodyOf(r);
+        assertThat(body.get("status").asInt()).isEqualTo(status);
+        assertThat(body.get("code").asText()).isEqualTo(code);
+        assertThat(body.get("detail").asText()).isEqualTo(detail);
+        assertThat(body.has("message")).isFalse();
+        String text = r.getResponse().getContentAsString();
+        assertThat(UUID_TEXT.matcher(text).find()).as("no id in the body").isFalse();
+        for (String f : forbidden)
+            assertThat(text).doesNotContain(f);
+    }
+
+    @Test
+    void conflictAndValidationErrorsAreProblemDetails() throws Exception {
+        String email = uniqueEmail();
+        register(email, "correct horse", UUID.randomUUID());
+        assertProblem(register(email, "correct horse", UUID.randomUUID()), 409, "email_in_use",
+                "That email already has an account.", email, "Exception", "SQL", "constraint");
+        assertProblem(register(uniqueEmail(), "short", UUID.randomUUID()), 400, "validation_failed",
+                "Password must be at least 8 characters.");
+        assertProblem(mvc.perform(json("/auth/register", "not json")).andReturn(), 400, "validation_failed",
+                "The request is not valid.", "Exception", "JSON");
+    }
+
+    @Test
+    void loginRefreshAndUnauthorizedErrorsAreProblemDetails() throws Exception {
+        String email = uniqueEmail();
+        register(email, "correct horse", UUID.randomUUID());
+        assertProblem(login(email, "wrong password", UUID.randomUUID()), 401, "invalid_credentials",
+                "Email or password is wrong.", email);
+        assertProblem(mvc.perform(post("/auth/refresh")).andReturn(), 401, "invalid_token", "Please log in again.");
+        assertProblem(mvc.perform(get("/sync/pull")).andReturn(), 401, "unauthorized", "Sign in again.");
+        for (int i = 0; i < 4; i++)
+            login(email, "wrong " + i, UUID.randomUUID());
+        assertProblem(login(email, "correct horse", UUID.randomUUID()), 429, "too_many_attempts",
+                "Too many tries. Try again in a few minutes.", email);
+    }
+
+    @Test
+    void frameworkErrorsGetAGenericProblemDetail() throws Exception {
+        MvcResult r = mvc.perform(get("/auth/login")).andReturn();
+        assertThat(r.getResponse().getStatus()).isEqualTo(405);
+        assertThat(r.getResponse().getContentType()).startsWith("application/problem+json");
+        assertThat(bodyOf(r).get("detail").asText()).isEqualTo("The request is not valid.");
+        assertThat(bodyOf(r).has("instance")).isFalse();
+    }
+
+    // ---- logs ----
+
+    @Test
+    void logsNameTheEventAndNothingSecret() throws Exception {
+        Logger root = (Logger) LoggerFactory.getLogger(Logger.ROOT_LOGGER_NAME);
+        ListAppender<ILoggingEvent> logs = new ListAppender<>();
+        logs.start();
+        root.addAppender(logs);
+        try {
+            String email = uniqueEmail();
+            UUID device = UUID.randomUUID();
+            MvcResult reg = register(email, "correct horse", device);
+            String token = refreshCookie(reg);
+            register(email, "correct horse", UUID.randomUUID());
+            register(uniqueEmail(), "correct horse", device);
+            login(email, "wrong password", UUID.randomUUID());
+            MvcResult in = login(email, "correct horse", device);
+            refresh(refreshCookie(in));
+            refresh("made-up");
+            mvc.perform(post("/auth/logout").cookie(new Cookie("refresh_token", token))).andReturn();
+            String userId = bodyOf(reg).get("user").get("id").asText();
+            String access = bodyOf(reg).get("access_token").asText();
+            String hash = jdbc.queryForObject("SELECT password_hash FROM users WHERE id = ?", String.class,
+                    UUID.fromString(userId));
+
+            assertThat(logs.list).extracting(ILoggingEvent::getFormattedMessage)
+                    .contains("register succeeded", "register rejected: email in use", "login failed",
+                            "login succeeded", "refresh succeeded", "refresh rejected", "logout");
+            for (ILoggingEvent e : logs.list) {
+                String line = e.getFormattedMessage() + " " + e.getThrowableProxy();
+                assertThat(line).doesNotContain(email, "correct horse", "wrong password", hash, token, access,
+                        userId, device.toString(), TokenService.hash(token), "made-up");
+                assertThat(UUID_TEXT.matcher(line).find()).as(line).isFalse();
+            }
+        } finally {
+            root.detachAppender(logs);
+        }
     }
 
     // ---- access to other endpoints ----

@@ -207,7 +207,11 @@ class ContractFixturesTest {
         int status = exchange.get("status").asInt();
         JsonNode response = deref(op.get("responses").get(String.valueOf(status)));
         assertThat(response).as("documented " + status + " response").isNotNull();
+        // Success bodies are application/json. Error bodies are application/problem+json.
         JsonNode responseSchema = response.at("/content/application~1json/schema");
+        if (responseSchema.isMissingNode()) {
+            responseSchema = response.at("/content/application~1problem+json/schema");
+        }
         assertThat(check(schema(responseSchema), exchange.at("/response/body"))).as("response body").isEmpty();
     }
 

@@ -53,3 +53,5 @@ logging:
   level:
     com.tracepad: INFO
     org.flywaydb: INFO
+    # Prints the database's error text, which repeats the email on a duplicate.
+    org.hibernate.engine.jdbc.spi.SqlExceptionHelper: 'OFF'

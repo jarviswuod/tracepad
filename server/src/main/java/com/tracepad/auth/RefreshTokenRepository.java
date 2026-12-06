@@ -4,48 +4,29 @@ import java.time.OffsetDateTime;
 import java.util.Optional;
 import java.util.UUID;
 
-import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.stereotype.Repository;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 
-@Repository
-class RefreshTokenRepository {
+interface RefreshTokenRepository extends JpaRepository<RefreshToken, UUID> {
 
-    record Owner(UUID userId, UUID deviceId) {
-    }
-
-    private final JdbcTemplate jdbc;
-
-    RefreshTokenRepository(JdbcTemplate jdbc) {
-        this.jdbc = jdbc;
-    }
-
-    void insert(UUID userId, UUID deviceId, String tokenHash, OffsetDateTime expiresAt) {
-        jdbc.update("""
-                INSERT INTO refresh_tokens (id, user_id, device_id, token_hash, expires_at)
-                VALUES (?, ?, ?, ?, ?)
-                """, UUID.randomUUID(), userId, deviceId, tokenHash, expiresAt);
-    }
+    Optional<RefreshToken> findByTokenHash(String tokenHash);
 
     /**
-     * Revokes a live token and returns who it belonged to. One statement, so two
-     * requests
-     * with the same token cannot both succeed.
+     * Revokes the token if it is still live and returns how many rows changed
+     * (0 or 1). One statement, so two requests with the same token cannot both
+     * get 1.
      */
-    Optional<Owner> revokeLive(String tokenHash, OffsetDateTime now) {
-        return jdbc.query("""
-                UPDATE refresh_tokens SET revoked_at = ?
-                WHERE token_hash = ? AND revoked_at IS NULL AND expires_at > ?
-                RETURNING user_id, device_id
-                """, (rs, i) -> new Owner(rs.getObject("user_id", UUID.class), rs.getObject("device_id", UUID.class)),
-                now, tokenHash, now).stream().findFirst();
-    }
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query("""
+            update RefreshToken t set t.revokedAt = :now
+            where t.tokenHash = :tokenHash and t.revokedAt is null and t.expiresAt > :now
+            """)
+    int revokeLive(@Param("tokenHash") String tokenHash, @Param("now") OffsetDateTime now);
 
-    /**
-     * Revokes the token if it is still live. A second call, or an unknown token,
-     * does nothing.
-     */
-    void revoke(String tokenHash, OffsetDateTime now) {
-        jdbc.update("UPDATE refresh_tokens SET revoked_at = ? WHERE token_hash = ? AND revoked_at IS NULL",
-                now, tokenHash);
-    }
+    /** Revokes the token if it is still not revoked. An unknown token changes nothing. */
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query("update RefreshToken t set t.revokedAt = :now where t.tokenHash = :tokenHash and t.revokedAt is null")
+    int revoke(@Param("tokenHash") String tokenHash, @Param("now") OffsetDateTime now);
 }

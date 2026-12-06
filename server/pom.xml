@@ -19,6 +19,8 @@
 
   <properties>
     <java.version>21</java.version>
+    <!-- Boot 3.3 manages 1.18.34, which cannot run on JDK 25. -->
+    <lombok.version>1.18.42</lombok.version>
     <testcontainers.version>1.20.3</testcontainers.version>
   </properties>
 
@@ -77,6 +79,12 @@
       <scope>runtime</scope>
     </dependency>
 
+    <!-- @Slf4j -->
+    <dependency>
+      <groupId>org.projectlombok</groupId>
+      <artifactId>lombok</artifactId>
+      <optional>true</optional>
+    </dependency>
     <!-- Test: Spring Boot Test -->
     <dependency>
       <groupId>org.springframework.boot</groupId>
@@ -119,9 +127,30 @@
 
   <build>
     <plugins>
+      <!-- JDK 23 and later only run annotation processors that are listed here. -->
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-compiler-plugin</artifactId>
+        <configuration>
+          <annotationProcessorPaths>
+            <path>
+              <groupId>org.projectlombok</groupId>
+              <artifactId>lombok</artifactId>
+            </path>
+          </annotationProcessorPaths>
+        </configuration>
+      </plugin>
       <plugin>
         <groupId>org.springframework.boot</groupId>
         <artifactId>spring-boot-maven-plugin</artifactId>
+        <configuration>
+          <excludes>
+            <exclude>
+              <groupId>org.projectlombok</groupId>
+              <artifactId>lombok</artifactId>
+            </exclude>
+          </excludes>
+        </configuration>
       </plugin>
     </plugins>
   </build>

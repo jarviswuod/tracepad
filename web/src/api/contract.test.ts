@@ -65,7 +65,9 @@ function deref(node: Json): Json {
 function responseSchema(op: Json, status: number): Json {
   const response = deref(op.responses[String(status)])
   if (!response) throw new Error(`${op.operationId} documents no ${status} response`)
-  return response.content['application/json'].schema
+  // Success bodies are application/json. Error bodies are application/problem+json.
+  const content = response.content['application/json'] ?? response.content['application/problem+json']
+  return content.schema
 }
 
 describe('openapi.yaml', () => {
@@ -110,7 +112,7 @@ describe('openapi.yaml', () => {
     for (const item of Object.values<Json>(spec.paths)) {
       for (const op of Object.values<Json>(item)) {
         for (const response of Object.values<Json>(op.responses)) {
-          const example = deref(response).content?.['application/json']?.example
+          const example = deref(response).content?.['application/problem+json']?.example
           if (example) examples.push(example)
         }
       }

@@ -1,48 +1,24 @@
 package com.tracepad.user;
 
-import java.time.OffsetDateTime;
 import java.util.Optional;
 import java.util.UUID;
 
-import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.stereotype.Repository;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 
-@Repository
-public class UserRepository {
-
-    public record UserRow(UUID id, String email, String passwordHash) {
-    }
-
-    private final JdbcTemplate jdbc;
-
-    public UserRepository(JdbcTemplate jdbc) {
-        this.jdbc = jdbc;
-    }
-
-    /**
-     * Inserts a user. Returns false when an active account already has this email
-     * (the unique index decides).
-     */
-    public boolean insert(UUID id, String email, String passwordHash, OffsetDateTime now) {
-        return jdbc.update("""
-                INSERT INTO users (id, email, password_hash, created_at) VALUES (?, ?, ?, ?)
-                ON CONFLICT DO NOTHING
-                """, id, email, passwordHash, now) == 1;
-    }
+/**
+ * Saving a second active account with the same email fails with a
+ * DataIntegrityViolationException. The partial unique index in Flyway decides.
+ */
+public interface UserRepository extends JpaRepository<User, UUID> {
 
     /** An active (not deleted) account with a password, by email, ignoring case. */
-    public Optional<UserRow> findActiveByEmail(String email) {
-        return jdbc.query("""
-                SELECT id, email, password_hash FROM users
-                WHERE lower(email) = lower(?) AND deleted_at IS NULL AND password_hash IS NOT NULL
-                """, (rs, i) -> new UserRow(rs.getObject("id", UUID.class), rs.getString("email"),
-                rs.getString("password_hash")), email).stream().findFirst();
-    }
+    @Query("""
+            select u from User u
+            where lower(u.email) = lower(:email) and u.deletedAt is null and u.passwordHash is not null
+            """)
+    Optional<User> findActiveByEmail(@Param("email") String email);
 
-    public Optional<UserRow> findActiveById(UUID id) {
-        return jdbc.query("""
-                SELECT id, email, password_hash FROM users WHERE id = ? AND deleted_at IS NULL
-                """, (rs, i) -> new UserRow(rs.getObject("id", UUID.class), rs.getString("email"),
-                rs.getString("password_hash")), id).stream().findFirst();
-    }
+    Optional<User> findByIdAndDeletedAtIsNull(UUID id);
 }

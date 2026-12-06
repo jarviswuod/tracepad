@@ -3,7 +3,7 @@ package com.tracepad.common;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 
-/** Thrown by services to answer with a status and an {@link ApiError}. */
+/** Thrown by services to answer with a status and an {@link org.springframework.http.ProblemDetail}. */
 public class ApiException extends RuntimeException {
     private final HttpStatus status;
     private final String code;
