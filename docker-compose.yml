@@ -1,5 +1,4 @@
 services:
-
   postgres:
     image: postgres:16-alpine
     restart: unless-stopped
@@ -21,8 +20,8 @@ services:
     image: axllent/mailpit:latest
     restart: unless-stopped
     ports:
-      - "1025:1025"   # SMTP
-      - "8025:8025"   # Web UI
+      - "1025:1025" # SMTP
+      - "8025:8025" # Web UI
     environment:
       MP_MAX_MESSAGES: 500
       MP_DATA_FILE: /data/mailpit.db
@@ -42,6 +41,8 @@ services:
       SPRING_DATASOURCE_PASSWORD: tracepad
       SPRING_MAIL_HOST: mailpit
       SPRING_MAIL_PORT: 1025
+      # Local development only. Use a long random value anywhere else.
+      TRACEPAD_JWT_SECRET: local-dev-only-secret-change-me-0123456789
     depends_on:
       postgres:
         condition: service_healthy

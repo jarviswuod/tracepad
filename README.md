@@ -2,7 +2,7 @@
 
 Tracepad is an offline-first notes app in the style of Google Keep that keeps every version of every note. You can write without an account and without a connection: every change is stored on the device first, and older versions stay available in a history you can browse and compare.
 
-**Status:** the web app works fully offline. The server is scaffolded: a Spring Boot app that creates the database schema on startup, with no endpoints yet. The Android app is planned but not started; its folder holds only a placeholder. See [Roadmap](#roadmap).
+**Status:** the web app works fully offline. The server creates the database schema on startup and has the account endpoints (register, login, refresh, logout). The web app has register and login screens. The Android app is planned but not started; its folder holds only a placeholder. See [Roadmap](#roadmap).
 
 - Product behavior: [docs/Tracepad-Full-Flow.md](docs/Tracepad-Full-Flow.md)
 - Data model: [docs/Tracepad-Schema.md](docs/Tracepad-Schema.md)
@@ -33,18 +33,18 @@ Tracepad is an offline-first notes app in the style of Google Keep that keeps ev
 
 The web app runs signed out. On the first visit it creates a device ID and stores it in the local database.
 
-| Area | What works |
-| --- | --- |
-| Notes and drafts | Create and edit text notes; drafts saved 5 seconds after the last keystroke; a version on leaving the note or on Ctrl+S |
-| Saving indicator | Filled dot while keystrokes are unsaved; hollow ring while the change waits in the outbox |
-| Board | Notes, Reminders, Archive, Trash, and per-label views; grid or list; pinned first; sort by edited, created, or custom drag order; day headings |
-| History | Timeline of versions and events, read-only old versions, word-level compare |
-| Organizing | Pin, archive, six card colors, labels created and renamed from the side nav |
-| Checklists | Convert between text and checklist, edit items, tick items |
-| Search | Case-insensitive search of the current title, body, and checklist items on each view, with an "include archived" switch |
-| Trash | Trash, restore, undo, delete forever, empty trash, 30-day cleanup on startup |
-| Reminders | One reminder per note, fired by an in-tab timer with a notice, a sound, and an optional system notification; missed reminders shown on the next open |
-| Offline shell | Service worker in production builds, with an "Update ready, reload" prompt |
+| Area             | What works                                                                                                                                           |
+| ---------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Notes and drafts | Create and edit text notes; drafts saved 5 seconds after the last keystroke; a version on leaving the note or on Ctrl+S                              |
+| Saving indicator | Filled dot while keystrokes are unsaved; hollow ring while the change waits in the outbox                                                            |
+| Board            | Notes, Reminders, Archive, Trash, and per-label views; grid or list; pinned first; sort by edited, created, or custom drag order; day headings       |
+| History          | Timeline of versions and events, read-only old versions, word-level compare                                                                          |
+| Organizing       | Pin, archive, six card colors, labels created and renamed from the side nav                                                                          |
+| Checklists       | Convert between text and checklist, edit items, tick items                                                                                           |
+| Search           | Case-insensitive search of the current title, body, and checklist items on each view, with an "include archived" switch                              |
+| Trash            | Trash, restore, undo, delete forever, empty trash, 30-day cleanup on startup                                                                         |
+| Reminders        | One reminder per note, fired by an in-tab timer with a notice, a sound, and an optional system notification; missed reminders shown on the next open |
+| Offline shell    | Service worker in production builds, with an "Update ready, reload" prompt                                                                           |
 
 Feature details:
 
@@ -97,15 +97,15 @@ npm run preview
 
 ### Scripts
 
-| Command | What it does |
-| --- | --- |
-| `npm run dev` | Vite dev server with hot reload |
-| `npm run build` | Type-check, then production build to `web/dist`, including the service worker |
-| `npm run preview` | Serve the production build |
-| `npm run typecheck` | `tsc -b` |
-| `npm test` | Vitest, one pass |
-| `npm run e2e` | Playwright end-to-end tests |
-| `npm run lint` | oxlint |
+| Command             | What it does                                                                  |
+| ------------------- | ----------------------------------------------------------------------------- |
+| `npm run dev`       | Vite dev server with hot reload                                               |
+| `npm run build`     | Type-check, then production build to `web/dist`, including the service worker |
+| `npm run preview`   | Serve the production build                                                    |
+| `npm run typecheck` | `tsc -b`                                                                      |
+| `npm test`          | Vitest, one pass                                                              |
+| `npm run e2e`       | Playwright end-to-end tests                                                   |
+| `npm run lint`      | oxlint                                                                        |
 
 ### Server
 
@@ -115,9 +115,9 @@ Needs Java 21 or newer and Docker. Maven comes from the wrapper.
 docker compose up -d --build   # from the repository root
 ```
 
-This starts Postgres on port 5432, Mailpit on 1025 (SMTP) with its inbox at http://localhost:8025, and the server on http://localhost:8080. On startup, Flyway runs `server/src/main/resources/db/migration/V1__init.sql`, which creates every table and index in [docs/Tracepad-Schema.md](docs/Tracepad-Schema.md) except `payments` (v2). The server has no endpoints yet, so every request gets Spring Security's default 401. The database login is `tracepad` / `tracepad`. If one of those ports is already taken on your machine, `docker compose up` fails with "port is already allocated".
+This starts Postgres on port 5432, Mailpit on 1025 (SMTP) with its inbox at http://localhost:8025, and the server on http://localhost:8080. On startup, Flyway runs `server/src/main/resources/db/migration/V1__init.sql`, which creates every table and index in [docs/Tracepad-Schema.md](docs/Tracepad-Schema.md) except `payments` (v2). The only endpoints so far are `POST /auth/register`, `/auth/login`, `/auth/refresh` and `/auth/logout`. Every other path answers 401. Login locks an email for 5 minutes after 5 wrong passwords (Bucket4j, in memory, so a restart clears it). Access tokens last 15 minutes. Refresh tokens last 30 days, travel in an httpOnly `refresh_token` cookie limited to `/auth`, and are stored only as a SHA-256 hash. Each refresh replaces the token. The database login is `tracepad` / `tracepad`. If one of those ports is already taken on your machine, `docker compose up` fails with "port is already allocated".
 
-To run the server outside Docker against the Compose Postgres: `cd server && ./mvnw spring-boot:run`. Settings are in `server/src/main/resources/application.yaml`. Override them with `SPRING_DATASOURCE_URL`, `SPRING_DATASOURCE_USERNAME`, `SPRING_DATASOURCE_PASSWORD`, `SPRING_MAIL_HOST` and `SPRING_MAIL_PORT`.
+To run the server outside Docker against the Compose Postgres: `cd server && ./mvnw spring-boot:run`. Settings are in `server/src/main/resources/application.yaml`. Override them with `SPRING_DATASOURCE_URL`, `SPRING_DATASOURCE_USERNAME`, `SPRING_DATASOURCE_PASSWORD`, `SPRING_MAIL_HOST` and `SPRING_MAIL_PORT`. `TRACEPAD_JWT_SECRET` (at least 32 characters) is required: the server will not start without it. `docker-compose.yml` sets a local-only value. `TRACEPAD_COOKIE_SECURE=false` drops the cookie's `Secure` flag for plain-http hosts other than localhost, and `TRACEPAD_CORS_ORIGINS` lists the web origins allowed to call the server (default `http://localhost:5173,http://localhost:4173`).
 
 ## Testing
 
@@ -140,7 +140,7 @@ npm run e2e
 - **End-to-end tests** run on Playwright in Chromium and live in `web/e2e/`. Unless a server is already running, Playwright builds the app and serves it at http://127.0.0.1:4173 (`web/playwright.config.ts`). Because of that build, this step is the slowest.
 - **Lint** (`npm run lint`) is not part of `run-all.sh`.
 
-- **Server tests** run with `cd server && ./mvnw verify`, which needs Docker running. `MigrationTest` starts the whole app against a Testcontainers Postgres 16 and checks that the migration created every schema table and the main indexes. `server/src/test/resources/docker-java.properties` pins Docker API version 1.44, because Docker 29 rejects the older version that Testcontainers sends by default.
+- **Server tests** run with `cd server && ./mvnw verify`, which needs Docker running. `AuthApiTest` covers register, login, the rate limit, refresh and logout. `MigrationTest` starts the whole app against a Testcontainers Postgres 16 and checks that the migration created every schema table and the main indexes. `server/src/test/resources/docker-java.properties` pins Docker API version 1.44, because Docker 29 rejects the older version that Testcontainers sends by default.
 
 `android/` has no `gradlew`, so `run-all.sh` skips it. See [tests/README.md](tests/README.md).
 
@@ -154,10 +154,10 @@ web/src/
   app/          shell, routes, opens the database, runs startup cleanup
   domain/       pure rules: versioning, search, trash, board order, day groups, reminders
   data/         the only code that opens IndexedDB
-  features/     screens: board, editor, history, labels, reminders, search, trash
+  features/     screens: auth, board, editor, history, labels, reminders, search, trash
   ui/           note modal, icons, side nav
   sw/           service worker, registration, update prompt
-  api/          empty
+  api/          fetch wrapper, in-memory access token, quiet refresh (set `VITE_API_URL` to change the server address, default http://localhost:8080)
   sync/         empty
 ```
 
@@ -202,7 +202,7 @@ The `conflicts` store and the sync fields on `localSyncState` exist in the schem
 - **IndexedDB through `idb`.** It is a thin, typed wrapper around the browser API with no query layer of its own. Everything that touches it is in `data/`, so it can be replaced without changing screens or rules.
 - **Device-made UUIDs** (`crypto.randomUUID()`). Each row's ID exists before any server sees it, so a retried push can be accepted only once.
 - **Outbox written now, sender later.** Queuing the outbox row in the same transaction as each change fixes the sync shape from the start. When sync is added, it only has to read and send the rows that are already there.
-- **No sync yet.** Accounts, push, pull, and conflicts depend on server endpoints, which don't exist yet. Until then the app is fully usable as a single-device notes app.
+- **Accounts without sync yet.** You can register, log in and log out at `/register` and `/login`. The access token stays in memory only. After a reload the refresh cookie gets a new one. Logging out wipes this device's notes, and warns first when changes have not synced. Push, pull and conflicts are not built, so nothing uploads yet and the "sync first" choice in that warning is not there yet.
 
 ## Repository layout
 
@@ -253,7 +253,7 @@ Nothing in this section exists in the repository yet, and none of it runs from t
 
 - **Server (phase 2).** The scaffold and the V1 schema migration are in place (see [Server](#server)). Everything below still needs to be built on top of it.
 - **API contract.** `contract/openapi.yaml` and shared push, pull, and conflict fixtures for all three parts to test against.
-- **Accounts and sync.** Register, login, password reset, and account soft-delete. Push and pull endpoints, a web sync loop that drains the existing outbox, guest notes joining an account, conflict detection and resolution, draft sync between devices, and the server purge job.
+- **Accounts and sync.** Password reset and account soft-delete. Push and pull endpoints, a web sync loop that drains the existing outbox, guest notes joining an account, conflict detection and resolution, draft sync between devices, and the server purge job.
 - **Web Push reminders,** so reminders arrive while the tab is closed.
 - **Android (phase 3).** Kotlin, Jetpack Compose, and Room, opened in Android Studio. It will have the same domain rules, tested against the shared fixtures, plus WorkManager sync and exact alarms.
 

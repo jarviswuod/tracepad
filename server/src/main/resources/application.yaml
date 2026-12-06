@@ -36,6 +36,19 @@ spring:
           starttls:
             enable: false
 
+tracepad:
+  jwt:
+    # At least 32 characters. Required: the server will not start without it.
+    secret: ${TRACEPAD_JWT_SECRET:}
+    issuer: tracepad
+    access-ttl: 15m
+  auth:
+    refresh-ttl: 30d
+    cookie-secure: ${TRACEPAD_COOKIE_SECURE:true}
+    login-max-attempts: 5
+    login-lockout: 5m
+  cors:
+    allowed-origins: ${TRACEPAD_CORS_ORIGINS:http://localhost:5173,http://localhost:4173}
 logging:
   level:
     com.tracepad: INFO
