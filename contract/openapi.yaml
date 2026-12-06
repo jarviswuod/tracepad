@@ -1,0 +1,689 @@
+openapi: 3.1.0
+info:
+  title: Tracepad API
+  version: 1.0.0
+  description: |
+    Every server endpoint that web, server and Android agree on.
+    Field names match docs/Tracepad-Schema.md. Times are ISO 8601 UTC strings.
+    Ids are UUIDs made by the device. Fixtures in contract/fixtures are validated against these schemas.
+servers:
+  - url: http://localhost:8080
+    description: Local server from docker-compose.yml
+tags:
+  - name: auth
+    description: Register, log in, refresh, log out and reset a password.
+  - name: account
+    description: Changes to the signed-in account.
+  - name: sync
+    description: Push outbox rows and pull the change log.
+
+paths:
+  /auth/register:
+    post:
+      tags: [auth]
+      operationId: register
+      security: []
+      summary: Create an account and sign in
+      description: |
+        Sends the access token in the body and sets the refresh token as an httpOnly cookie.
+        The email must be unused. The email column is unique, so a double click creates one account.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RegisterRequest' }
+      responses:
+        '201':
+          description: Account created and signed in.
+          headers:
+            Set-Cookie: { $ref: '#/components/headers/RefreshCookie' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AuthResponse' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '409':
+          description: The email already has an account. The app offers to log in.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+              example: { code: email_in_use, message: That email already has an account. }
+
+  /auth/login:
+    post:
+      tags: [auth]
+      operationId: login
+      security: []
+      summary: Sign in
+      description: |
+        The error never says whether the email or the password was wrong.
+        Many wrong tries lock the email for a few minutes (429).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/LoginRequest' }
+      responses:
+        '200':
+          description: Signed in.
+          headers:
+            Set-Cookie: { $ref: '#/components/headers/RefreshCookie' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AuthResponse' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401':
+          description: Email or password is wrong.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+              example: { code: invalid_credentials, message: Email or password is wrong. }
+        '429':
+          description: Too many wrong tries. Wait for Retry-After seconds.
+          headers:
+            Retry-After:
+              description: Seconds until the next try is allowed.
+              schema: { type: integer, minimum: 1 }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+              example: { code: too_many_attempts, message: Too many tries. Try again in a few minutes. }
+
+  /auth/refresh:
+    post:
+      tags: [auth]
+      operationId: refresh
+      summary: Get a new access token
+      description: |
+        Reads the refresh token from the httpOnly cookie. There is no request body.
+        The refresh token is replaced and a new cookie is set.
+      security:
+        - refreshCookie: []
+      responses:
+        '200':
+          description: New access token.
+          headers:
+            Set-Cookie: { $ref: '#/components/headers/RefreshCookie' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AuthResponse' }
+        '401':
+          description: The refresh token is missing, expired or revoked. The app shows "Please log in again."
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+              example: { code: invalid_token, message: Please log in again. }
+
+  /auth/logout:
+    post:
+      tags: [auth]
+      operationId: logout
+      summary: Sign out this device
+      description: Revokes this device's refresh token and clears the cookie. Repeating the call is harmless.
+      security:
+        - refreshCookie: []
+      responses:
+        '204':
+          description: Signed out.
+          headers:
+            Set-Cookie: { $ref: '#/components/headers/RefreshCookie' }
+
+  /auth/password-reset/request:
+    post:
+      tags: [auth]
+      operationId: requestPasswordReset
+      security: []
+      summary: Email a one-time reset link
+      description: Always answers 202, whether or not the email has an account, so it can't be used to find accounts.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PasswordResetRequest' }
+      responses:
+        '202':
+          description: If the email has an account, a link was sent.
+        '400': { $ref: '#/components/responses/ValidationError' }
+
+  /auth/password-reset/confirm:
+    post:
+      tags: [auth]
+      operationId: confirmPasswordReset
+      security: []
+      summary: Set a new password with the emailed token
+      description: Revokes every refresh token of the user, so every device is logged out.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PasswordResetConfirmRequest' }
+      responses:
+        '204':
+          description: Password changed. Every device is logged out.
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '410':
+          description: The token is unknown, expired or already used.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+              example: { code: invalid_token, message: This reset link has expired or was already used. }
+
+  /account/delete:
+    post:
+      tags: [account]
+      operationId: deleteAccount
+      summary: Delete the account
+      description: |
+        Asks for the password. Sets users.deleted_at and revokes every refresh token. No rows are removed.
+        Other devices get 401 account_deleted on their next sync and log out.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/DeleteAccountRequest' }
+      responses:
+        '204':
+          description: Account marked deleted.
+          headers:
+            Set-Cookie: { $ref: '#/components/headers/RefreshCookie' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403':
+          description: The password is wrong.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+              example: { code: wrong_password, message: The password is wrong. }
+
+  /sync/push:
+    post:
+      tags: [sync]
+      operationId: pushSync
+      summary: Upload pending outbox rows
+      description: |
+        Sends up to 100 outbox rows. Each row id is the idempotency key (change_log.row_id).
+        A row the server already has is not applied twice. It is answered as accepted with its original seq.
+        A row listed under `rejected` stays pending on the device and is retried.
+        `conflicts` lists conflicts the server flagged while applying this push. Each is also appended
+        to the change log as a `conflict` row, so every device receives it on its next pull.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PushRequest' }
+      responses:
+        '200':
+          description: Result for every row in the request.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PushResponse' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+
+  /sync/pull:
+    get:
+      tags: [sync]
+      operationId: pullSync
+      summary: Download change_log rows after the bookmark
+      description: |
+        Returns rows with seq greater than `since`, in seq order, at most `limit` of them.
+        When `has_more` is true, pull again with `since` set to the returned `bookmark`.
+        The device saves the bookmark only after it has applied the rows in one transaction.
+        `since=0` is a full download. Rows a device already holds may come back; applying them is harmless.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: device_id
+          in: query
+          required: true
+          description: The calling device. Updates its sync_state row.
+          schema: { type: string, format: uuid }
+        - name: since
+          in: query
+          required: true
+          description: The device's bookmark, the last change_log.seq it pulled. 0 on a new device.
+          schema: { type: integer, format: int64, minimum: 0 }
+        - name: limit
+          in: query
+          required: false
+          description: Most rows to return.
+          schema: { type: integer, minimum: 1, maximum: 500, default: 200 }
+      responses:
+        '200':
+          description: Rows after the bookmark.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PullResponse' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '410':
+          description: |
+            The bookmark is too old, for example because the tombstones it depends on are gone.
+            The device downloads everything again from since=0. Pending outbox rows still upload.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+              example: { code: bookmark_too_old, message: The bookmark is too old. Download everything again. }
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: The access token, valid about 15 minutes.
+    refreshCookie:
+      type: apiKey
+      in: cookie
+      name: refresh_token
+      description: httpOnly refresh token, valid about 30 days.
+
+  headers:
+    RefreshCookie:
+      description: "`refresh_token=...; HttpOnly; Secure; SameSite=Strict; Path=/auth`. Cleared (Max-Age=0) on logout and account delete."
+      schema: { type: string }
+
+  responses:
+    ValidationError:
+      description: The request is malformed or a field breaks a rule (bad email, password under 8 characters).
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+          example: { code: validation_failed, message: Password must be at least 8 characters. }
+    Unauthorized:
+      description: The access token is missing or expired (code unauthorized), or the account was deleted (code account_deleted).
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+          example: { code: unauthorized, message: Sign in again. }
+
+  schemas:
+    Uuid:
+      type: string
+      format: uuid
+    Timestamp:
+      type: string
+      format: date-time
+
+    Error:
+      type: object
+      required: [code, message]
+      additionalProperties: false
+      properties:
+        code:
+          type: string
+          description: Stable machine-readable code.
+          enum:
+            - validation_failed
+            - email_in_use
+            - invalid_credentials
+            - too_many_attempts
+            - invalid_token
+            - unauthorized
+            - account_deleted
+            - wrong_password
+            - bookmark_too_old
+        message:
+          type: string
+          description: Text that can be shown to the user.
+
+    # ---- auth ----
+    Platform:
+      type: string
+      enum: [web, android]
+    DeviceInfo:
+      type: object
+      required: [device_id, device_name, platform]
+      properties:
+        device_id: { $ref: '#/components/schemas/Uuid' }
+        device_name:
+          type: string
+          minLength: 1
+          description: devices.name, for example "Laptop" or "Phone".
+        platform: { $ref: '#/components/schemas/Platform' }
+    RegisterRequest:
+      allOf:
+        - $ref: '#/components/schemas/DeviceInfo'
+        - type: object
+          required: [email, password]
+          properties:
+            email: { type: string, format: email }
+            password: { type: string, minLength: 8 }
+    LoginRequest:
+      allOf:
+        - $ref: '#/components/schemas/DeviceInfo'
+        - type: object
+          required: [email, password]
+          properties:
+            email: { type: string, format: email }
+            password: { type: string, minLength: 1 }
+    User:
+      type: object
+      required: [id, email]
+      additionalProperties: false
+      properties:
+        id: { $ref: '#/components/schemas/Uuid' }
+        email: { type: string, format: email }
+    AuthResponse:
+      type: object
+      required: [access_token, expires_in, user]
+      additionalProperties: false
+      properties:
+        access_token: { type: string }
+        expires_in:
+          type: integer
+          minimum: 1
+          description: Seconds until the access token expires.
+        user: { $ref: '#/components/schemas/User' }
+    PasswordResetRequest:
+      type: object
+      required: [email]
+      additionalProperties: false
+      properties:
+        email: { type: string, format: email }
+    PasswordResetConfirmRequest:
+      type: object
+      required: [token, new_password]
+      additionalProperties: false
+      properties:
+        token: { type: string, minLength: 1 }
+        new_password: { type: string, minLength: 8 }
+    DeleteAccountRequest:
+      type: object
+      required: [password]
+      additionalProperties: false
+      properties:
+        password: { type: string, minLength: 1 }
+
+    # ---- sync envelope ----
+    EntityType:
+      type: string
+      enum: [note, version, draft, tick, conflict, history, label, note_label, reminder]
+    Op:
+      type: string
+      enum: [create, update, delete, purge]
+
+    PushRow:
+      type: object
+      description: One outbox row. `id` becomes change_log.row_id.
+      required: [id, entity_type, entity_id, op, payload, client_at]
+      additionalProperties: false
+      properties:
+        id: { $ref: '#/components/schemas/Uuid' }
+        entity_type: { $ref: '#/components/schemas/EntityType' }
+        entity_id:
+          $ref: '#/components/schemas/Uuid'
+          description: For a draft, tick, note_label or reminder, the id of its note (drafts also depend on device_id). Otherwise the row's own id.
+        op: { $ref: '#/components/schemas/Op' }
+        payload: { $ref: '#/components/schemas/Payload' }
+        client_at: { $ref: '#/components/schemas/Timestamp' }
+      allOf:
+        - $ref: '#/components/schemas/PayloadByEntityType'
+    PayloadByEntityType:
+      description: Applies to any object with entity_type, op and payload. For create and update, the payload must match the entity's schema.
+      allOf:
+        - if: { required: [entity_type, op], properties: { entity_type: { const: note }, op: { enum: [create, update] } } }
+          then: { properties: { payload: { $ref: '#/components/schemas/NotePayload' } } }
+        - if: { required: [entity_type, op], properties: { entity_type: { const: version }, op: { enum: [create, update] } } }
+          then: { properties: { payload: { $ref: '#/components/schemas/VersionPayload' } } }
+        - if: { required: [entity_type, op], properties: { entity_type: { const: draft }, op: { enum: [create, update] } } }
+          then: { properties: { payload: { $ref: '#/components/schemas/DraftPayload' } } }
+        - if: { required: [entity_type, op], properties: { entity_type: { const: tick }, op: { enum: [create, update] } } }
+          then: { properties: { payload: { $ref: '#/components/schemas/TickPayload' } } }
+        - if: { required: [entity_type, op], properties: { entity_type: { const: conflict }, op: { enum: [create, update] } } }
+          then: { properties: { payload: { $ref: '#/components/schemas/ConflictPayload' } } }
+        - if: { required: [entity_type, op], properties: { entity_type: { const: history }, op: { enum: [create, update] } } }
+          then: { properties: { payload: { $ref: '#/components/schemas/HistoryPayload' } } }
+        - if: { required: [entity_type, op], properties: { entity_type: { const: label }, op: { enum: [create, update] } } }
+          then: { properties: { payload: { $ref: '#/components/schemas/LabelPayload' } } }
+        - if: { required: [entity_type, op], properties: { entity_type: { const: note_label }, op: { enum: [create, update] } } }
+          then: { properties: { payload: { $ref: '#/components/schemas/NoteLabelPayload' } } }
+        - if: { required: [entity_type, op], properties: { entity_type: { const: reminder }, op: { enum: [create, update] } } }
+          then: { properties: { payload: { $ref: '#/components/schemas/ReminderPayload' } } }
+    Payload:
+      type: object
+      description: The row's values. Shape depends on entity_type, see the *Payload schemas. For delete and purge it may be empty.
+
+    PushRequest:
+      type: object
+      required: [device_id, rows]
+      additionalProperties: false
+      properties:
+        device_id: { $ref: '#/components/schemas/Uuid' }
+        rows:
+          type: array
+          minItems: 1
+          maxItems: 100
+          items: { $ref: '#/components/schemas/PushRow' }
+    PushAccepted:
+      type: object
+      required: [id, seq]
+      additionalProperties: false
+      properties:
+        id:
+          $ref: '#/components/schemas/Uuid'
+          description: The outbox row id. The device marks this row sent.
+        seq:
+          type: integer
+          format: int64
+          description: The change_log.seq given to the row. For a repeated row, the original seq.
+    PushRejected:
+      type: object
+      required: [id, code, message]
+      additionalProperties: false
+      properties:
+        id: { $ref: '#/components/schemas/Uuid' }
+        code:
+          type: string
+          enum: [validation_failed]
+        message: { type: string }
+    PushResponse:
+      type: object
+      required: [accepted, rejected, conflicts]
+      additionalProperties: false
+      properties:
+        accepted:
+          type: array
+          items: { $ref: '#/components/schemas/PushAccepted' }
+        rejected:
+          type: array
+          description: Rows that stay pending on the device.
+          items: { $ref: '#/components/schemas/PushRejected' }
+        conflicts:
+          type: array
+          description: Conflicts flagged by this push. Empty when none.
+          items: { $ref: '#/components/schemas/ConflictPayload' }
+
+    Change:
+      type: object
+      description: One change_log row.
+      required: [seq, row_id, device_id, entity_type, entity_id, op, payload, client_at, received_at]
+      additionalProperties: false
+      properties:
+        seq: { type: integer, format: int64, minimum: 1 }
+        row_id: { $ref: '#/components/schemas/Uuid' }
+        device_id:
+          $ref: '#/components/schemas/Uuid'
+          description: The device that pushed the row. Used for "Newer version from Phone."
+        entity_type: { $ref: '#/components/schemas/EntityType' }
+        entity_id: { $ref: '#/components/schemas/Uuid' }
+        op: { $ref: '#/components/schemas/Op' }
+        payload: { $ref: '#/components/schemas/Payload' }
+        client_at: { $ref: '#/components/schemas/Timestamp' }
+        received_at:
+          $ref: '#/components/schemas/Timestamp'
+          description: Server time. "Later wins" and the pull rule use this, never the device clock.
+      allOf:
+        - $ref: '#/components/schemas/PayloadByEntityType'
+    PullResponse:
+      type: object
+      required: [changes, bookmark, has_more]
+      additionalProperties: false
+      properties:
+        changes:
+          type: array
+          items: { $ref: '#/components/schemas/Change' }
+        bookmark:
+          type: integer
+          format: int64
+          minimum: 0
+          description: The seq of the last returned row, or `since` when there are none.
+        has_more: { type: boolean }
+
+    # ---- payloads: column names from docs/Tracepad-Schema.md ----
+    # Server-set columns (user_id, server_updated_at, versions.received_at) are not sent by devices.
+    ChecklistItem:
+      type: object
+      required: [id, text, position]
+      additionalProperties: false
+      properties:
+        id: { $ref: '#/components/schemas/Uuid' }
+        text: { type: string }
+        position: { type: number }
+    ChecklistItems:
+      type: [array, 'null']
+      items: { $ref: '#/components/schemas/ChecklistItem' }
+    NoteKind:
+      type: string
+      enum: [text, checklist]
+
+    NotePayload:
+      type: object
+      description: notes. Pin, archive, color and trash are plain fields and cut no version.
+      required: [id, current_version_id, is_pinned, is_archived, color, trashed_at, created_at, updated_at]
+      additionalProperties: false
+      properties:
+        id: { $ref: '#/components/schemas/Uuid' }
+        current_version_id:
+          oneOf: [{ $ref: '#/components/schemas/Uuid' }, { type: 'null' }]
+        is_pinned: { type: boolean }
+        is_archived: { type: boolean }
+        color: { type: [string, 'null'] }
+        trashed_at:
+          oneOf: [{ $ref: '#/components/schemas/Timestamp' }, { type: 'null' }]
+        created_at: { $ref: '#/components/schemas/Timestamp' }
+        updated_at: { $ref: '#/components/schemas/Timestamp' }
+    VersionPayload:
+      type: object
+      description: note_versions. A version is never changed, so it is only ever created.
+      required: [id, note_id, parent_version_id, device_id, kind, title, body, checklist_items, created_at]
+      additionalProperties: false
+      properties:
+        id: { $ref: '#/components/schemas/Uuid' }
+        note_id: { $ref: '#/components/schemas/Uuid' }
+        parent_version_id:
+          oneOf: [{ $ref: '#/components/schemas/Uuid' }, { type: 'null' }]
+        device_id: { $ref: '#/components/schemas/Uuid' }
+        kind: { $ref: '#/components/schemas/NoteKind' }
+        title: { type: [string, 'null'] }
+        body: { type: [string, 'null'] }
+        checklist_items: { $ref: '#/components/schemas/ChecklistItems' }
+        created_at: { $ref: '#/components/schemas/Timestamp' }
+    DraftPayload:
+      type: object
+      description: drafts. One per note and device.
+      required: [note_id, device_id, base_version_id, kind, title, body, checklist_items, updated_at]
+      additionalProperties: false
+      properties:
+        note_id: { $ref: '#/components/schemas/Uuid' }
+        device_id: { $ref: '#/components/schemas/Uuid' }
+        base_version_id:
+          oneOf: [{ $ref: '#/components/schemas/Uuid' }, { type: 'null' }]
+        kind: { $ref: '#/components/schemas/NoteKind' }
+        title: { type: [string, 'null'] }
+        body: { type: [string, 'null'] }
+        checklist_items: { $ref: '#/components/schemas/ChecklistItems' }
+        updated_at: { $ref: '#/components/schemas/Timestamp' }
+    TickPayload:
+      type: object
+      description: checklist_ticks.
+      required: [note_id, item_id, ticked, updated_at]
+      additionalProperties: false
+      properties:
+        note_id: { $ref: '#/components/schemas/Uuid' }
+        item_id: { $ref: '#/components/schemas/Uuid' }
+        ticked: { type: boolean }
+        updated_at: { $ref: '#/components/schemas/Timestamp' }
+    ConflictPayload:
+      type: object
+      description: conflicts. merged_version_id is the earlier edit, conflicting_version_id the later one.
+      required: [id, note_id, merged_version_id, conflicting_version_id, detected_at, resolved_at, chosen_version_id]
+      additionalProperties: false
+      properties:
+        id: { $ref: '#/components/schemas/Uuid' }
+        note_id: { $ref: '#/components/schemas/Uuid' }
+        merged_version_id: { $ref: '#/components/schemas/Uuid' }
+        conflicting_version_id: { $ref: '#/components/schemas/Uuid' }
+        detected_at: { $ref: '#/components/schemas/Timestamp' }
+        resolved_at:
+          oneOf: [{ $ref: '#/components/schemas/Timestamp' }, { type: 'null' }]
+        chosen_version_id:
+          oneOf: [{ $ref: '#/components/schemas/Uuid' }, { type: 'null' }]
+    HistoryPayload:
+      type: object
+      description: history_events.
+      required: [id, note_id, device_id, type, payload, occurred_at]
+      additionalProperties: false
+      properties:
+        id: { $ref: '#/components/schemas/Uuid' }
+        note_id: { $ref: '#/components/schemas/Uuid' }
+        device_id:
+          oneOf: [{ $ref: '#/components/schemas/Uuid' }, { type: 'null' }]
+        type:
+          type: string
+          enum:
+            - pinned
+            - unpinned
+            - label_added
+            - label_removed
+            - archived
+            - unarchived
+            - auto_archived
+            - trashed
+            - restored
+            - ticked
+            - unticked
+            - reminder_set
+            - reminder_changed
+            - reminder_removed
+            - conflict_resolved
+        payload: { type: [object, 'null'] }
+        occurred_at: { $ref: '#/components/schemas/Timestamp' }
+    LabelPayload:
+      type: object
+      description: labels.
+      required: [id, name, updated_at]
+      additionalProperties: false
+      properties:
+        id: { $ref: '#/components/schemas/Uuid' }
+        name: { type: string, minLength: 1 }
+        updated_at: { $ref: '#/components/schemas/Timestamp' }
+    NoteLabelPayload:
+      type: object
+      description: note_labels. is_removed lets an offline add or remove follow "later wins".
+      required: [note_id, label_id, is_removed, updated_at]
+      additionalProperties: false
+      properties:
+        note_id: { $ref: '#/components/schemas/Uuid' }
+        label_id: { $ref: '#/components/schemas/Uuid' }
+        is_removed: { type: boolean }
+        updated_at: { $ref: '#/components/schemas/Timestamp' }
+    ReminderPayload:
+      type: object
+      description: reminders. One per note.
+      required: [note_id, fire_at, repeat_interval, last_fired_at, dismissed_at, updated_at]
+      additionalProperties: false
+      properties:
+        note_id: { $ref: '#/components/schemas/Uuid' }
+        fire_at: { $ref: '#/components/schemas/Timestamp' }
+        repeat_interval:
+          type: [string, 'null']
+          description: ISO 8601 duration such as P1D. Null for a one-time reminder.
+        last_fired_at:
+          oneOf: [{ $ref: '#/components/schemas/Timestamp' }, { type: 'null' }]
+        dismissed_at:
+          oneOf: [{ $ref: '#/components/schemas/Timestamp' }, { type: 'null' }]
+        updated_at: { $ref: '#/components/schemas/Timestamp' }

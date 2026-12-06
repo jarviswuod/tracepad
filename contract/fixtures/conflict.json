@@ -1,0 +1,219 @@
+{
+  "description": "Laptop and phone both edit note N offline from version V1. The laptop reconnects first and merges (V2). The phone arrives later with V3, also built on V1, so the server flags a conflict. The laptop then pulls the conflict row. Both texts are kept.",
+  "exchanges": [
+    {
+      "name": "laptop comes online first",
+      "operation": "pushSync",
+      "status": 200,
+      "request": {
+        "body": {
+          "device_id": "11111111-1111-4111-8111-111111111111",
+          "rows": [
+            {
+              "id": "eeeeeeee-eeee-4eee-8eee-000000000021",
+              "entity_type": "version",
+              "entity_id": "bbbbbbb2-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+              "op": "create",
+              "payload": {
+                "id": "bbbbbbb2-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+                "note_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+                "parent_version_id": "bbbbbbb1-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+                "device_id": "11111111-1111-4111-8111-111111111111",
+                "kind": "text",
+                "title": "Groceries",
+                "body": "Milk\nEggs\nBread",
+                "checklist_items": null,
+                "created_at": "2025-03-03T10:00:00Z"
+              },
+              "client_at": "2025-03-03T10:00:00Z"
+            },
+            {
+              "id": "eeeeeeee-eeee-4eee-8eee-000000000022",
+              "entity_type": "note",
+              "entity_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+              "op": "update",
+              "payload": {
+                "id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+                "current_version_id": "bbbbbbb2-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+                "is_pinned": false,
+                "is_archived": false,
+                "color": null,
+                "trashed_at": null,
+                "created_at": "2025-03-01T08:00:00Z",
+                "updated_at": "2025-03-03T10:00:00Z"
+              },
+              "client_at": "2025-03-03T10:00:00Z"
+            }
+          ]
+        }
+      },
+      "response": {
+        "body": {
+          "accepted": [
+            {
+              "id": "eeeeeeee-eeee-4eee-8eee-000000000021",
+              "seq": 10
+            },
+            {
+              "id": "eeeeeeee-eeee-4eee-8eee-000000000022",
+              "seq": 11
+            }
+          ],
+          "rejected": [],
+          "conflicts": []
+        }
+      }
+    },
+    {
+      "name": "phone comes online later",
+      "operation": "pushSync",
+      "status": 200,
+      "request": {
+        "body": {
+          "device_id": "22222222-2222-4222-8222-222222222222",
+          "rows": [
+            {
+              "id": "eeeeeeee-eeee-4eee-8eee-000000000031",
+              "entity_type": "version",
+              "entity_id": "bbbbbbb3-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+              "op": "create",
+              "payload": {
+                "id": "bbbbbbb3-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+                "note_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+                "parent_version_id": "bbbbbbb1-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+                "device_id": "22222222-2222-4222-8222-222222222222",
+                "kind": "text",
+                "title": "Groceries",
+                "body": "Milk\nEggs\nTea",
+                "checklist_items": null,
+                "created_at": "2025-03-03T10:05:00Z"
+              },
+              "client_at": "2025-03-03T10:05:00Z"
+            }
+          ]
+        }
+      },
+      "response": {
+        "body": {
+          "accepted": [
+            {
+              "id": "eeeeeeee-eeee-4eee-8eee-000000000031",
+              "seq": 12
+            }
+          ],
+          "rejected": [],
+          "conflicts": [
+            {
+              "id": "12121212-1212-4212-8212-121212121212",
+              "note_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+              "merged_version_id": "bbbbbbb2-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+              "conflicting_version_id": "bbbbbbb3-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+              "detected_at": "2025-03-03T11:00:01Z",
+              "resolved_at": null,
+              "chosen_version_id": null
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "laptop pulls the conflict",
+      "operation": "pullSync",
+      "status": 200,
+      "request": {
+        "query": {
+          "device_id": "11111111-1111-4111-8111-111111111111",
+          "since": 11
+        }
+      },
+      "response": {
+        "body": {
+          "changes": [
+            {
+              "seq": 12,
+              "row_id": "eeeeeeee-eeee-4eee-8eee-000000000031",
+              "device_id": "22222222-2222-4222-8222-222222222222",
+              "entity_type": "version",
+              "entity_id": "bbbbbbb3-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+              "op": "create",
+              "payload": {
+                "id": "bbbbbbb3-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+                "note_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+                "parent_version_id": "bbbbbbb1-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+                "device_id": "22222222-2222-4222-8222-222222222222",
+                "kind": "text",
+                "title": "Groceries",
+                "body": "Milk\nEggs\nTea",
+                "checklist_items": null,
+                "created_at": "2025-03-03T10:05:00Z"
+              },
+              "client_at": "2025-03-03T10:05:00Z",
+              "received_at": "2025-03-03T11:00:01Z"
+            },
+            {
+              "seq": 13,
+              "row_id": "eeeeeeee-eeee-4eee-8eee-000000000040",
+              "device_id": "22222222-2222-4222-8222-222222222222",
+              "entity_type": "conflict",
+              "entity_id": "12121212-1212-4212-8212-121212121212",
+              "op": "create",
+              "payload": {
+                "id": "12121212-1212-4212-8212-121212121212",
+                "note_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+                "merged_version_id": "bbbbbbb2-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+                "conflicting_version_id": "bbbbbbb3-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+                "detected_at": "2025-03-03T11:00:01Z",
+                "resolved_at": null,
+                "chosen_version_id": null
+              },
+              "client_at": "2025-03-03T11:00:01Z",
+              "received_at": "2025-03-03T11:00:01Z"
+            }
+          ],
+          "bookmark": 13,
+          "has_more": false
+        }
+      }
+    },
+    {
+      "name": "later pick resolves it",
+      "operation": "pushSync",
+      "status": 200,
+      "request": {
+        "body": {
+          "device_id": "11111111-1111-4111-8111-111111111111",
+          "rows": [
+            {
+              "id": "eeeeeeee-eeee-4eee-8eee-000000000041",
+              "entity_type": "conflict",
+              "entity_id": "12121212-1212-4212-8212-121212121212",
+              "op": "update",
+              "payload": {
+                "id": "12121212-1212-4212-8212-121212121212",
+                "note_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+                "merged_version_id": "bbbbbbb2-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+                "conflicting_version_id": "bbbbbbb3-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+                "detected_at": "2025-03-03T11:00:01Z",
+                "resolved_at": "2025-03-03T12:00:00Z",
+                "chosen_version_id": "bbbbbbb3-bbbb-4bbb-8bbb-bbbbbbbbbbbb"
+              },
+              "client_at": "2025-03-03T12:00:00Z"
+            }
+          ]
+        }
+      },
+      "response": {
+        "body": {
+          "accepted": [
+            {
+              "id": "eeeeeeee-eeee-4eee-8eee-000000000041",
+              "seq": 14
+            }
+          ],
+          "rejected": [],
+          "conflicts": []
+        }
+      }
+    }
+  ]
+}
