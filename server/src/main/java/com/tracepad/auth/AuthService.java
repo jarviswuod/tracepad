@@ -66,6 +66,10 @@ class AuthService {
 
     @Transactional
     Session register(RegisterRequest req) {
+        // Eight spaces pass the length check and then fail login, which refuses a blank password.
+        if (req.password().isBlank()) {
+            throw validation("Enter a password.");
+        }
         if (req.password().getBytes(StandardCharsets.UTF_8).length > BCRYPT_MAX_BYTES) {
             throw validation("Password must be at most 72 bytes.");
         }
@@ -95,6 +99,10 @@ class AuthService {
             headers.set(HttpHeaders.RETRY_AFTER, Long.toString(locked.getAsLong()));
             throw new ApiException(HttpStatus.TOO_MANY_REQUESTS, "too_many_attempts",
                     "Too many tries. Try again in a few minutes.", headers);
+        }
+        // BCrypt compares only the first 72 bytes, so a longer password would match the shorter one.
+        if (req.password().getBytes(StandardCharsets.UTF_8).length > BCRYPT_MAX_BYTES) {
+            throw validation("Password must be at most 72 bytes.");
         }
         User user = users.findActiveByEmail(email).orElse(null);
         boolean ok = encoder.matches(req.password(), user != null ? user.getPasswordHash() : dummyHash) && user != null;
@@ -147,6 +155,8 @@ class AuthService {
     }
 
     private Session issue(User user, UUID deviceId, OffsetDateTime now) {
+        // One live refresh token per device, so a new login ends the previous one.
+        refreshTokens.revokeLiveForDevice(deviceId, now);
         String refreshToken = tokens.newRefreshToken();
         refreshTokens.save(new RefreshToken(user.getId(), deviceId, TokenService.hash(refreshToken),
                 now.plus(props.auth().refreshTtl())));

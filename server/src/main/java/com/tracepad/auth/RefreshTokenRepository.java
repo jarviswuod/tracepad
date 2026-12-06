@@ -29,4 +29,12 @@ interface RefreshTokenRepository extends JpaRepository<RefreshToken, UUID> {
     @Modifying(flushAutomatically = true, clearAutomatically = true)
     @Query("update RefreshToken t set t.revokedAt = :now where t.tokenHash = :tokenHash and t.revokedAt is null")
     int revoke(@Param("tokenHash") String tokenHash, @Param("now") OffsetDateTime now);
+
+    /**
+     * Revokes every live token for this device. Called before a new one is saved,
+     * so a second login replaces the session instead of leaving the old token usable.
+     */
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query("update RefreshToken t set t.revokedAt = :now where t.deviceId = :deviceId and t.revokedAt is null")
+    int revokeLiveForDevice(@Param("deviceId") UUID deviceId, @Param("now") OffsetDateTime now);
 }

@@ -38,9 +38,15 @@ describe("password check", () => {
       "Password must be at most 72 bytes.",
     );
   });
+  it("refuses a new password that is only spaces", () => {
+    expect(newPasswordError("        ")).toBe("Enter a password.");
+  });
   it("only needs something typed when logging in", () => {
     expect(existingPasswordError("")).not.toBeNull();
     expect(existingPasswordError("x")).toBeNull();
+    expect(existingPasswordError("a".repeat(73))).toBe(
+      "Password must be at most 72 bytes.",
+    );
   });
 });
 describe("device name", () => {

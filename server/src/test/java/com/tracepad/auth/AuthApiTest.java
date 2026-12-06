@@ -150,6 +150,24 @@ class AuthApiTest {
     }
 
     @Test
+    void registerTrimsAndLowercasesTheEmail() throws Exception {
+        String email = uniqueEmail();
+        MvcResult r = register("  " + email.toUpperCase() + "  ", "correct horse", UUID.randomUUID());
+        assertThat(r.getResponse().getStatus()).isEqualTo(201);
+        assertThat(bodyOf(r).get("user").get("email").asText()).isEqualTo(email);
+    }
+
+    @Test
+    void registerRejectsAPasswordThatIsOnlySpaces() throws Exception {
+        String email = uniqueEmail();
+        MvcResult r = register(email, "        ", UUID.randomUUID());
+        assertThat(r.getResponse().getStatus()).isEqualTo(400);
+        assertThat(bodyOf(r).get("code").asText()).isEqualTo("validation_failed");
+        assertThat(bodyOf(r).get("detail").asText()).isEqualTo("Enter a password.");
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM users WHERE email = ?", Integer.class, email)).isZero();
+    }
+
+    @Test
     void registeringTakenEmailReturns409EvenWithDifferentCase() throws Exception {
         String email = uniqueEmail();
         assertThat(register(email, "correct horse", UUID.randomUUID()).getResponse().getStatus()).isEqualTo(201);
@@ -242,6 +260,36 @@ class AuthApiTest {
                 .isEqualTo(1);
         assertThat(jdbc.queryForObject("SELECT last_seen_at > now() - interval '1 minute' FROM devices WHERE id = ?",
                 Boolean.class, device)).isTrue();
+    }
+
+    @Test
+    void loginRejectsAPasswordLongerThanBCryptReads() throws Exception {
+        String email = uniqueEmail();
+        UUID device = UUID.randomUUID();
+        String password = "a".repeat(72);
+        assertThat(register(email, password, device).getResponse().getStatus()).isEqualTo(201);
+
+        // The extra byte used to be ignored, so this different password was accepted.
+        MvcResult r = login(email, password + "b", UUID.randomUUID());
+        assertThat(r.getResponse().getStatus()).isEqualTo(400);
+        assertThat(bodyOf(r).get("detail").asText()).isEqualTo("Password must be at most 72 bytes.");
+        assertThat(r.getResponse().getCookie("refresh_token")).isNull();
+        assertThat(login(email, password, device).getResponse().getStatus()).isEqualTo(200);
+    }
+
+    @Test
+    void signingInAgainRevokesThePreviousRefreshToken() throws Exception {
+        String email = uniqueEmail();
+        UUID device = UUID.randomUUID();
+        String first = refreshCookie(register(email, "correct horse", device));
+        String second = refreshCookie(login(email, "correct horse", device));
+
+        assertThat(second).isNotEqualTo(first);
+        assertThat(refresh(first).getResponse().getStatus()).isEqualTo(401);
+        assertThat(jdbc.queryForObject(
+                "SELECT count(*) FROM refresh_tokens WHERE device_id = ? AND revoked_at IS NULL",
+                Integer.class, device)).isEqualTo(1);
+        assertThat(refresh(second).getResponse().getStatus()).isEqualTo(200);
     }
 
     @Test

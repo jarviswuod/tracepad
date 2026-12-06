@@ -1,0 +1,82 @@
+{
+  "info": {
+    "name": "Tracepad",
+    "description": "The refresh token arrives as an httpOnly cookie named refresh_token.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:8080", "type": "string" }
+  ],
+  "item": [
+    {
+      "name": "POST /auth/register",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json", "type": "text" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"ada@example.com\",\n  \"password\": \"correct-horse-battery\",\n  \"device_id\": \"b7e1c0a4-3d52-4f8e-a6c9-1d2e3f4a5b6c\",\n  \"device_name\": \"Postman\",\n  \"platform\": \"web\"\n}",
+          "options": { "raw": { "language": "json" } }
+        },
+        "url": {
+          "raw": "{{baseUrl}}/auth/register",
+          "host": ["{{baseUrl}}"],
+          "path": ["auth", "register"]
+        },
+        "description": "Creates an account and signs in. Edit email, password and device_id. A password of only spaces is rejected. Responses: 201, 400, 409, 415. See contract/postman/endpoints/post-auth-register.md."
+      }
+    },
+    {
+      "name": "POST /auth/login",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json", "type": "text" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"ada@example.com\",\n  \"password\": \"correct-horse-battery\",\n  \"device_id\": \"b7e1c0a4-3d52-4f8e-a6c9-1d2e3f4a5b6c\",\n  \"device_name\": \"Postman\",\n  \"platform\": \"web\"\n}",
+          "options": { "raw": { "language": "json" } }
+        },
+        "url": {
+          "raw": "{{baseUrl}}/auth/login",
+          "host": ["{{baseUrl}}"],
+          "path": ["auth", "login"]
+        },
+        "description": "Signs in. Edit email, password and device_id. A password over 72 bytes is rejected, and signing in again revokes this device's previous refresh token. Responses: 200, 400, 401, 415, 429. See contract/postman/endpoints/post-auth-login.md."
+      }
+    },
+    {
+      "name": "POST /auth/refresh",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Cookie", "value": "refresh_token=<refresh-token>", "type": "text", "disabled": true }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/auth/refresh",
+          "host": ["{{baseUrl}}"],
+          "path": ["auth", "refresh"]
+        },
+        "description": "No body. Reads the refresh_token cookie. Enable the Cookie header and edit its value if Postman does not send the cookie. Responses: 200, 401. See contract/postman/endpoints/post-auth-refresh.md."
+      }
+    },
+    {
+      "name": "POST /auth/logout",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Cookie", "value": "refresh_token=<refresh-token>", "type": "text", "disabled": true }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/auth/logout",
+          "host": ["{{baseUrl}}"],
+          "path": ["auth", "logout"]
+        },
+        "description": "No body. Revokes the refresh_token cookie. Enable the Cookie header and edit its value if Postman does not send the cookie. Response: 204. See contract/postman/endpoints/post-auth-logout.md."
+      }
+    }
+  ]
+}

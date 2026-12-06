@@ -13,10 +13,16 @@ export function emailError(email: string): string | null {
 export function newPasswordError(password: string): string | null {
   if (password.length < MIN_PASSWORD)
     return "Password must be at least 8 characters.";
+  // Eight spaces pass the length check, and login refuses a blank password.
+  if (password.trim() === "") return "Enter a password.";
   if (new TextEncoder().encode(password).length > MAX_PASSWORD_BYTES)
     return "Password must be at most 72 bytes.";
   return null;
 }
 export function existingPasswordError(password: string): string | null {
-  return password === "" ? "Enter your password." : null;
+  if (password === "") return "Enter your password.";
+  // The server refuses these. BCrypt would otherwise ignore everything past byte 72.
+  if (new TextEncoder().encode(password).length > MAX_PASSWORD_BYTES)
+    return "Password must be at most 72 bytes.";
+  return null;
 }

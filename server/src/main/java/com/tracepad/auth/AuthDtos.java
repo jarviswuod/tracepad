@@ -22,6 +22,10 @@ final class AuthDtos {
                         @NotNull(message = "Device id is required.") @JsonProperty("device_id") UUID deviceId,
                         @NotBlank(message = "Device name is required.") @Size(max = 100, message = "Device name is too long.") @JsonProperty("device_name") String deviceName,
                         @NotNull(message = "Platform is required.") @Pattern(regexp = "web|android", message = "Platform must be web or android.") String platform) {
+                public RegisterRequest {
+                        email = AuthDtos.trim(email);
+                        deviceName = AuthDtos.trim(deviceName);
+                }
         }
 
         record LoginRequest(
@@ -30,6 +34,15 @@ final class AuthDtos {
                         @NotNull(message = "Device id is required.") @JsonProperty("device_id") UUID deviceId,
                         @NotBlank(message = "Device name is required.") @Size(max = 100, message = "Device name is too long.") @JsonProperty("device_name") String deviceName,
                         @NotNull(message = "Platform is required.") @Pattern(regexp = "web|android", message = "Platform must be web or android.") String platform) {
+                public LoginRequest {
+                        email = AuthDtos.trim(email);
+                        deviceName = AuthDtos.trim(deviceName);
+                }
+        }
+
+        /** Validation then sees the value the service stores. Null stays null so @NotNull can report it. */
+        private static String trim(String value) {
+                return value == null ? null : value.trim();
         }
 
         record UserDto(UUID id, String email) {
