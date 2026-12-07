@@ -34,6 +34,9 @@ export function AccountMenu({ db }: { db: TracepadDatabase | null }) {
       ) : (
         <span className="account-email">{user?.email ?? "Signed in"}</span>
       )}
+      {status === "signedIn" ? (
+        <Link to="/delete-account">Delete account</Link>
+      ) : null}
       <button type="button" onClick={() => void askToLogOut()}>
         Log out
       </button>

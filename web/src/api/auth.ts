@@ -48,7 +48,7 @@ async function send(path: string, init: RequestInit): Promise<Response> {
     throw new NetworkError();
   }
 }
-async function toApiError(response: Response): Promise<ApiError> {
+export async function toApiError(response: Response): Promise<ApiError> {
   let code = "unknown";
   let message = "Something went wrong.";
   try {
@@ -118,4 +118,25 @@ export async function logoutAccount(): Promise<void> {
   } catch {
     // Offline: the device still logs out. The server token stays valid until it expires.
   }
+}
+
+/** Asks the server to email a reset link. It answers the same whether or not the email has an account. */
+export async function requestPasswordReset(email: string): Promise<void> {
+  const response = await send(
+    "/auth/password-reset/request",
+    jsonPost({ email }),
+  );
+  if (!response.ok) throw await toApiError(response);
+}
+
+/** Sets a new password with the token from the emailed link. The server then logs out every device. */
+export async function confirmPasswordReset(
+  token: string,
+  newPassword: string,
+): Promise<void> {
+  const response = await send(
+    "/auth/password-reset/confirm",
+    jsonPost({ token, new_password: newPassword }),
+  );
+  if (!response.ok) throw await toApiError(response);
 }

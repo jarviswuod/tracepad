@@ -18,6 +18,7 @@ Always write tests for the feature you're building, before or alongside the code
 ```
 
 **Done when:**
+
 - `openapi.yaml` passes a lint check.
 - Web and server tests validate every fixture against the contract.
 - `./tests/run-all.sh` exits 0.

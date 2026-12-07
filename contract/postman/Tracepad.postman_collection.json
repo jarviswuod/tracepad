@@ -77,6 +77,67 @@
         },
         "description": "No body. Revokes the refresh_token cookie. Enable the Cookie header and edit its value if Postman does not send the cookie. Response: 204. See contract/postman/endpoints/post-auth-logout.md."
       }
+    },
+    {
+      "name": "POST /auth/password-reset/request",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json", "type": "text" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"ada@example.com\"\n}",
+          "options": { "raw": { "language": "json" } }
+        },
+        "url": {
+          "raw": "{{baseUrl}}/auth/password-reset/request",
+          "host": ["{{baseUrl}}"],
+          "path": ["auth", "password-reset", "request"]
+        },
+        "description": "Emails a one-time reset link. Always 202, whether or not the email has an account. Locally the email is in Mailpit at http://localhost:8025. Responses: 202, 400, 415. See contract/postman/endpoints/post-auth-password-reset-request.md."
+      }
+    },
+    {
+      "name": "POST /auth/password-reset/confirm",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json", "type": "text" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"token\": \"<token-from-the-email-link>\",\n  \"new_password\": \"a-new-correct-horse\"\n}",
+          "options": { "raw": { "language": "json" } }
+        },
+        "url": {
+          "raw": "{{baseUrl}}/auth/password-reset/confirm",
+          "host": ["{{baseUrl}}"],
+          "path": ["auth", "password-reset", "confirm"]
+        },
+        "description": "Sets a new password with the emailed token. The token works once, and every device is logged out. Responses: 204, 400, 410, 415. See contract/postman/endpoints/post-auth-password-reset-confirm.md."
+      }
+    },
+    {
+      "name": "POST /account/delete",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json", "type": "text" },
+          { "key": "Authorization", "value": "Bearer <access-token>", "type": "text" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"password\": \"correct-horse-battery\"\n}",
+          "options": { "raw": { "language": "json" } }
+        },
+        "url": {
+          "raw": "{{baseUrl}}/account/delete",
+          "host": ["{{baseUrl}}"],
+          "path": ["account", "delete"]
+        },
+        "description": "Soft-deletes the signed-in account after asking for the password. Edit the Authorization header with your access token. Responses: 204, 400, 401, 403, 415. See contract/postman/endpoints/post-account-delete.md."
+      }
     }
   ]
 }

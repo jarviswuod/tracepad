@@ -133,7 +133,10 @@ paths:
       operationId: requestPasswordReset
       security: []
       summary: Email a one-time reset link
-      description: Always answers 202, whether or not the email has an account, so it can't be used to find accounts.
+      description: |
+        Always answers 202, whether or not the email has an account, so it can't be used to find accounts.
+        When the email has an account, a link to the web app's `/reset-password?token=...` is emailed.
+        The link works once and expires after an hour. Only a hash of the token is stored.
       requestBody:
         required: true
         content:
@@ -165,7 +168,7 @@ paths:
           content:
             application/problem+json:
               schema: { $ref: '#/components/schemas/Error' }
-              example: { type: about:blank, title: Unauthorized, status: 401, detail: This reset link has expired or was already used., code: invalid_token }
+              example: { type: about:blank, title: Gone, status: 410, detail: This reset link has expired or was already used., code: invalid_token }
 
   /account/delete:
     post:

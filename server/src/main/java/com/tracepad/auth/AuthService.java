@@ -10,12 +10,15 @@ import java.util.UUID;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
+import org.springframework.mail.MailException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.tracepad.auth.AuthDtos.AuthResponse;
 import com.tracepad.auth.AuthDtos.LoginRequest;
+import com.tracepad.auth.AuthDtos.PasswordResetConfirmRequest;
+import com.tracepad.auth.AuthDtos.PasswordResetRequest;
 import com.tracepad.auth.AuthDtos.RegisterRequest;
 import com.tracepad.auth.AuthDtos.Session;
 import com.tracepad.auth.AuthDtos.UserDto;
@@ -44,6 +47,8 @@ class AuthService {
     private final PasswordEncoder encoder;
     private final TracepadProperties props;
     private final Clock clock;
+    private final PasswordResetTokenRepository resetTokens;
+    private final PasswordResetMailer mailer;
     /**
      * Checked when the email is unknown, so a miss takes as long as a wrong
      * password.
@@ -52,7 +57,8 @@ class AuthService {
 
     AuthService(UserRepository users, DeviceRepository devices, RefreshTokenRepository refreshTokens,
             TokenService tokens, LoginRateLimiter limiter, PasswordEncoder encoder,
-            TracepadProperties props, Clock clock) {
+            TracepadProperties props, Clock clock, PasswordResetTokenRepository resetTokens,
+            PasswordResetMailer mailer) {
         this.users = users;
         this.devices = devices;
         this.refreshTokens = refreshTokens;
@@ -61,6 +67,8 @@ class AuthService {
         this.encoder = encoder;
         this.props = props;
         this.clock = clock;
+        this.resetTokens = resetTokens;
+        this.mailer = mailer;
         this.dummyHash = encoder.encode("not-a-real-password");
     }
 
@@ -143,6 +151,54 @@ class AuthService {
         if (refreshToken != null)
             refreshTokens.revoke(TokenService.hash(refreshToken), now());
         log.info("logout");
+    }
+
+    /**
+     * Emails a one-time link when the email has an account. Says nothing either way,
+     * so the answer can't be used to find accounts.
+     */
+    @Transactional
+    void requestPasswordReset(PasswordResetRequest req) {
+        User user = users.findActiveByEmail(normalize(req.email())).orElse(null);
+        if (user == null) {
+            log.info("password reset requested: no account");
+            return;
+        }
+        String token = tokens.newRefreshToken();
+        resetTokens.save(new PasswordResetToken(TokenService.hash(token), user.getId(),
+                now().plus(props.auth().resetTtl())));
+        try {
+            mailer.send(user.getEmail(), token);
+            log.info("password reset email sent");
+        } catch (MailException e) {
+            // The type only. The message can hold the address.
+            log.warn("password reset email failed: {}", e.getClass().getName());
+        }
+    }
+
+    /** Sets the new password with a link that works once, then logs out every device. */
+    @Transactional
+    void confirmPasswordReset(PasswordResetConfirmRequest req) {
+        // Checked first, so a rejected password doesn't use up the link.
+        if (req.newPassword().isBlank()) {
+            throw validation("Enter a password.");
+        }
+        if (req.newPassword().getBytes(StandardCharsets.UTF_8).length > BCRYPT_MAX_BYTES) {
+            throw validation("Password must be at most 72 bytes.");
+        }
+        OffsetDateTime now = now();
+        String hash = TokenService.hash(req.token().trim());
+        PasswordResetToken token = resetTokens.findByTokenHash(hash).orElse(null);
+        // The update decides: only one of two requests with the same link changes a row.
+        if (token == null || resetTokens.use(hash, now) != 1
+                || users.updatePasswordHash(token.getUserId(), encoder.encode(req.newPassword())) != 1) {
+            log.warn("password reset rejected");
+            // The exception rolls back, so a link for a deleted account isn't used up.
+            throw new ApiException(HttpStatus.GONE, "invalid_token", "This reset link has expired or was already used.");
+        }
+        resetTokens.useAllForUser(token.getUserId(), now);
+        refreshTokens.revokeAllForUser(token.getUserId(), now);
+        log.info("password reset succeeded");
     }
 
     private Session startSession(User user, UUID deviceId, String deviceName, String platform, OffsetDateTime now) {

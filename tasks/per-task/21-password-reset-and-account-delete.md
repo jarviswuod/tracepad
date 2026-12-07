@@ -18,6 +18,7 @@ Always write tests for the feature you're building, before or alongside the code
 ```
 
 **Done when:**
+
 - Server tests: the reset email is sent, a token works once, an expired token fails, a reset revokes sessions; deleting soft-deletes and revokes.
 - Web tests for both screens.
 - `./tests/run-all.sh` exits 0.

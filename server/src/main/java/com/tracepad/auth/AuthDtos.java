@@ -40,7 +40,22 @@ final class AuthDtos {
                 }
         }
 
-        /** Validation then sees the value the service stores. Null stays null so @NotNull can report it. */
+        record PasswordResetRequest(
+                        @NotBlank(message = "Enter an email address.") @Size(max = 254, message = "That email is too long.") @Pattern(regexp = EMAIL_PATTERN, message = "Enter a valid email address.") String email) {
+                public PasswordResetRequest {
+                        email = AuthDtos.trim(email);
+                }
+        }
+
+        record PasswordResetConfirmRequest(
+                        @NotBlank(message = "The reset link is not complete.") String token,
+                        @NotNull(message = "Enter a password.") @Size(min = 8, message = "Password must be at least 8 characters.") @JsonProperty("new_password") String newPassword) {
+        }
+
+        /**
+         * Validation then sees the value the service stores. Null stays null
+         * so @NotNull can report it.
+         */
         private static String trim(String value) {
                 return value == null ? null : value.trim();
         }

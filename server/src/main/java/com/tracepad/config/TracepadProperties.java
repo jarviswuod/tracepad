@@ -8,7 +8,7 @@ import org.springframework.boot.context.properties.bind.DefaultValue;
 
 /** Settings under `tracepad.*` in application.yaml. */
 @ConfigurationProperties("tracepad")
-public record TracepadProperties(Jwt jwt, Auth auth, Cors cors) {
+public record TracepadProperties(Jwt jwt, Auth auth, Cors cors, @DefaultValue Mail mail) {
 
         /** `secret` must be at least 32 bytes. Set it with TRACEPAD_JWT_SECRET. */
         public record Jwt(
@@ -21,7 +21,13 @@ public record TracepadProperties(Jwt jwt, Auth auth, Cors cors) {
                         @DefaultValue("30d") Duration refreshTtl,
                         @DefaultValue("true") boolean cookieSecure,
                         @DefaultValue("5") int loginMaxAttempts,
-                        @DefaultValue("5m") Duration loginLockout) {
+                        @DefaultValue("5m") Duration loginLockout,
+                        @DefaultValue("1h") Duration resetTtl) {
+        }
+        /** `webBaseUrl` is where the web app runs. The reset link in the email points there. */
+        public record Mail(
+                        @DefaultValue("no-reply@tracepad.local") String from,
+                        @DefaultValue("http://localhost:5173") String webBaseUrl) {
         }
 
         public record Cors(@DefaultValue({ "http://localhost:5173",

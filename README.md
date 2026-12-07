@@ -2,7 +2,7 @@
 
 Tracepad is an offline-first notes app in the style of Google Keep that keeps every version of every note. You can write without an account and without a connection: every change is stored on the device first, and older versions stay available in a history you can browse and compare.
 
-**Status:** the web app works fully offline. The server creates the database schema on startup and has the account endpoints (register, login, refresh, logout). The web app has register and login screens. The Android app is planned but not started; its folder holds only a placeholder. See [Roadmap](#roadmap).
+**Status:** the web app works fully offline. The server creates the database schema on startup and has the account endpoints (register, login, refresh, logout, password reset, delete account). The web app has register, login, forgot-password, reset-password and delete-account screens. The Android app is planned but not started; its folder holds only a placeholder. See [Roadmap](#roadmap).
 
 - Product behavior: [docs/Tracepad-Full-Flow.md](docs/Tracepad-Full-Flow.md)
 - Data model: [docs/Tracepad-Schema.md](docs/Tracepad-Schema.md)
@@ -115,12 +115,12 @@ Needs Java 21 or newer and Docker. Maven comes from the wrapper.
 docker compose up -d --build   # from the repository root
 ```
 
-This starts Postgres on port 5432, Mailpit on 1025 (SMTP) with its inbox at http://localhost:8025, and the server on http://localhost:8080. On startup, Flyway runs `server/src/main/resources/db/migration/V1__init.sql`, which creates every table and index in [docs/Tracepad-Schema.md](docs/Tracepad-Schema.md) except `payments` (v2). The only endpoints so far are `POST /auth/register`, `/auth/login`, `/auth/refresh` and `/auth/logout`. Every other path answers 401. Login locks an email for 5 minutes after 5 wrong passwords (Bucket4j, in memory, so a restart clears it). Access tokens last 15 minutes. Refresh tokens last 30 days, travel in an httpOnly `refresh_token` cookie limited to `/auth`, and are stored only as a SHA-256 hash. Each refresh replaces the token, and signing in again on a device revokes that device's previous refresh token. The database login is `tracepad` / `tracepad`. If one of those ports is already taken on your machine, `docker compose up` fails with "port is already allocated".
+This starts Postgres on port 5432, Mailpit on 1025 (SMTP) with its inbox at http://localhost:8025, and the server on http://localhost:8080. On startup, Flyway runs `server/src/main/resources/db/migration/V1__init.sql`, which creates every table and index in [docs/Tracepad-Schema.md](docs/Tracepad-Schema.md) except `payments` (v2). The only endpoints so far are `POST /auth/register`, `/auth/login`, `/auth/refresh`, `/auth/logout`, `/auth/password-reset/request`, `/auth/password-reset/confirm` and `/account/delete`. The reset request emails a one-time link (open Mailpit at http://localhost:8025 to read it). The link works once and expires after 1 hour, and only its SHA-256 hash is stored. Setting a new password revokes every refresh token. Deleting an account asks for the password, sets `users.deleted_at` (the row stays) and revokes every refresh token. Every other path answers 401. Login locks an email for 5 minutes after 5 wrong passwords (Bucket4j, in memory, so a restart clears it). Access tokens last 15 minutes. Refresh tokens last 30 days, travel in an httpOnly `refresh_token` cookie limited to `/auth`, and are stored only as a SHA-256 hash. Each refresh replaces the token, and signing in again on a device revokes that device's previous refresh token. The database login is `tracepad` / `tracepad`. If one of those ports is already taken on your machine, `docker compose up` fails with "port is already allocated".
 
 Request and response examples for every live endpoint are in `contract/postman/endpoints/`, one markdown file each, with fake values to edit.
 Import `contract/postman/Tracepad.postman_collection.json` into Postman to send the same requests against `{{baseUrl}}` (http://localhost:8080).
 
-To run the server outside Docker against the Compose Postgres: `cd server && ./mvnw spring-boot:run`. Settings are in `server/src/main/resources/application.yaml`. Override them with `SPRING_DATASOURCE_URL`, `SPRING_DATASOURCE_USERNAME`, `SPRING_DATASOURCE_PASSWORD`, `SPRING_MAIL_HOST` and `SPRING_MAIL_PORT`. `TRACEPAD_JWT_SECRET` (at least 32 characters) is required: the server will not start without it. `docker-compose.yml` sets a local-only value. `TRACEPAD_COOKIE_SECURE=false` drops the cookie's `Secure` flag for plain-http hosts other than localhost, and `TRACEPAD_CORS_ORIGINS` lists the web origins allowed to call the server (default `http://localhost:5173,http://localhost:4173`).
+To run the server outside Docker against the Compose Postgres: `cd server && ./mvnw spring-boot:run`. Settings are in `server/src/main/resources/application.yaml`. Override them with `SPRING_DATASOURCE_URL`, `SPRING_DATASOURCE_USERNAME`, `SPRING_DATASOURCE_PASSWORD`, `SPRING_MAIL_HOST` and `SPRING_MAIL_PORT`. `TRACEPAD_JWT_SECRET` (at least 32 characters) is required: the server will not start without it. `docker-compose.yml` sets a local-only value. `TRACEPAD_WEB_URL` (default `http://localhost:5173`) is where the web app runs, and the reset link in the email points there. `TRACEPAD_MAIL_FROM` sets the sender. `TRACEPAD_COOKIE_SECURE=false` drops the cookie's `Secure` flag for plain-http hosts other than localhost, and `TRACEPAD_CORS_ORIGINS` lists the web origins allowed to call the server (default `http://localhost:5173,http://localhost:4173`).
 
 ## Testing
 
@@ -143,7 +143,7 @@ npm run e2e
 - **End-to-end tests** run on Playwright in Chromium and live in `web/e2e/`. Unless a server is already running, Playwright builds the app and serves it at http://127.0.0.1:4173 (`web/playwright.config.ts`). Because of that build, this step is the slowest.
 - **Lint** (`npm run lint`) is not part of `run-all.sh`.
 
-- **Server tests** run with `cd server && ./mvnw verify`, which needs Docker running. `AuthApiTest` covers register, login, the rate limit, refresh and logout. `MigrationTest` starts the whole app against a Testcontainers Postgres 16 and checks that the migration created every schema table and the main indexes. `server/src/test/resources/docker-java.properties` pins Docker API version 1.44, because Docker 29 rejects the older version that Testcontainers sends by default.
+- **Server tests** run with `cd server && ./mvnw verify`, which needs Docker running. `AuthApiTest` covers register, login, the rate limit, refresh and logout. `PasswordResetApiTest` and `AccountApiTest` cover the reset email and link and the account soft delete. `MigrationTest` starts the whole app against a Testcontainers Postgres 16 and checks that the migration created every schema table and the main indexes. `server/src/test/resources/docker-java.properties` pins Docker API version 1.44, because Docker 29 rejects the older version that Testcontainers sends by default.
 
 `android/` has no `gradlew`, so `run-all.sh` skips it. See [tests/README.md](tests/README.md).
 
@@ -205,7 +205,7 @@ The `conflicts` store and the sync fields on `localSyncState` exist in the schem
 - **IndexedDB through `idb`.** It is a thin, typed wrapper around the browser API with no query layer of its own. Everything that touches it is in `data/`, so it can be replaced without changing screens or rules.
 - **Device-made UUIDs** (`crypto.randomUUID()`). Each row's ID exists before any server sees it, so a retried push can be accepted only once.
 - **Outbox written now, sender later.** Queuing the outbox row in the same transaction as each change fixes the sync shape from the start. When sync is added, it only has to read and send the rows that are already there.
-- **Accounts without sync yet.** You can register, log in and log out at `/register` and `/login`. The access token stays in memory only. After a reload the refresh cookie gets a new one. Logging out wipes this device's notes, and warns first when changes have not synced. Push, pull and conflicts are not built, so nothing uploads yet and the "sync first" choice in that warning is not there yet.
+- **Accounts without sync yet.** You can register, log in and log out at `/register` and `/login`. `/forgot-password` asks for a reset email, and the emailed link opens `/reset-password?token=...`. A signed-in user can delete the account at `/delete-account` after entering the password. The device logs out and wipes its notes, and other devices log out when their refresh is refused. The access token stays in memory only. After a reload the refresh cookie gets a new one. Logging out wipes this device's notes, and warns first when changes have not synced. Push, pull and conflicts are not built, so nothing uploads yet and the "sync first" choice in that warning is not there yet.
 
 ## Repository layout
 
@@ -256,7 +256,7 @@ Nothing in this section exists in the repository yet, and none of it runs from t
 
 - **Server (phase 2).** The scaffold and the V1 schema migration are in place (see [Server](#server)). Everything below still needs to be built on top of it.
 - **API contract.** `contract/openapi.yaml` and shared push, pull, and conflict fixtures for all three parts to test against.
-- **Accounts and sync.** Password reset and account soft-delete. Push and pull endpoints, a web sync loop that drains the existing outbox, guest notes joining an account, conflict detection and resolution, draft sync between devices, and the server purge job.
+- **Accounts and sync.** Push and pull endpoints, a web sync loop that drains the existing outbox, guest notes joining an account, conflict detection and resolution, draft sync between devices, and the server purge job.
 - **Web Push reminders,** so reminders arrive while the tab is closed.
 - **Android (phase 3).** Kotlin, Jetpack Compose, and Room, opened in Android Studio. It will have the same domain rules, tested against the shared fixtures, plus WorkManager sync and exact alarms.
 

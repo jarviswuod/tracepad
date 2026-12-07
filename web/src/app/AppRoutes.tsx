@@ -13,8 +13,11 @@ import type { BoardSort, TimeSort } from "../data/notes";
 import type { Uuid } from "../domain/types";
 import type { BoardLayout } from "../features/board/Board";
 import { boardReturnPath } from "../features/board/viewPath";
+import { DeleteAccountPage } from "../features/auth/DeleteAccountPage";
+import { ForgotPasswordPage } from "../features/auth/ForgotPasswordPage";
 import { LoginPage } from "../features/auth/LoginPage";
 import { RegisterPage } from "../features/auth/RegisterPage";
+import { ResetPasswordPage } from "../features/auth/ResetPasswordPage";
 import { NotesHome } from "../features/editor/NotesHome";
 import { HistoryPage } from "../features/history/History";
 
@@ -105,6 +108,9 @@ export function AppRoutes({ db }: { db: TracepadDatabase }) {
       </Route>
       <Route path="/login" element={<LoginPage />} />
       <Route path="/register" element={<RegisterPage />} />
+      <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+      <Route path="/reset-password" element={<ResetPasswordPage />} />
+      <Route path="/delete-account" element={<DeleteAccountPage />} />
       <Route
         path="/history/:noteId/:versionId?"
         element={<HistoryRoute db={db} settings={settings} />}

@@ -47,6 +47,12 @@ tracepad:
     cookie-secure: ${TRACEPAD_COOKIE_SECURE:true}
     login-max-attempts: 5
     login-lockout: 5m
+    # How long an emailed reset link works.
+    reset-ttl: 1h
+  mail:
+    from: ${TRACEPAD_MAIL_FROM:no-reply@tracepad.local}
+    # Where the web app runs. The reset link in the email points here.
+    web-base-url: ${TRACEPAD_WEB_URL:http://localhost:5173}
   cors:
     allowed-origins: ${TRACEPAD_CORS_ORIGINS:http://localhost:5173,http://localhost:4173}
 logging:

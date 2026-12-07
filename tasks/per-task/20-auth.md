@@ -17,6 +17,7 @@ Email verification is not in version 1. Always write tests for the feature you'r
 ```
 
 **Done when:**
+
 - Server tests (Testcontainers): register, duplicate email 409, wrong password, rate limit, refresh, logout revokes.
 - Web tests: form validation, quiet refresh on a 401, logout warning with pending outbox rows.
 - `./tests/run-all.sh` exits 0.

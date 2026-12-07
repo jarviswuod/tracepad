@@ -16,6 +16,7 @@ import {
   registerAccount,
   type AuthUser,
 } from "../../api/auth";
+import { deleteAccountRequest } from "../../api/account";
 import {
   endSession,
   expireSession,
@@ -45,6 +46,8 @@ type Auth = {
   login: (email: string, password: string) => Promise<void>;
   /** Revokes the refresh token and wipes this device. Callers warn about unsynced changes first. */
   logout: () => Promise<void>;
+  /** Asks the server to delete the account, then logs out and wipes this device. */
+  deleteAccount: (password: string) => Promise<void>;
 };
 const AuthContext = createContext<Auth | null>(null);
 const OTHER_ACCOUNT = new ApiError(
@@ -147,9 +150,26 @@ export function AuthProvider({
     setStatus("guest");
     setEpoch((value) => value + 1);
   }, [db]);
+  const deleteAccount = useCallback(
+    async (password: string) => {
+      try {
+        await deleteAccountRequest(password);
+      } catch (error) {
+        // Already deleted elsewhere: the goal is reached, so this device logs out too.
+        if (!(error instanceof ApiError && error.code === "account_deleted"))
+          throw error;
+      }
+      endSession();
+      if (db) await clearLocalData(db);
+      setUser(null);
+      setStatus("guest");
+      setEpoch((value) => value + 1);
+    },
+    [db],
+  );
   const value = useMemo(
-    () => ({ status, user, epoch, register, login, logout }),
-    [status, user, epoch, register, login, logout],
+    () => ({ status, user, epoch, register, login, logout, deleteAccount }),
+    [status, user, epoch, register, login, logout, deleteAccount],
   );
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
@@ -160,6 +180,7 @@ const GUEST: Auth = {
   register: () => Promise.reject(new NetworkError()),
   login: () => Promise.reject(new NetworkError()),
   logout: () => Promise.resolve(),
+  deleteAccount: () => Promise.reject(new NetworkError()),
 };
 /** Without a provider the app acts as a guest and the actions do nothing. */
 export function useAuth(): Auth {
