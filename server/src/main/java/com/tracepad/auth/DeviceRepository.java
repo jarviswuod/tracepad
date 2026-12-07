@@ -8,7 +8,10 @@ import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
-interface DeviceRepository extends JpaRepository<Device, UUID> {
+public interface DeviceRepository extends JpaRepository<Device, UUID> {
+    /** True when the device exists and belongs to this user. */
+    boolean existsByIdAndUserId(UUID id, UUID userId);
+
 
     /**
      * Creates the device, or refreshes its name, platform and last_seen_at when it

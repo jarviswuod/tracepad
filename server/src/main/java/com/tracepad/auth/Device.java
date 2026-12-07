@@ -13,7 +13,7 @@ import jakarta.persistence.Table;
 /** The {@code devices} table. */
 @Entity
 @Table(name = "devices")
-class Device extends AssignedId {
+public class Device extends AssignedId {
 
     @Id
     private UUID id;

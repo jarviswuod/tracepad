@@ -210,6 +210,9 @@ paths:
         A row listed under `rejected` stays pending on the device and is retried.
         `conflicts` lists conflicts the server flagged while applying this push. Each is also appended
         to the change log as a `conflict` row, so every device receives it on its next pull.
+        Rows change the signed-in user's own data only. A row that touches another account's data is rejected.
+        `draft` and `conflict` rows are rejected until those features are built.
+        `device_id` must be a device of the signed-in account, or the answer is 400.
       security:
         - bearerAuth: []
       requestBody:

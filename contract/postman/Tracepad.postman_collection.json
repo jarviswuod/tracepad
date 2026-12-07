@@ -138,6 +138,27 @@
         },
         "description": "Soft-deletes the signed-in account after asking for the password. Edit the Authorization header with your access token. Responses: 204, 400, 401, 403, 415. See contract/postman/endpoints/post-account-delete.md."
       }
+    },
+    {
+      "name": "POST /sync/push",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json", "type": "text" },
+          { "key": "Authorization", "value": "Bearer <access-token>", "type": "text" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"device_id\": \"11111111-1111-4111-8111-111111111111\",\n  \"rows\": [\n    {\n      \"id\": \"eeeeeeee-eeee-4eee-8eee-000000000001\",\n      \"entity_type\": \"label\",\n      \"entity_id\": \"cccccccc-cccc-4ccc-8ccc-cccccccccccc\",\n      \"op\": \"create\",\n      \"payload\": {\n        \"id\": \"cccccccc-cccc-4ccc-8ccc-cccccccccccc\",\n        \"name\": \"Home\",\n        \"updated_at\": \"2025-03-01T08:01:00Z\"\n      },\n      \"client_at\": \"2025-03-01T08:01:00Z\"\n    }\n  ]\n}",
+          "options": { "raw": { "language": "json" } }
+        },
+        "url": {
+          "raw": "{{baseUrl}}/sync/push",
+          "host": ["{{baseUrl}}"],
+          "path": ["sync", "push"]
+        },
+        "description": "Uploads up to 100 outbox rows. A row sent twice is applied once. Edit the Authorization header with your access token and device_id with your device. Responses: 200, 400, 401, 415. See contract/postman/endpoints/post-sync-push.md."
+      }
     }
   ]
 }
