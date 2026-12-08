@@ -268,6 +268,7 @@ paths:
         '410':
           description: |
             The bookmark is too old, for example because the tombstones it depends on are gone.
+            The server answers this when `since` is above 0 and the device last pulled more than 60 days ago.
             The device downloads everything again from since=0. Pending outbox rows still upload.
           content:
             application/problem+json:

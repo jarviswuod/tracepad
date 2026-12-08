@@ -159,6 +159,26 @@
         },
         "description": "Uploads up to 100 outbox rows. A row sent twice is applied once. Edit the Authorization header with your access token and device_id with your device. Responses: 200, 400, 401, 415. See contract/postman/endpoints/post-sync-push.md."
       }
+    },
+    {
+      "name": "GET /sync/pull",
+      "request": {
+        "method": "GET",
+        "header": [
+          { "key": "Authorization", "value": "Bearer <access-token>", "type": "text" }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/sync/pull",
+          "host": ["{{baseUrl}}"],
+          "path": ["sync", "pull"],
+          "query": [
+            { "key": "device_id", "value": "22222222-2222-4222-8222-222222222222" },
+            { "key": "since", "value": "0" },
+            { "key": "limit", "value": "200", "disabled": true }
+          ]
+        },
+        "description": "Downloads the signed-in user's change_log rows after the bookmark (since), oldest first, in pages. Delete-forever rows come back as op purge. Edit the Authorization header with your access token and device_id with your device. Responses: 200, 400, 401, 410. See contract/postman/endpoints/get-sync-pull.md."
+      }
     }
   ]
 }
