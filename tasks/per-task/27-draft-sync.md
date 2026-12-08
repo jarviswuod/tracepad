@@ -19,6 +19,7 @@ Always write tests for the feature you're building, before or alongside the code
 ```
 
 **Done when:**
+
 - Server tests: drafts from two devices for one note both survive; deleting one leaves the other.
 - A Playwright test with two contexts: one types, the other sees "is editing"; leave, and the draft turns into a version on both.
 - `./tests/run-all.sh` exits 0.

@@ -17,6 +17,7 @@ Always write tests for the feature you're building, before or alongside the code
 ```
 
 **Done when:**
+
 - A unit test: guest rows get the user ID and stay pending until pushed.
 - A Playwright test: write notes signed out, register, and see them on a second signed-in browser context.
 - A Playwright test: log in to an account that already has notes, and both sets are there.

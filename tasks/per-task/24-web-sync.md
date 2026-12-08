@@ -20,6 +20,7 @@ Test against the contract fixtures. Always write tests for the feature you're bu
 ```
 
 **Done when:**
+
 - Unit tests with mocked fetch: push then pull, a partial push retries, a dropped pull doesn't save the bookmark, backoff, full resync.
 - A Playwright test against the local server: two browser contexts see each other's notes.
 - `./tests/run-all.sh` exits 0.

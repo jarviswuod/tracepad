@@ -19,6 +19,7 @@ Always write tests for the feature you're building, before or alongside the code
 ```
 
 **Done when:**
+
 - Domain tests and server tests with the conflict fixture: detection, three devices, no conflict for pin, labels or ticks, "the later pick wins".
 - A Playwright test: two offline contexts edit the same note, reconnect, see the badge, pick a version.
 - `./tests/run-all.sh` exits 0.

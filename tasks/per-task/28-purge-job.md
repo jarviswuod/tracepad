@@ -19,5 +19,6 @@ Always write tests for the feature you're building, before or alongside the code
 ```
 
 **Done when:**
+
 - Server tests with a fixed clock: 29 days kept, 31 days purged with a tombstone, tombstone gone after 60 days, a pull returns the tombstone.
 - `./tests/run-all.sh` exits 0.
