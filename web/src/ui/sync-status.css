@@ -1,0 +1,24 @@
+.sync-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  flex: none;
+  color: #5f6368;
+  font-size: 0.8125rem;
+}
+.sync-status-syncing svg {
+  animation: sync-spin 1.2s linear infinite;
+}
+.sync-status-unreachable {
+  color: #c5221f;
+}
+@keyframes sync-spin {
+  to {
+    transform: rotate(-360deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sync-status-syncing svg {
+    animation: none;
+  }
+}

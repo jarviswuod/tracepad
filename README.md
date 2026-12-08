@@ -50,7 +50,7 @@ Feature details:
 
 - **Notes.** A new note with an empty title and body is discarded, unless Archive or Remind me was used on it. Text that matches the version you opened does not create a new version, even if you typed and then undid the change. Empty fields are stored as `null`.
 - **Drafts.** The debounce is `DRAFT_DEBOUNCE_MS` in `web/src/features/editor/Editor.tsx`. A draft can exist before its note row; the row is created when the first version is cut.
-- **Saving indicator.** The hollow ring ("Not synced yet") stays after a save because nothing sends the outbox yet. The dot is hidden only when the note has no pending outbox rows.
+- **Saving indicator.** The hollow ring ("Not synced yet") stays until sync sends the outbox. The dot is hidden only when the note has no pending outbox rows.
 - **Board.** Routes are `/home`, `/reminders`, `/archive`, `/trash`, and `/label/<name>`, and `/` redirects to `/home`. The sort is kept in `localStorage` (`tracepad.boardSort`, `tracepad.boardCustomBase`). Grid layout uses [Muuri](https://github.com/haltu/muuri). Dragging a card writes `notes.sortPosition` and switches the sort to custom. Below 720px wide, the card actions are always visible.
 - **History.** `/history/<noteId>` lists versions together with events that don't cut a version: pin, labels, archive, trash, ticks, and reminders. `/history/<noteId>/<versionId>` opens one version read-only. Compare uses `diffWords` from the [`diff`](https://github.com/kpdecker/jsdiff) package. Color changes are not recorded in history.
 - **Labels.** A label view shows archived notes and hides trashed ones. Removing a label from a note sets `isRemoved` on the link and keeps the row.
@@ -161,7 +161,7 @@ web/src/
   ui/           note modal, icons, side nav
   sw/           service worker, registration, update prompt
   api/          fetch wrapper, in-memory access token, quiet refresh (set `VITE_API_URL` to change the server address, default http://localhost:8080)
-  sync/         empty
+  sync/         push, pull, backoff and the sync status (the engine is `engine.ts`; `wire.ts` maps device fields to the contract)
 ```
 
 Dependencies point one way:
@@ -191,7 +191,7 @@ Object stores: `notes`, `noteVersions`, `checklistTicks`, `drafts`, `conflicts`,
 
 Every local change queues one `outbox` row in the same readwrite transaction as the change itself (`queueOutbox` in `web/src/data/outbox.ts`). If the transaction aborts, the row is discarded with it. Rows start as `pending`. `markOutboxSent` exists and is tested, but nothing calls it yet, so rows stay pending and the saving ring stays visible.
 
-The `conflicts` store and the sync fields on `localSyncState` exist in the schema but are not written to: `bookmark` stays `0`, and `serverUpdatedAt` and `receivedAt` stay `null`.
+The `conflicts` store is written only by pulled rows, and conflicts are not detected on the device yet. Signed in, sync saves `bookmark` and `lastSyncAt` on `localSyncState` and fills `serverUpdatedAt` and `receivedAt` from pulled rows.
 
 ### Offline shell
 
@@ -199,13 +199,13 @@ The `conflicts` store and the sync fields on `localSyncState` exist in the schem
 
 ## Design decisions
 
-- **Offline-first, not offline-tolerant.** The local database is the source of truth for the UI. There is no fetch layer, and no screen waits on the network. Later sync is meant to work in the background, outside the typing path.
+- **Offline-first, not offline-tolerant.** The local database is the source of truth for the UI. There is no fetch layer, and no screen waits on the network. Sync runs in the background, outside the typing path, and never applies a pulled row for the note open in the editor.
 - **Append-only versions.** Saving a version as a new row with a parent link means history, compare, and future conflict detection all read the same data. Metadata changes such as pin, color, labels, ticks, and reminders are stored as fields or as history events, so they don't fill the version list.
 - **Drafts separate from versions.** Keystrokes go into one draft per note and per device on a 5-second debounce. A version is cut only when the note is committed. History records deliberate saves instead of every pause, and a crash still leaves the draft behind for recovery.
 - **IndexedDB through `idb`.** It is a thin, typed wrapper around the browser API with no query layer of its own. Everything that touches it is in `data/`, so it can be replaced without changing screens or rules.
 - **Device-made UUIDs** (`crypto.randomUUID()`). Each row's ID exists before any server sees it, so a retried push can be accepted only once.
-- **Outbox written now, sender later.** Queuing the outbox row in the same transaction as each change fixes the sync shape from the start. When sync is added, it only has to read and send the rows that are already there.
-- **Accounts without sync yet.** You can register, log in and log out at `/register` and `/login`. `/forgot-password` asks for a reset email, and the emailed link opens `/reset-password?token=...`. A signed-in user can delete the account at `/delete-account` after entering the password. The device logs out and wipes its notes, and other devices log out when their refresh is refused. The access token stays in memory only. After a reload the refresh cookie gets a new one. Logging out wipes this device's notes, and warns first when changes have not synced. Push, pull and conflicts are not built, so nothing uploads yet and the "sync first" choice in that warning is not there yet.
+- **Web sync.** While signed in and the app is open, `web/src/sync/` pushes pending outbox rows in batches of 100, then pulls, applies the rows in one transaction and saves the bookmark after the commit. It runs when the app opens, when the browser comes online, every 30 seconds, and shortly after each save. A failure retries with a growing wait (1 s doubling up to 5 min). A "bookmark too old" answer downloads everything again. A pulled row is applied when the device has no copy or the row's own `updated_at` is not older than the local copy, whatever its seq. A small cloud icon in the top bar shows synced, syncing, offline, "N waiting" or "Can't reach server". A guest has no sync. Draft rows stay on the device until draft sync is built, and are not counted as waiting.
+- **Accounts without sync yet.** You can register, log in and log out at `/register` and `/login`. `/forgot-password` asks for a reset email, and the emailed link opens `/reset-password?token=...`. A signed-in user can delete the account at `/delete-account` after entering the password. The device logs out and wipes its notes, and other devices log out when their refresh is refused. The access token stays in memory only. After a reload the refresh cookie gets a new one. Logging out wipes this device's notes, and warns first when changes have not synced. The "sync first" choice in that warning is not there yet.
 
 ## Repository layout
 

@@ -11,6 +11,8 @@ import { reloadForUpdate, watchAppShell } from "../sw/register";
 import { ServiceWorkerUpdate } from "../sw/UpdatePrompt";
 import type { UpdateRegistration } from "../sw/updates";
 import { Icon } from "../ui/icons";
+import { SyncStatus } from "../ui/SyncStatus";
+import { SyncProvider } from "../sync/SyncProvider";
 import { SideNamesProvider, useSideNames } from "../ui/sideNames";
 import { AppRoutes } from "./AppRoutes";
 import "./app.css";
@@ -41,6 +43,7 @@ export function AppHeader({ db = null }: { db?: TracepadDatabase | null }) {
         <span className="top-bar-title">{title}</span>
       </h1>
       <SearchControls />
+      <SyncStatus />
       <AccountMenu db={db} />
     </header>
   );
@@ -78,15 +81,17 @@ export function AppShell() {
   return (
     <SideNamesProvider>
       <AuthProvider db={db}>
-        <main>
-          <ServiceWorkerUpdate
-            registration={registration}
-            hasController={hasController}
-            onReload={reloadForUpdate}
-          />
-          <AppHeader db={db} />
-          {db ? <Screens db={db} /> : null}
-        </main>
+        <SyncProvider db={db}>
+          <main>
+            <ServiceWorkerUpdate
+              registration={registration}
+              hasController={hasController}
+              onReload={reloadForUpdate}
+            />
+            <AppHeader db={db} />
+            {db ? <Screens db={db} /> : null}
+          </main>
+        </SyncProvider>
       </AuthProvider>
     </SideNamesProvider>
   );

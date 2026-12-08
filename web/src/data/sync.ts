@@ -1,0 +1,380 @@
+import type { IDBPTransaction } from "idb";
+import type {
+  ChangeOp,
+  ChecklistTick,
+  Conflict,
+  EntityType,
+  HistoryEvent,
+  IsoTimestamp,
+  Label,
+  LocalSyncState,
+  Note,
+  NoteLabel,
+  NoteVersion,
+  OutboxRow,
+  Reminder,
+  Uuid,
+} from "../domain/types";
+import type { TracepadDB, TracepadDatabase } from "./db";
+import { ensureDeviceId } from "./notes";
+import { remindersChanged } from "./reminders";
+
+/** What a pulled row carries for each entity. Device-only columns are filled in when it is applied. */
+export type NoteRecord = Pick<
+  Note,
+  | "id"
+  | "currentVersionId"
+  | "isPinned"
+  | "isArchived"
+  | "color"
+  | "trashedAt"
+  | "createdAt"
+  | "updatedAt"
+>;
+export type LabelRecord = Pick<Label, "id" | "name" | "updatedAt">;
+export type ReminderRecord = Pick<
+  Reminder,
+  | "noteId"
+  | "fireAt"
+  | "repeatInterval"
+  | "lastFiredAt"
+  | "dismissedAt"
+  | "updatedAt"
+>;
+export type VersionRecord = Omit<NoteVersion, "receivedAt">;
+
+type Upsert =
+  | { op: "create" | "update"; entityType: "note"; record: NoteRecord }
+  | { op: "create" | "update"; entityType: "version"; record: VersionRecord }
+  | { op: "create" | "update"; entityType: "tick"; record: ChecklistTick }
+  | { op: "create" | "update"; entityType: "conflict"; record: Conflict }
+  | { op: "create" | "update"; entityType: "history"; record: HistoryEvent }
+  | { op: "create" | "update"; entityType: "label"; record: LabelRecord }
+  | { op: "create" | "update"; entityType: "note_label"; record: NoteLabel }
+  | { op: "create" | "update"; entityType: "reminder"; record: ReminderRecord }
+  | { op: "create" | "update"; entityType: "draft"; record: null };
+
+type Removal = {
+  op: Extract<ChangeOp, "delete" | "purge">;
+  entityType: EntityType;
+  record: null;
+};
+
+type PulledBase = {
+  seq: number;
+  entityId: Uuid;
+  /** The note this row belongs to, or null for a label. */
+  noteId: Uuid | null;
+  /** Server receive time. */
+  receivedAt: IsoTimestamp;
+};
+
+/** One change_log row from the server, already turned into device field names. */
+export type PulledChange = PulledBase & (Upsert | Removal);
+
+function isRemoval(change: PulledChange): change is PulledBase & Removal {
+  return change.op === "delete" || change.op === "purge";
+}
+
+type ApplyTx = IDBPTransaction<
+  TracepadDB,
+  [
+    "notes",
+    "noteVersions",
+    "checklistTicks",
+    "drafts",
+    "conflicts",
+    "historyEvents",
+    "labels",
+    "noteLabels",
+    "reminders",
+  ],
+  "readwrite"
+>;
+
+const pendingRange = IDBKeyRange.bound(["pending", ""], ["pending", "\uffff"]);
+
+/** Await the writes and the commit. A failed write still settles `done`, so an abort is not left unhandled. */
+async function finishTransaction(
+  writing: Promise<void>,
+  done: Promise<void>,
+): Promise<void> {
+  const settled = done.then(
+    () => undefined,
+    () => undefined,
+  );
+  try {
+    await writing;
+    await done;
+  } catch (error) {
+    await settled;
+    throw error;
+  }
+}
+
+export async function getLocalSyncState(
+  db: TracepadDatabase,
+): Promise<LocalSyncState> {
+  const deviceId = await ensureDeviceId(db);
+  const state = await db.get("localSyncState", deviceId);
+  return state ?? { deviceId, userId: null, bookmark: 0, lastSyncAt: null };
+}
+
+/** Written only after the pulled rows have committed. */
+export async function saveBookmark(
+  db: TracepadDatabase,
+  bookmark: number,
+  lastSyncAt: IsoTimestamp,
+): Promise<void> {
+  const state = await getLocalSyncState(db);
+  await db.put("localSyncState", { ...state, bookmark, lastSyncAt });
+}
+
+/**
+ * Pending rows, oldest first. Drafts stay on the device until draft sync is built,
+ * so they are not offered to the server and do not count as waiting.
+ */
+export async function listPushableOutbox(
+  db: TracepadDatabase,
+): Promise<OutboxRow[]> {
+  const rows = await db.getAllFromIndex(
+    "outbox",
+    "byStatusCreatedAt",
+    pendingRange,
+  );
+  return rows.filter((row) => row.entityType !== "draft");
+}
+
+export async function countWaiting(db: TracepadDatabase): Promise<number> {
+  return (await listPushableOutbox(db)).length;
+}
+
+/** Rows the server refused stay pending. Each keeps the reason and one more attempt. */
+export async function recordOutboxRejections(
+  db: TracepadDatabase,
+  rejected: readonly { id: Uuid; message: string }[],
+): Promise<void> {
+  if (rejected.length === 0) return;
+  const tx = db.transaction("outbox", "readwrite");
+  const writing = (async () => {
+    for (const { id, message } of rejected) {
+      const row = await tx.store.get(id);
+      if (!row || row.status !== "pending") continue;
+      await tx.store.put({
+        ...row,
+        attempts: row.attempts + 1,
+        lastError: message,
+      });
+    }
+  })();
+  await finishTransaction(writing, tx.done);
+}
+
+export type ApplyResult = {
+  /** The bookmark that is safe to save. It stops before the first row held back for the open note. */
+  bookmark: number;
+  /** True when a row was held back. The next pull offers it again. */
+  deferred: boolean;
+};
+
+function atOrAfter(incoming: IsoTimestamp, local: IsoTimestamp): boolean {
+  return Date.parse(incoming) >= Date.parse(local);
+}
+
+/**
+ * Apply pulled rows in one transaction. A row is applied when this device has nothing for it or the
+ * row is not older than what is stored, whatever its seq. A newer local change is left alone.
+ * Rows for `openNoteId` are not applied: the note being typed in is never touched.
+ */
+export async function applyPulledChanges(
+  db: TracepadDatabase,
+  input: {
+    changes: readonly PulledChange[];
+    since: number;
+    bookmark: number;
+    userId: Uuid | null;
+    openNoteId: Uuid | null;
+  },
+): Promise<ApplyResult> {
+  const { changes, userId, openNoteId } = input;
+  let firstHeldBack: number | null = null;
+  const tx = db.transaction(
+    [
+      "notes",
+      "noteVersions",
+      "checklistTicks",
+      "drafts",
+      "conflicts",
+      "historyEvents",
+      "labels",
+      "noteLabels",
+      "reminders",
+    ],
+    "readwrite",
+  );
+  let remindersTouched = false;
+  const writing = (async () => {
+    for (const change of changes) {
+      if (openNoteId != null && change.noteId === openNoteId) {
+        firstHeldBack ??= change.seq;
+        continue;
+      }
+      if (change.entityType === "reminder" || change.entityType === "note")
+        remindersTouched = true;
+      await applyOne(tx, change, userId);
+    }
+  })().catch((error: unknown) => {
+    // A write that throws would not undo the ones before it. Abort so none of the rows stay.
+    try {
+      tx.abort();
+    } catch {
+      // Already finished.
+    }
+    throw error;
+  });
+  await finishTransaction(writing, tx.done);
+  if (remindersTouched) remindersChanged();
+  if (firstHeldBack == null)
+    return { bookmark: input.bookmark, deferred: false };
+  return { bookmark: Math.max(input.since, firstHeldBack - 1), deferred: true };
+}
+
+async function applyOne(
+  tx: ApplyTx,
+  change: PulledChange,
+  userId: Uuid | null,
+): Promise<void> {
+  if (isRemoval(change)) {
+    if (change.op === "purge" && change.entityType === "note")
+      await removeNote(tx, change.entityId);
+    else if (change.op === "delete" && change.entityType === "label")
+      await removeLabel(tx, change.entityId);
+    else if (change.op === "delete" && change.entityType === "reminder") {
+      await tx.objectStore("reminders").delete(change.entityId);
+    }
+    return;
+  }
+  switch (change.entityType) {
+    case "note": {
+      const local = await tx.objectStore("notes").get(change.record.id);
+      if (local && !atOrAfter(change.record.updatedAt, local.updatedAt)) return;
+      await tx.objectStore("notes").put({
+        ...change.record,
+        userId: local?.userId ?? userId,
+        sortPosition: local?.sortPosition ?? null,
+        serverUpdatedAt: change.receivedAt,
+      });
+      return;
+    }
+    case "version": {
+      const local = await tx.objectStore("noteVersions").get(change.record.id);
+      // A version never changes. Only its receive time can be new.
+      if (local) {
+        if (local.receivedAt == null) {
+          await tx
+            .objectStore("noteVersions")
+            .put({ ...local, receivedAt: change.receivedAt });
+        }
+        return;
+      }
+      await tx
+        .objectStore("noteVersions")
+        .put({ ...change.record, receivedAt: change.receivedAt });
+      return;
+    }
+    case "tick": {
+      const key: [Uuid, Uuid] = [change.record.noteId, change.record.itemId];
+      const local = await tx.objectStore("checklistTicks").get(key);
+      if (local && !atOrAfter(change.record.updatedAt, local.updatedAt)) return;
+      await tx.objectStore("checklistTicks").put(change.record);
+      return;
+    }
+    case "conflict": {
+      const local = await tx.objectStore("conflicts").get(change.record.id);
+      // A resolved conflict is not reopened by an older, unresolved copy.
+      if (local?.resolvedAt != null && change.record.resolvedAt == null) return;
+      await tx.objectStore("conflicts").put(change.record);
+      return;
+    }
+    case "history": {
+      if (await tx.objectStore("historyEvents").get(change.record.id)) return;
+      await tx.objectStore("historyEvents").put(change.record);
+      return;
+    }
+    case "label": {
+      const local = await tx.objectStore("labels").get(change.record.id);
+      if (local && !atOrAfter(change.record.updatedAt, local.updatedAt)) return;
+      await tx
+        .objectStore("labels")
+        .put({ ...change.record, userId: local?.userId ?? userId });
+      return;
+    }
+    case "note_label": {
+      const key: [Uuid, Uuid] = [change.record.noteId, change.record.labelId];
+      const local = await tx.objectStore("noteLabels").get(key);
+      if (local && !atOrAfter(change.record.updatedAt, local.updatedAt)) return;
+      await tx.objectStore("noteLabels").put(change.record);
+      return;
+    }
+    case "reminder": {
+      const local = await tx.objectStore("reminders").get(change.record.noteId);
+      if (local && !atOrAfter(change.record.updatedAt, local.updatedAt)) return;
+      await tx.objectStore("reminders").put({
+        ...change.record,
+        userId: local?.userId ?? userId,
+        pushSentAt: local?.pushSentAt ?? null,
+      });
+      return;
+    }
+    case "draft":
+      // Drafts from other devices wait for draft sync.
+      return;
+  }
+}
+
+async function removeLabel(tx: ApplyTx, labelId: Uuid): Promise<void> {
+  const links = await tx
+    .objectStore("noteLabels")
+    .index("byLabelId")
+    .getAll(labelId);
+  for (const link of links)
+    await tx.objectStore("noteLabels").delete([link.noteId, link.labelId]);
+  await tx.objectStore("labels").delete(labelId);
+}
+
+/** The note and everything that hangs off it, as a purge on another device removes it. Nothing is queued. */
+async function removeNote(tx: ApplyTx, noteId: Uuid): Promise<void> {
+  const range = IDBKeyRange.bound([noteId, ""], [noteId, "\uffff"]);
+  for (const version of await tx
+    .objectStore("noteVersions")
+    .index("byNoteCreatedAt")
+    .getAll(range)) {
+    await tx.objectStore("noteVersions").delete(version.id);
+  }
+  for (const tick of await tx.objectStore("checklistTicks").getAll()) {
+    if (tick.noteId === noteId)
+      await tx.objectStore("checklistTicks").delete([tick.noteId, tick.itemId]);
+  }
+  for (const draft of await tx.objectStore("drafts").getAll()) {
+    if (draft.noteId === noteId)
+      await tx.objectStore("drafts").delete([draft.noteId, draft.deviceId]);
+  }
+  for (const conflict of await tx
+    .objectStore("conflicts")
+    .index("byNoteId")
+    .getAll(noteId)) {
+    await tx.objectStore("conflicts").delete(conflict.id);
+  }
+  for (const entry of await tx
+    .objectStore("historyEvents")
+    .index("byNoteOccurredAt")
+    .getAll(range)) {
+    await tx.objectStore("historyEvents").delete(entry.id);
+  }
+  for (const link of await tx.objectStore("noteLabels").getAll()) {
+    if (link.noteId === noteId)
+      await tx.objectStore("noteLabels").delete([link.noteId, link.labelId]);
+  }
+  await tx.objectStore("reminders").delete(noteId);
+  await tx.objectStore("notes").delete(noteId);
+}
