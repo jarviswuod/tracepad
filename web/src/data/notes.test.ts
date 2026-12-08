@@ -8,6 +8,7 @@ import {
   ensureDeviceId,
   getListedNote,
   listNotes,
+  listOtherDrafts,
   recoverLeftoverDrafts,
   saveDraft,
 } from "./notes";
@@ -371,6 +372,23 @@ describe("saveDraft", () => {
     expect((await db.get("drafts", [noteId, deviceId]))?.updatedAt).toBe(at);
   });
 
+  it("keeps one unsent outbox row per draft, the newest", async () => {
+    const db = await open();
+    const input = {
+      noteId,
+      deviceId,
+      baseVersionId: null,
+      title: "Shopping",
+      now: at,
+    };
+    await saveDraft(db, { ...input, body: "Milk" });
+    await saveDraft(db, { ...input, body: "Milk and bread", now: later });
+    const rows = await outbox(db);
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({ entityType: "draft", op: "update" });
+    expect(rows[0].payload).toMatchObject({ body: "Milk and bread" });
+  });
+
   it("is removed when a version is cut, leaving the version and note outbox rows", async () => {
     const db = await open();
     await saveDraft(db, {
@@ -389,17 +407,47 @@ describe("saveDraft", () => {
     expect(await db.get("notes", noteId)).toMatchObject({
       currentVersionId: result.versionId,
     });
+    // A new note's draft never reached the server, so nothing about it is queued.
     const rows = await outbox(db);
-    expect(rows[0].entityType).toBe("draft");
-    expect(
-      rows
-        .slice(1)
-        .map((row) => row.entityType)
-        .sort(),
-    ).toEqual(["note", "version"]);
+    expect(rows.map((row) => row.entityType).sort()).toEqual([
+      "note",
+      "version",
+    ]);
   });
 
-  it("queues one delete when an unchanged leave clears a draft", async () => {
+  it("queues a draft delete with the version when a draft of an existing note is cut", async () => {
+    const db = await open();
+    const first = await commitNoteText(db, commitBase());
+    if (first.kind !== "cut") throw new Error("expected a version");
+    await saveDraft(db, {
+      noteId,
+      deviceId,
+      baseVersionId: first.versionId,
+      title: "Shopping",
+      body: "Milk and bread",
+      now: later,
+    });
+
+    const edit = await commitNoteText(
+      db,
+      commitBase({
+        openedVersionId: first.versionId,
+        opened: { title: "Shopping", body: "Milk" },
+        next: { title: "Shopping", body: "Milk and bread" },
+        now: "2026-11-24T12:06:00.000Z",
+      }),
+    );
+    if (edit.kind !== "cut") throw new Error("expected a version");
+
+    expect(await db.count("drafts")).toBe(0);
+    const rows = await outbox(db);
+    expect(rows.slice(2).map((row) => `${row.entityType}:${row.op}`).sort()).toEqual([
+      "draft:delete",
+      "version:create",
+    ]);
+  });
+
+  it("queues one delete in place of the unsent draft when an unchanged leave clears it", async () => {
     const db = await open();
     const first = await commitNoteText(db, commitBase());
     if (first.kind !== "cut") throw new Error("expected a version");
@@ -423,10 +471,34 @@ describe("saveDraft", () => {
         .sort(),
     ).toEqual(["note:create", "version:create"]);
     expect(rows.slice(2).map((row) => `${row.entityType}:${row.op}`)).toEqual([
-      "draft:create",
       "draft:delete",
     ]);
     expect(await db.count("noteVersions")).toBe(1);
+  });
+});
+
+describe("listOtherDrafts", () => {
+  it("lists other devices' drafts of the note with their names, newest first, without this device's", async () => {
+    const db = await open();
+    const draft = {
+      noteId,
+      baseVersionId: null,
+      kind: "text" as const,
+      title: "Shopping",
+      checklistItems: null,
+    };
+    await db.put("drafts", { ...draft, deviceId, body: "Mine", updatedAt: later });
+    await db.put("drafts", { ...draft, deviceId: "laptop", body: "Laptop's", updatedAt: at });
+    await db.put("drafts", { ...draft, deviceId: "phone", body: "Phone's", updatedAt: later });
+    await db.put("drafts", { ...draft, noteId: "other", deviceId: "laptop", body: "x", updatedAt: at });
+    await db.put("devices", { id: "laptop", name: "Laptop" });
+
+    const others = await listOtherDrafts(db, noteId, deviceId);
+
+    expect(others.map((d) => [d.body, d.deviceName])).toEqual([
+      ["Phone's", null],
+      ["Laptop's", "Laptop"],
+    ]);
   });
 });
 

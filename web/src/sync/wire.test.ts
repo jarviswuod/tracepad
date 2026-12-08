@@ -105,6 +105,57 @@ describe("pulled rows from the contract fixtures", () => {
     });
   });
 
+  it("reads another device's draft with that device's name", () => {
+    const base = {
+      seq: 40,
+      row_id: "eeeeeeee-eeee-4eee-8eee-000000000050",
+      device_id: "11111111-1111-4111-8111-111111111111",
+      device_name: "Laptop",
+      entity_type: "draft",
+      entity_id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+      client_at: "2025-03-01T08:06:00Z",
+      received_at: "2025-03-01T08:06:01Z",
+    };
+    expect(
+      fromWireChange({
+        ...base,
+        op: "update",
+        payload: {
+          note_id: base.entity_id,
+          device_id: base.device_id,
+          base_version_id: null,
+          kind: "text",
+          title: "Groceries",
+          body: "Milk",
+          checklist_items: null,
+          updated_at: "2025-03-01T08:06:00Z",
+        },
+      }),
+    ).toMatchObject({
+      entityType: "draft",
+      noteId: base.entity_id,
+      deviceId: base.device_id,
+      deviceName: "Laptop",
+      record: {
+        noteId: base.entity_id,
+        deviceId: base.device_id,
+        body: "Milk",
+        updatedAt: "2025-03-01T08:06:00Z",
+      },
+    });
+    // A delete names the note in entity_id and the device that typed the draft in device_id.
+    expect(fromWireChange({ ...base, op: "delete", payload: {} })).toMatchObject({
+      entityType: "draft",
+      op: "delete",
+      noteId: base.entity_id,
+      deviceId: base.device_id,
+      record: null,
+    });
+    expect(
+      fromWireChange({ ...base, op: "update", payload: { note_id: base.entity_id } }),
+    ).toBeNull();
+  });
+
   it("skips a row that does not follow the contract", () => {
     expect(fromWireChange(null)).toBeNull();
     expect(

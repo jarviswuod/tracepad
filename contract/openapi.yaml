@@ -262,7 +262,11 @@ paths:
         A device sends `conflict` rows only as `update`, to pick a version: `chosen_version_id` and
         `resolved_at` are required, and the later pick wins. The chosen version becomes current unless the
         note has already moved past it. Nothing is deleted. A `conflict` `create` is rejected.
-        `draft` rows are rejected until draft sync is built.
+        A `draft` row writes only the pushing device's draft (key: note and device). `create` and `update`
+        need `payload.device_id` to be the request's `device_id`, the note to belong to this account, and
+        `base_version_id`, when set, to be a version of that note. An older copy than the stored draft
+        (by `updated_at`) is accepted and changes nothing. A `delete` removes the pushing device's draft
+        of the note `entity_id`; its payload may be empty, and a draft that is already gone is fine.
         `device_id` must be a device of the signed-in account, or the answer is 400.
       security:
         - bearerAuth: []
@@ -715,6 +719,7 @@ components:
           seq,
           row_id,
           device_id,
+          device_name,
           entity_type,
           entity_id,
           op,
@@ -728,7 +733,10 @@ components:
         row_id: { $ref: "#/components/schemas/Uuid" }
         device_id:
           $ref: "#/components/schemas/Uuid"
-          description: The device that pushed the row. Used for "Newer version from Phone."
+          description: The device that pushed the row. Used for "Newer version from Phone." A draft `delete` removes this device's draft.
+        device_name:
+          type: string
+          description: devices.name of the device that pushed the row, for "Laptop is editing".
         entity_type: { $ref: "#/components/schemas/EntityType" }
         entity_id: { $ref: "#/components/schemas/Uuid" }
         op: { $ref: "#/components/schemas/Op" }

@@ -66,6 +66,15 @@ export type Draft = {
   updatedAt: IsoTimestamp
 }
 
+/**
+ * The part of `devices` this device keeps about the others: the name behind
+ * "Laptop is editing". Filled in from pulled rows.
+ */
+export type Device = {
+  id: Uuid
+  name: string
+}
+
 export type Conflict = {
   id: Uuid
   noteId: Uuid

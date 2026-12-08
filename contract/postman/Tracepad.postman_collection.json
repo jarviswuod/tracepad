@@ -183,7 +183,7 @@
           "host": ["{{baseUrl}}"],
           "path": ["sync", "push"]
         },
-        "description": "Uploads up to 100 outbox rows. A row sent twice is applied once. A version whose parent is no longer the note's current version is listed under conflicts; a conflict row sent as update picks a version. Edit the Authorization header with your access token and device_id with your device. Responses: 200, 400, 401, 415. See contract/postman/endpoints/post-sync-push.md."
+        "description": "Uploads up to 100 outbox rows. A row sent twice is applied once. A version whose parent is no longer the note's current version is listed under conflicts; a conflict row sent as update picks a version; a draft row writes only the pushing device's draft. Edit the Authorization header with your access token and device_id with your device. Responses: 200, 400, 401, 415. See contract/postman/endpoints/post-sync-push.md."
       }
     },
     {
@@ -210,7 +210,7 @@
             { "key": "limit", "value": "200", "disabled": true }
           ]
         },
-        "description": "Downloads the signed-in user's change_log rows after the bookmark (since), oldest first, in pages. Delete-forever rows come back as op purge. Edit the Authorization header with your access token and device_id with your device. Responses: 200, 400, 401, 410. See contract/postman/endpoints/get-sync-pull.md."
+        "description": "Downloads the signed-in user's change_log rows after the bookmark (since), oldest first, in pages. Delete-forever rows come back as op purge. Each row carries device_name, the device that pushed it. Edit the Authorization header with your access token and device_id with your device. Responses: 200, 400, 401, 410. See contract/postman/endpoints/get-sync-pull.md."
       }
     }
   ]

@@ -19,6 +19,7 @@ import type {
   NoteKind,
   NoteLabel,
   NoteVersion,
+  OutboxRow,
   Uuid,
 } from "../domain/types";
 import {
@@ -391,8 +392,63 @@ function draftFields(input: SaveDraftInput): {
   };
 }
 
+/** The outbox store of a readwrite transaction, as the draft helpers below use it. */
+type OutboxWriter = {
+  index(name: "byStatusCreatedAt"): {
+    getAll(query: IDBKeyRange): Promise<OutboxRow[]>;
+  };
+  delete(key: Uuid): Promise<void>;
+};
+
+const pendingDraftRange = () =>
+  IDBKeyRange.bound(["pending", ""], ["pending", "\uffff"]);
+
 /**
- * Upsert this device's draft and queue one outbox row.
+ * Drop this device's unsent draft rows for one note. Only the newest copy of a draft needs to
+ * reach the server, and a draft that became a version needs none.
+ */
+async function dropPendingDraftRows(
+  outbox: OutboxWriter,
+  noteId: Uuid,
+  deviceId: Uuid,
+): Promise<void> {
+  const pending = await outbox
+    .index("byStatusCreatedAt")
+    .getAll(pendingDraftRange());
+  for (const row of pending) {
+    if (
+      row.entityType === "draft" &&
+      row.entityId === noteId &&
+      (row.payload as { deviceId?: Uuid } | null)?.deviceId === deviceId
+    )
+      await outbox.delete(row.id);
+  }
+}
+
+/**
+ * Tell the other devices this device's draft of the note is gone. A note with no row here has
+ * never reached the server, so neither has its draft, and nothing is queued.
+ */
+async function queueDraftDelete(
+  outbox: OutboxWriter & { put(row: OutboxRow): Promise<unknown> },
+  noteExists: boolean,
+  noteId: Uuid,
+  deviceId: Uuid,
+  now: IsoTimestamp,
+): Promise<void> {
+  if (!noteExists) return;
+  await queueOutbox(outbox, {
+    entityType: "draft",
+    entityId: noteId,
+    op: "delete",
+    payload: { noteId, deviceId },
+    createdAt: now,
+    userId: null,
+  });
+}
+
+/**
+ * Upsert this device's draft and queue one outbox row, in place of any unsent copy.
  * A draft may exist before the note row: the note is created only when a version is cut.
  * An identical draft does not queue another row.
  */
@@ -427,6 +483,7 @@ export async function saveDraft(
       updatedAt: nowStamp(input.now),
     };
     await drafts.put(draft);
+    await dropPendingDraftRows(outbox, input.noteId, input.deviceId);
     await queueOutbox(outbox, {
       entityType: "draft",
       entityId: input.noteId,
@@ -439,30 +496,53 @@ export async function saveDraft(
   await finishTransaction(writing, tx.done);
 }
 
-/** Remove this device's draft. Queues one outbox row only when a draft was actually removed. */
+/**
+ * Remove this device's draft. Queues one delete row, in place of any unsent copy, only when a
+ * draft was actually removed and its note exists.
+ */
 export async function clearDraft(
   db: TracepadDatabase,
   noteId: Uuid,
   deviceId: Uuid,
   now?: IsoTimestamp,
 ): Promise<void> {
-  const tx = db.transaction(["drafts", "outbox"], "readwrite");
+  const tx = db.transaction(["notes", "drafts", "outbox"], "readwrite");
   const drafts = tx.objectStore("drafts");
   const outbox = tx.objectStore("outbox");
   const writing = (async () => {
     const existing = await drafts.get([noteId, deviceId]);
     if (!existing) return;
     await drafts.delete([noteId, deviceId]);
-    await queueOutbox(outbox, {
-      entityType: "draft",
-      entityId: noteId,
-      op: "delete",
-      payload: { noteId, deviceId },
-      createdAt: nowStamp(now),
-      userId: null,
-    });
+    await dropPendingDraftRows(outbox, noteId, deviceId);
+    const note = await tx.objectStore("notes").get(noteId);
+    await queueDraftDelete(outbox, note != null, noteId, deviceId, nowStamp(now));
   })();
   await finishTransaction(writing, tx.done);
+}
+
+/** Another device's draft of a note, with that device's name when this device knows it. */
+export type OtherDraft = Draft & { deviceName: string | null };
+
+/**
+ * Drafts of one note from the other devices, newest first. They are shown read-only:
+ * only the device that typed a draft can turn it into a version.
+ */
+export async function listOtherDrafts(
+  db: TracepadDatabase,
+  noteId: Uuid,
+  deviceId: Uuid,
+): Promise<OtherDraft[]> {
+  const tx = db.transaction(["drafts", "devices"], "readonly");
+  const range = IDBKeyRange.bound([noteId, ""], [noteId, "\uffff"]);
+  const drafts = await tx.objectStore("drafts").getAll(range);
+  const others: OtherDraft[] = [];
+  for (const draft of drafts) {
+    if (draft.deviceId === deviceId) continue;
+    const device = await tx.objectStore("devices").get(draft.deviceId);
+    others.push({ ...draft, deviceName: device?.name ?? null });
+  }
+  await tx.done;
+  return others.sort((a, b) => Date.parse(b.updatedAt) - Date.parse(a.updatedAt));
 }
 
 /**
@@ -625,21 +705,16 @@ async function discardUnsaved(
   noteId: Uuid,
   deviceId: Uuid,
 ): Promise<void> {
-  const tx = db.transaction(["drafts", "outbox"], "readwrite");
+  const tx = db.transaction(["notes", "drafts", "outbox"], "readwrite");
   const drafts = tx.objectStore("drafts");
   const outbox = tx.objectStore("outbox");
   const writing = (async () => {
+    const existing = await drafts.get([noteId, deviceId]);
     await drafts.delete([noteId, deviceId]);
-    const rows = await outbox.getAll();
-    for (const row of rows) {
-      if (
-        row.status === "pending" &&
-        row.entityType === "draft" &&
-        row.entityId === noteId
-      ) {
-        await outbox.delete(row.id);
-      }
-    }
+    await dropPendingDraftRows(outbox, noteId, deviceId);
+    const note = await tx.objectStore("notes").get(noteId);
+    if (existing)
+      await queueDraftDelete(outbox, note != null, noteId, deviceId, nowStamp());
   })();
   await finishTransaction(writing, tx.done);
 }
@@ -666,8 +741,8 @@ function storedContent(
 
 /**
  * Write the version, point the note at it, remove this device's draft, and queue one version row,
- * plus the note row when the note is new. The draft delete is local: the version row is the outbox
- * record for this save.
+ * plus the note row when the note is new. Unsent draft rows are dropped. When the note already
+ * existed, a draft delete row follows the version, so the draft goes on every device.
  */
 async function cutVersion(
   db: TracepadDatabase,
@@ -725,9 +800,11 @@ async function cutVersion(
           serverUpdatedAt: null,
         };
 
+    const hadDraft = await drafts.get([input.noteId, input.deviceId]);
     await versions.put(version);
     await notes.put(note);
     await drafts.delete([input.noteId, input.deviceId]);
+    await dropPendingDraftRows(outbox, input.noteId, input.deviceId);
     await queueOutbox(outbox, {
       entityType: "version",
       entityId: version.id,
@@ -748,6 +825,14 @@ async function cutVersion(
         userId: note.userId,
       });
     }
+    if (hadDraft)
+      await queueDraftDelete(
+        outbox,
+        existing != null,
+        input.noteId,
+        input.deviceId,
+        input.now,
+      );
   })();
 
   await finishTransaction(writing, tx.done);

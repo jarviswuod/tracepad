@@ -33,6 +33,14 @@ sealed interface Changes {
             String body, JsonNode checklistItems, OffsetDateTime createdAt) implements Changes {
     }
 
+    /**
+     * A device's own draft of a note. {@code deviceId} is null on a delete: the
+     * draft removed is always the pushing device's.
+     */
+    record DraftChange(String op, UUID noteId, UUID deviceId, UUID baseVersionId, String kind, String title,
+            String body, JsonNode checklistItems, OffsetDateTime updatedAt) implements Changes {
+    }
+
     record TickChange(UUID noteId, UUID itemId, boolean ticked, OffsetDateTime updatedAt) implements Changes {
     }
 
@@ -70,7 +78,7 @@ sealed interface Changes {
         String op = row.op();
         boolean write = op.equals("create") || op.equals("update");
         switch (type) {
-            case "draft" -> throw new Invalid("Drafts are not synced yet.");
+            case "draft" -> need(write || op.equals("delete"), "draft does not accept this op");
             case "conflict" -> need(op.equals("update"), "Only the server creates a conflict. A device can only pick.");
             case "note" -> need(write || op.equals("purge"), "note does not accept this op");
             case "label", "reminder" -> need(write || op.equals("delete"), type + " does not accept this op");
@@ -109,6 +117,15 @@ sealed interface Changes {
                 yield new ConflictChange(p.sameId("id", entityId), p.uuid("note_id"), p.uuid("chosen_version_id"),
                         p.time("resolved_at"));
             }
+            case "draft" -> {
+                String kind = p.text("kind");
+                need(kind.equals("text") || kind.equals("checklist"), "draft.kind is not valid");
+                JsonNode items = p.req("checklist_items");
+                need(items.isNull() || items.isArray(), "draft.checklist_items is not valid");
+                yield new DraftChange(op, p.sameId("note_id", entityId), p.uuid("device_id"),
+                        p.uuidOrNull("base_version_id"), kind, p.textOrNull("title"), p.textOrNull("body"),
+                        items.isNull() ? null : items, p.time("updated_at"));
+            }
             case "tick" -> new TickChange(p.sameId("note_id", entityId), p.uuid("item_id"), p.bool("ticked"),
                     p.time("updated_at"));
             case "history" -> {
@@ -138,6 +155,7 @@ sealed interface Changes {
         return switch (row.entityType()) {
             case "note" -> new NoteChange("purge", row.entityId(), null, false, false, null, null, null, null);
             case "label" -> new LabelChange("delete", row.entityId(), null, null);
+            case "draft" -> new DraftChange("delete", row.entityId(), null, null, null, null, null, null, null);
             default -> new ReminderChange("delete", row.entityId(), null, null, null, null, null);
         };
     }

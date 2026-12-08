@@ -4,6 +4,8 @@ Uploads up to 100 outbox rows from one device. Each row's `id` is its idempotenc
 
 Text works by parent links, in the order rows reach the server. A version whose parent is the note's current version becomes current. A version whose parent is no longer current is a conflict: the version that arrived first stays current, and the later one is listed under `conflicts` and logged as a `conflict` row for every device to pull. More versions built on the badged one move the same conflict to the newest (logged as an `update`). A `note` row only moves `current_version_id` forward, so a pin sent with an older version keeps the newer text. To pick a version, send the conflict back as `update` with `chosen_version_id` and `resolved_at` (see `contract/fixtures/conflict.json`). The later pick wins, and nothing is deleted.
 
+Drafts sync per device. A `draft` row writes only the pushing device's draft of the note `entity_id`, so one device never replaces or removes another device's draft. For `create` or `update`, `payload.device_id` must be the request's `device_id`, and `base_version_id` (when set) must be a version of that note. A copy older than the stored draft (by `updated_at`) is accepted and changes nothing. A `delete` removes the pushing device's draft; send it when the draft has become a version. Its payload may be empty, and a draft that is already gone is fine.
+
 ```
 POST http://localhost:8080/sync/push
 ```
@@ -47,8 +49,8 @@ Edit before sending:
 | `device_id` | The `device_id` you registered or logged in with. |
 | `rows` | 1 to 100 outbox rows. The shape of `payload` depends on `entity_type`: see `contract/openapi.yaml` and `contract/fixtures/push.json`. |
 | `rows[].id` | A new UUID for each row. Sending the same `id` again is safe. |
-| `rows[].entity_type` | `note`, `version`, `tick`, `history`, `label`, `note_label`, `reminder` or `conflict` (a pick). `draft` is rejected for now. |
-| `rows[].op` | `create` or `update`. `delete` for a `label` or `reminder`. `purge` for a `note` (delete forever). Only `update` for a `conflict`. |
+| `rows[].entity_type` | `note`, `version`, `draft`, `tick`, `history`, `label`, `note_label`, `reminder` or `conflict` (a pick). |
+| `rows[].op` | `create` or `update`. `delete` for a `label`, `reminder` or `draft`. `purge` for a `note` (delete forever). Only `update` for a `conflict`. |
 
 ## Outputs
 
@@ -97,6 +99,28 @@ A rejected row looks like this:
     }
   ],
   "conflicts": []
+}
+```
+
+A draft row is the note's id in `entity_id` and this device's draft in `payload`:
+
+```json
+{
+  "id": "eeeeeeee-eeee-4eee-8eee-000000000050",
+  "entity_type": "draft",
+  "entity_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+  "op": "update",
+  "payload": {
+    "note_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+    "device_id": "11111111-1111-4111-8111-111111111111",
+    "base_version_id": "bbbbbbb1-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+    "kind": "text",
+    "title": "Groceries",
+    "body": "Milk\nEggs\nBread",
+    "checklist_items": null,
+    "updated_at": "2025-03-01T08:06:00Z"
+  },
+  "client_at": "2025-03-01T08:06:00Z"
 }
 ```
 

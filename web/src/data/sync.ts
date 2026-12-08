@@ -3,6 +3,7 @@ import type {
   ChangeOp,
   ChecklistTick,
   Conflict,
+  Draft,
   EntityType,
   HistoryEvent,
   IsoTimestamp,
@@ -59,7 +60,7 @@ type Upsert =
   | { op: "create" | "update"; entityType: "label"; record: LabelRecord }
   | { op: "create" | "update"; entityType: "note_label"; record: NoteLabel }
   | { op: "create" | "update"; entityType: "reminder"; record: ReminderRecord }
-  | { op: "create" | "update"; entityType: "draft"; record: null };
+  | { op: "create" | "update"; entityType: "draft"; record: Draft };
 
 type Removal = {
   op: Extract<ChangeOp, "delete" | "purge">;
@@ -74,6 +75,9 @@ type PulledBase = {
   noteId: Uuid | null;
   /** Server receive time. */
   receivedAt: IsoTimestamp;
+  /** The device that pushed the row, and its name ("Laptop"). */
+  deviceId?: Uuid | null;
+  deviceName?: string | null;
 };
 
 /** One change_log row from the server, already turned into device field names. */
@@ -90,6 +94,7 @@ type ApplyTx = IDBPTransaction<
     "noteVersions",
     "checklistTicks",
     "drafts",
+    "devices",
     "conflicts",
     "historyEvents",
     "labels",
@@ -139,8 +144,8 @@ export async function saveBookmark(
 }
 
 /**
- * Pending rows, oldest first. Drafts stay on the device until draft sync is built,
- * so they are not offered to the server and do not count as waiting.
+ * Pending rows, oldest first. A draft waits until its note exists on this device: a brand-new
+ * note has no note row until its first version, and the server needs the note for the draft.
  */
 export async function listPushableOutbox(
   db: TracepadDatabase,
@@ -150,7 +155,13 @@ export async function listPushableOutbox(
     "byStatusCreatedAt",
     pendingRange,
   );
-  return rows.filter((row) => row.entityType !== "draft");
+  const pushable: OutboxRow[] = [];
+  for (const row of rows) {
+    if (row.entityType === "draft" && !(await db.get("notes", row.entityId)))
+      continue;
+    pushable.push(row);
+  }
+  return pushable;
 }
 
 export async function countWaiting(db: TracepadDatabase): Promise<number> {
@@ -194,7 +205,9 @@ function atOrAfter(incoming: IsoTimestamp, local: IsoTimestamp): boolean {
  * row is not older than what is stored, whatever its seq. A newer local change is left alone.
  * Note rows follow server receive order instead (see `applyOne`), and text follows parent links and
  * the server's conflict rows (domain/conflicts.ts).
- * Rows for `openNoteId` are not applied: the note being typed in is never touched.
+ * Rows for `openNoteId` are not applied: the note being typed in is never touched. Drafts from
+ * other devices are the exception, since they never touch this device's text: the open note shows
+ * them read-only ("Laptop is editing"). This device's own drafts are never replaced by a pull.
  */
 export async function applyPulledChanges(
   db: TracepadDatabase,
@@ -207,6 +220,7 @@ export async function applyPulledChanges(
   },
 ): Promise<ApplyResult> {
   const { changes, userId, openNoteId } = input;
+  const ownDeviceId = await ensureDeviceId(db);
   let firstHeldBack: number | null = null;
   const tx = db.transaction(
     [
@@ -214,6 +228,7 @@ export async function applyPulledChanges(
       "noteVersions",
       "checklistTicks",
       "drafts",
+      "devices",
       "conflicts",
       "historyEvents",
       "labels",
@@ -226,6 +241,10 @@ export async function applyPulledChanges(
   let remindersTouched = false;
   const writing = (async () => {
     for (const change of changes) {
+      if (change.entityType === "draft") {
+        await applyDraft(tx, change, ownDeviceId);
+        continue;
+      }
       if (openNoteId != null && change.noteId === openNoteId) {
         firstHeldBack ??= change.seq;
         continue;
@@ -361,9 +380,37 @@ async function applyOne(
       return;
     }
     case "draft":
-      // Drafts from other devices wait for draft sync.
+      // Applied by applyDraft.
       return;
   }
+}
+
+/**
+ * Another device's draft: kept per note and device, so it never replaces this device's draft.
+ * A delete means that draft became a version there (or was discarded), so it goes here too.
+ */
+async function applyDraft(
+  tx: ApplyTx,
+  change: PulledChange,
+  ownDeviceId: Uuid,
+): Promise<void> {
+  if (isRemoval(change)) {
+    if (change.op !== "delete" || change.deviceId == null) return;
+    if (change.deviceId === ownDeviceId) return;
+    await tx.objectStore("drafts").delete([change.entityId, change.deviceId]);
+    return;
+  }
+  if (change.entityType !== "draft") return;
+  const draft = change.record;
+  if (draft.deviceId === ownDeviceId) return;
+  const key: [Uuid, Uuid] = [draft.noteId, draft.deviceId];
+  const local = await tx.objectStore("drafts").get(key);
+  if (local && !atOrAfter(draft.updatedAt, local.updatedAt)) return;
+  await tx.objectStore("drafts").put(draft);
+  if (change.deviceName)
+    await tx
+      .objectStore("devices")
+      .put({ id: draft.deviceId, name: change.deviceName });
 }
 
 function later(a: IsoTimestamp, b: IsoTimestamp): IsoTimestamp {

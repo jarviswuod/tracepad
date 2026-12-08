@@ -733,7 +733,7 @@ class PushApiTest {
     }
 
     @Test
-    void draftRowsAndConflictCreatesAreRejected() throws Exception {
+    void aDraftWithoutItsFieldsAndConflictCreatesAreRejected() throws Exception {
         Account a = account();
         UUID note = UUID.randomUUID();
         ObjectNode draft = row(UUID.randomUUID(), "draft", note, "update", json.createObjectNode(), now());

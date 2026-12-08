@@ -429,6 +429,76 @@ function holdDraftSaves() {
   }
 }
 
+describe("another device's draft", () => {
+  const LAPTOP = '11111111-1111-4111-8111-111111111111'
+
+  async function noteWithLaptopDraft(db: TracepadDatabase, body: string, updatedAt: string) {
+    const deviceId = await ensureDeviceId(db)
+    const noteId = crypto.randomUUID()
+    const cut = await commitNoteText(db, {
+      noteId,
+      deviceId,
+      openedVersionId: null,
+      opened: { title: null, body: null },
+      next: { title: 'Groceries', body: 'Milk' },
+    })
+    if (cut.kind !== 'cut') throw new Error('expected a version')
+    const draft = {
+      noteId,
+      deviceId: LAPTOP,
+      baseVersionId: cut.versionId,
+      kind: 'text' as const,
+      title: 'Groceries',
+      body,
+      checklistItems: null,
+      updatedAt,
+    }
+    await db.put('drafts', draft)
+    await db.put('devices', { id: LAPTOP, name: 'Laptop' })
+    return draft
+  }
+
+  it('shows "Laptop is editing" with its live text, read-only, and keeps this note editable', async () => {
+    const db = await open()
+    const draft = await noteWithLaptopDraft(db, 'Milk, Eggs', new Date().toISOString())
+    await renderHome(db)
+    fireEvent.click(await screen.findByRole('button', { name: /Groceries/ }))
+
+    const panel = await screen.findByRole('region', { name: 'Laptop is editing' })
+    expect(panel).toHaveTextContent('Milk, Eggs')
+    expect(within(panel).queryByRole('textbox')).toBeNull()
+    const body = screen.getByLabelText('Body')
+    expect(body).toHaveValue('Milk')
+    fireEvent.change(body, { target: { value: 'Milk and bread' } })
+    expect(body).toHaveValue('Milk and bread')
+
+    // The laptop types on, then leaves: its draft text follows, then the panel goes.
+    await db.put('drafts', { ...draft, body: 'Milk, Eggs, Bread', updatedAt: new Date().toISOString() })
+    await waitFor(() => expect(panel).toHaveTextContent('Milk, Eggs, Bread'), {
+      timeout: PENDING_SYNC_POLL_MS * 3,
+    })
+    await db.delete('drafts', [draft.noteId, LAPTOP])
+    await waitFor(() => expect(screen.queryByRole('region', { name: 'Laptop is editing' })).toBeNull(), {
+      timeout: PENDING_SYNC_POLL_MS * 3,
+    })
+    expect(screen.getByLabelText('Body')).toHaveValue('Milk and bread')
+  })
+
+  it('shows a draft that stopped changing as "Unsaved draft from Laptop" and never makes it a version here', async () => {
+    const db = await open()
+    await noteWithLaptopDraft(db, 'Milk, Eggs', '2020-01-01T00:00:00.000Z')
+    await renderHome(db)
+    fireEvent.click(await screen.findByRole('button', { name: /Groceries/ }))
+
+    const panel = await screen.findByRole('region', { name: 'Unsaved draft from Laptop' })
+    expect(panel).toHaveTextContent('Milk, Eggs')
+    leaveNote()
+    await screen.findByRole('button', { name: 'Take a note' })
+    expect(await db.count('noteVersions')).toBe(1)
+    expect(await db.get('drafts', [(await db.getAll('notes'))[0].id, LAPTOP])).toBeDefined()
+  })
+})
+
 describe('saving dot', () => {
   it('shows unsaved, then not synced, then nothing', async () => {
     const db = await open()

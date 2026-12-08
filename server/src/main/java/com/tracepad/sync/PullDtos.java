@@ -17,6 +17,7 @@ final class PullDtos {
     record Change(long seq,
             @JsonProperty("row_id") UUID rowId,
             @JsonProperty("device_id") UUID deviceId,
+            @JsonProperty("device_name") String deviceName,
             @JsonProperty("entity_type") String entityType,
             @JsonProperty("entity_id") UUID entityId,
             String op,

@@ -20,6 +20,8 @@ import { fromWireChange, toWireRow } from "./wire";
 export const PUSH_BATCH_SIZE = 100;
 export const PULL_PAGE_SIZE = 200;
 export const SYNC_INTERVAL_MS = 30_000;
+/** While a note is open, sync this often, so another device's draft shows as it is typed. */
+export const OPEN_NOTE_SYNC_MS = 5_000;
 export const BASE_DELAY_MS = 1_000;
 export const MAX_DELAY_MS = 5 * 60_000;
 /** A save is followed by a short pause, so a burst of saves makes one sync. */
@@ -45,6 +47,7 @@ export type SyncEngineOptions = {
   baseDelayMs?: number;
   maxDelayMs?: number;
   intervalMs?: number;
+  openNoteIntervalMs?: number;
 };
 
 /** Milliseconds to wait after the nth failure in a row: 1, 2, 4, 8 and so on, up to the cap. */
@@ -68,7 +71,7 @@ export type SyncEngine = {
   subscribe(listener: (state: SyncState) => void): () => void;
   /** Runs one push-then-pull now, unless it is waiting out a backoff. Resolves when it finishes. */
   sync(trigger: SyncTrigger): Promise<void>;
-  /** Listens for online, offline, saves and the 30-second timer, and runs a first sync. */
+  /** Listens for online, offline, saves, the 30-second timer and the 5-second open-note timer, and runs a first sync. */
   start(): void;
   stop(): void;
 };
@@ -83,6 +86,7 @@ export function createSyncEngine(options: SyncEngineOptions): SyncEngine {
   const baseDelay = options.baseDelayMs ?? BASE_DELAY_MS;
   const maxDelay = options.maxDelayMs ?? MAX_DELAY_MS;
   const intervalMs = options.intervalMs ?? SYNC_INTERVAL_MS;
+  const openNoteIntervalMs = options.openNoteIntervalMs ?? OPEN_NOTE_SYNC_MS;
 
   let state: SyncState = { ...IDLE_SYNC_STATE, online: isOnline() };
   const listeners = new Set<(next: SyncState) => void>();
@@ -260,6 +264,9 @@ export function createSyncEngine(options: SyncEngineOptions): SyncEngine {
     window.addEventListener("online", onOnline);
     window.addEventListener("offline", onOffline);
     const interval = setInterval(() => void sync("interval"), intervalMs);
+    const openNoteInterval = setInterval(() => {
+      if (getOpenNoteId() != null) void sync("interval");
+    }, openNoteIntervalMs);
     const unsubscribeQueued = subscribeOutboxQueued(() => {
       clearTimeout(saveTimer);
       saveTimer = setTimeout(() => void sync("save"), AFTER_SAVE_DELAY_MS);
@@ -272,6 +279,7 @@ export function createSyncEngine(options: SyncEngineOptions): SyncEngine {
       () => window.removeEventListener("online", onOnline),
       () => window.removeEventListener("offline", onOffline),
       () => clearInterval(interval),
+      () => clearInterval(openNoteInterval),
       unsubscribeQueued,
       unsubscribeClosed,
     ];

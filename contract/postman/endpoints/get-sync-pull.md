@@ -1,5 +1,5 @@
 # GET /sync/pull
-Downloads the signed-in user's `change_log` rows after the device's bookmark, oldest first, at most `limit` at a time. Rows for notes deleted forever come back as `op: "purge"` (the tombstone). Rows the device pushed itself come back too, and applying them again is harmless. The call also updates the device's `sync_state` row (`last_pulled_seq` and `last_pull_at`). The device saves the returned `bookmark` only after it has applied the rows.
+Downloads the signed-in user's `change_log` rows after the device's bookmark, oldest first, at most `limit` at a time. Rows for notes deleted forever come back as `op: "purge"` (the tombstone). Rows the device pushed itself come back too, and applying them again is harmless. The call also updates the device's `sync_state` row (`last_pulled_seq` and `last_pull_at`). The device saves the returned `bookmark` only after it has applied the rows. Each row carries `device_name`, the name of the device that pushed it, so another device can show "Laptop is editing" for a `draft` row. A `draft` `delete` removes that device's draft of the note `entity_id`.
 ```
 GET http://localhost:8080/sync/pull?device_id=22222222-2222-4222-8222-222222222222&since=0&limit=200
 ```
@@ -25,6 +25,7 @@ None. The request uses query parameters.
       "seq": 1,
       "row_id": "eeeeeeee-eeee-4eee-8eee-000000000001",
       "device_id": "11111111-1111-4111-8111-111111111111",
+      "device_name": "Laptop",
       "entity_type": "label",
       "entity_id": "cccccccc-cccc-4ccc-8ccc-cccccccccccc",
       "op": "create",

@@ -47,7 +47,7 @@ export async function noteHasPendingOutbox(
 }
 
 const queuedListeners = new Set<() => void>();
-/** Called after a change is queued, so sync can run soon after each save. Drafts are not announced. */
+/** Called after a change is queued, so sync can run soon after each save, drafts included. */
 export function subscribeOutboxQueued(listener: () => void): () => void {
   queuedListeners.add(listener);
   return () => {
@@ -84,8 +84,7 @@ export async function queueOutbox(
     lastError: null,
   };
   await outbox.put(row);
-  if (row.entityType !== "draft")
-    for (const listener of [...queuedListeners]) listener();
+  for (const listener of [...queuedListeners]) listener();
   return row;
 }
 

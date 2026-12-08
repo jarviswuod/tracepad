@@ -1,8 +1,17 @@
 import { useContext, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type ReactNode, type Ref } from 'react'
 import { createPortal } from 'react-dom'
 import type { TracepadDatabase } from '../../data/db'
-import { clearDraft, commitNoteContent, listChecklistTicks, saveDraft, setChecklistTick } from '../../data/notes'
+import {
+  clearDraft,
+  commitNoteContent,
+  listChecklistTicks,
+  listOtherDrafts,
+  saveDraft,
+  setChecklistTick,
+  type OtherDraft,
+} from '../../data/notes'
 import { noteHasPendingOutbox } from '../../data/outbox'
+import { draftHeading, draftPresence } from '../../domain/drafts'
 import type { ChecklistItem, NoteKind, NoteVersion, Uuid } from '../../domain/types'
 import {
   checklistDisplayOrder,
@@ -20,7 +29,7 @@ import { SavingDot, savingDotState } from './SavingDot'
 /** Wait this long after the last keystroke, then save a draft. */
 export const DRAFT_DEBOUNCE_MS = 5000
 
-/** How often an open note re-reads its pending outbox rows. This never writes the text. */
+/** How often an open note re-reads its pending outbox rows and other devices' drafts. This never writes the text. */
 export const PENDING_SYNC_POLL_MS = 1000
 
 export type EditorHandle = {
@@ -114,6 +123,42 @@ function sameSnapshot(a: Snapshot, b: Snapshot): boolean {
   )
 }
 
+/** Another device's draft as the open note shows it: read-only, under "Laptop is editing". */
+type ShownDraft = { draft: OtherDraft; heading: string }
+
+function shownDrafts(drafts: OtherDraft[], now: number): ShownDraft[] {
+  return drafts.map((draft) => ({
+    draft,
+    heading: draftHeading(draftPresence(draft.updatedAt, now), draft.deviceName),
+  }))
+}
+
+/** Same drafts, same text, same headings: nothing to re-render. */
+function sameShown(a: ShownDraft[], b: ShownDraft[]): boolean {
+  return (
+    a.length === b.length &&
+    a.every((item, index) => item.heading === b[index].heading && item.draft.updatedAt === b[index].draft.updatedAt)
+  )
+}
+
+function OtherDraftPanel({ draft, heading }: ShownDraft) {
+  return (
+    <section className="editor-other-draft" aria-label={heading}>
+      <p className="editor-other-draft-heading">{heading}</p>
+      {draft.title ? <p className="editor-other-draft-title">{draft.title}</p> : null}
+      {draft.kind === 'checklist' ? (
+        <ul className="editor-other-draft-items">
+          {normalizeChecklistItems(draft.checklistItems ?? []).map((item) => (
+            <li key={item.id}>{item.text}</li>
+          ))}
+        </ul>
+      ) : draft.body ? (
+        <p className="editor-other-draft-body">{draft.body}</p>
+      ) : null}
+    </section>
+  )
+}
+
 function itemName(item: ChecklistItem, index: number): string {
   return item.text === '' ? String(index + 1) : item.text
 }
@@ -145,6 +190,7 @@ export function Editor({
   const [ticked, setTicked] = useState<ReadonlySet<Uuid>>(() => new Set())
   const [unsaved, setUnsaved] = useState(false)
   const [pendingSync, setPendingSync] = useState(false)
+  const [otherDrafts, setOtherDrafts] = useState<ShownDraft[]>([])
 
   const contentRef = useRef<Snapshot>({
     kind: initial.kind,
@@ -183,6 +229,18 @@ export function Editor({
   function requestPending() {
     const ticket = ++pendingTicket.current
     void noteHasPendingOutbox(db, noteId).then((pending) => applyPending(pending, ticket))
+  }
+
+  /** Other devices' drafts arrive with sync. Reading them never touches this note's text. */
+  function requestOtherDrafts() {
+    void listOtherDrafts(db, noteId, deviceId).then(
+      (drafts) => {
+        if (!alive.current) return
+        const next = shownDrafts(drafts, Date.now())
+        setOtherDrafts((current) => (sameShown(current, next) ? current : next))
+      },
+      () => undefined,
+    )
   }
 
   function applyContent(next: Snapshot) {
@@ -333,12 +391,16 @@ export function Editor({
   useEffect(() => {
     alive.current = true
     requestPending()
-    const id = setInterval(requestPending, PENDING_SYNC_POLL_MS)
+    requestOtherDrafts()
+    const id = setInterval(() => {
+      requestPending()
+      requestOtherDrafts()
+    }, PENDING_SYNC_POLL_MS)
     return () => {
       alive.current = false
       clearInterval(id)
     }
-  }, [db, noteId])
+  }, [db, noteId, deviceId])
 
   useEffect(() => {
     let active = true
@@ -595,6 +657,9 @@ export function Editor({
           onChange={(event) => changeBody(event.target.value)}
         />
       )}
+      {otherDrafts.map((shown) => (
+        <OtherDraftPanel key={shown.draft.deviceId} draft={shown.draft} heading={shown.heading} />
+      ))}
     </>
   )
 

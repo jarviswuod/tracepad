@@ -5,7 +5,9 @@ import java.time.Duration;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.PageRequest;
@@ -14,6 +16,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
+import com.tracepad.auth.Device;
 import com.tracepad.auth.DeviceRepository;
 import com.tracepad.common.ApiException;
 import com.tracepad.sync.PullDtos.Change;
@@ -77,7 +80,12 @@ public class PullService {
         List<ChangeLog> found = changeLog.findByUserIdAndSeqGreaterThanOrderBySeqAsc(userId, since,
                 PageRequest.of(0, limit + 1));
         boolean hasMore = found.size() > limit;
-        List<Change> changes = found.stream().limit(limit).map(PullService::toChange).toList();
+        List<ChangeLog> page = found.stream().limit(limit).toList();
+        // The pushing device's name, for "Laptop is editing" on the other devices.
+        Map<UUID, String> names = devices
+                .findAllById(page.stream().map(ChangeLog::getDeviceId).collect(Collectors.toSet())).stream()
+                .collect(Collectors.toMap(Device::getId, Device::getName));
+        List<Change> changes = page.stream().map(c -> toChange(c, names.get(c.getDeviceId()))).toList();
         long bookmark = changes.isEmpty() ? since : changes.get(changes.size() - 1).seq();
         state.setLastPulledSeq(bookmark);
         state.setLastPullAt(now);
@@ -85,8 +93,8 @@ public class PullService {
         return new PullResponse(changes, bookmark, hasMore);
     }
 
-    private static Change toChange(ChangeLog c) {
-        return new Change(c.getSeq(), c.getRowId(), c.getDeviceId(), c.getEntityType(), c.getEntityId(), c.getOp(),
+    private static Change toChange(ChangeLog c, String deviceName) {
+        return new Change(c.getSeq(), c.getRowId(), c.getDeviceId(), deviceName, c.getEntityType(), c.getEntityId(), c.getOp(),
                 c.getPayload(), c.getClientAt().withOffsetSameInstant(ZoneOffset.UTC),
                 c.getReceivedAt().withOffsetSameInstant(ZoneOffset.UTC));
     }

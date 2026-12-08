@@ -32,6 +32,9 @@ import com.tracepad.labels.NoteLabelId;
 import com.tracepad.labels.NoteLabelRepository;
 import com.tracepad.notes.ChecklistTick;
 import com.tracepad.notes.ChecklistTickRepository;
+import com.tracepad.notes.Draft;
+import com.tracepad.notes.DraftId;
+import com.tracepad.notes.DraftRepository;
 import com.tracepad.notes.HistoryEvent;
 import com.tracepad.notes.HistoryEventRepository;
 import com.tracepad.notes.Note;
@@ -42,6 +45,7 @@ import com.tracepad.notes.TickId;
 import com.tracepad.reminders.Reminder;
 import com.tracepad.reminders.ReminderRepository;
 import com.tracepad.sync.Changes.ConflictChange;
+import com.tracepad.sync.Changes.DraftChange;
 import com.tracepad.sync.Changes.HistoryChange;
 import com.tracepad.sync.Changes.Invalid;
 import com.tracepad.sync.Changes.LabelChange;
@@ -79,6 +83,9 @@ import lombok.extern.slf4j.Slf4j;
  * conflict: the version that arrived first stays merged, and this one gets a
  * {@code conflicts} row that is logged after the push's own rows. See
  * {@link ConflictRules}.
+ *
+ * A draft row only ever writes the pushing device's draft (key: note and
+ * device), so one device can't replace or remove another device's draft.
  */
 @Slf4j
 @Service
@@ -90,6 +97,7 @@ public class PushService {
     private final NoteRepository notes;
     private final NoteVersionRepository versions;
     private final ChecklistTickRepository ticks;
+    private final DraftRepository drafts;
     private final HistoryEventRepository history;
     private final LabelRepository labels;
     private final NoteLabelRepository noteLabels;
@@ -103,7 +111,7 @@ public class PushService {
     private final TransactionTemplate tx;
 
     PushService(ChangeLogRepository changeLog, NoteRepository notes, NoteVersionRepository versions,
-            ChecklistTickRepository ticks, HistoryEventRepository history, LabelRepository labels,
+            ChecklistTickRepository ticks, DraftRepository drafts, HistoryEventRepository history, LabelRepository labels,
             NoteLabelRepository noteLabels, ReminderRepository reminders, TombstoneRepository tombstones,
             SyncStateRepository syncStates, ConflictRepository conflicts, DeviceRepository devices,
             UserRepository users, Clock clock, PlatformTransactionManager transactions) {
@@ -111,6 +119,7 @@ public class PushService {
         this.notes = notes;
         this.versions = versions;
         this.ticks = ticks;
+        this.drafts = drafts;
         this.history = history;
         this.labels = labels;
         this.noteLabels = noteLabels;
@@ -138,6 +147,8 @@ public class PushService {
     /** What every row of one push shares. */
     private final class Batch {
         final UUID userId;
+        /** The device that pushed. Its drafts are the only ones this push can write. */
+        final UUID deviceId;
         final OffsetDateTime now;
         /**
          * Version id to parent id, for the versions of this push that are not written
@@ -146,8 +157,9 @@ public class PushService {
         final Map<UUID, UUID> parents = new HashMap<>();
         final Map<UUID, Flagged> flagged = new LinkedHashMap<>();
 
-        Batch(UUID userId, OffsetDateTime now, List<Candidate> candidates) {
+        Batch(UUID userId, UUID deviceId, OffsetDateTime now, List<Candidate> candidates) {
             this.userId = userId;
+            this.deviceId = deviceId;
             this.now = now;
             for (Candidate c : candidates) {
                 if (c.change() instanceof VersionChange v) {
@@ -224,7 +236,7 @@ public class PushService {
         }
 
         candidates = dropRowsWithBrokenLinks(userId, request.deviceId(), candidates, rejections);
-        Batch batch = new Batch(userId, now, candidates);
+        Batch batch = new Batch(userId, request.deviceId(), now, candidates);
 
         // Seq numbers follow the request order.
         List<Applied> applied = new ArrayList<>();
@@ -392,6 +404,8 @@ public class PushService {
             applyVersion(batch, c);
         } else if (change instanceof ConflictChange c) {
             applyPick(batch, c, a.entry());
+        } else if (change instanceof DraftChange c) {
+            applyDraft(batch, c);
         } else if (change instanceof TickChange c) {
             requireOwnNote(userId, c.noteId());
             ChecklistTick tick = ticks.findById(new TickId(c.noteId(), c.itemId()))
@@ -569,6 +583,46 @@ public class PushService {
 
     private static String utc(OffsetDateTime t) {
         return t == null ? null : t.toInstant().toString();
+    }
+
+    /**
+     * Writes or removes the pushing device's draft. A delete of a draft that is
+     * already gone, or whose note was deleted forever, is accepted and changes
+     * nothing. An older copy of the draft than the stored one is accepted and
+     * kept out of the table.
+     */
+    private void applyDraft(Batch batch, DraftChange c) {
+        Optional<UUID> owner = notes.findOwnerId(c.noteId());
+        if (owner.isPresent() && !owner.get().equals(batch.userId)) {
+            throw new Invalid(NOTE_NOT_FOUND);
+        }
+        DraftId key = new DraftId(c.noteId(), batch.deviceId);
+        if (c.op().equals("delete")) {
+            drafts.findById(key).ifPresent(drafts::delete);
+            drafts.flush();
+            return;
+        }
+        if (owner.isEmpty()) {
+            throw new Invalid(NOTE_NOT_FOUND);
+        }
+        if (!c.deviceId().equals(batch.deviceId)) {
+            throw new Invalid("draft.device_id is not the pushing device");
+        }
+        if (c.baseVersionId() != null
+                && versions.findNoteId(c.baseVersionId()).filter(c.noteId()::equals).isEmpty()) {
+            throw new Invalid("draft.base_version_id was not found");
+        }
+        Draft draft = drafts.findById(key).orElseGet(() -> new Draft(c.noteId(), batch.deviceId));
+        if (draft.getUpdatedAt() != null && draft.getUpdatedAt().isAfter(c.updatedAt())) {
+            return;
+        }
+        draft.setBaseVersionId(c.baseVersionId());
+        draft.setKind(c.kind());
+        draft.setTitle(c.title());
+        draft.setBody(c.body());
+        draft.setChecklistItems(c.checklistItems());
+        draft.setUpdatedAt(c.updatedAt());
+        drafts.saveAndFlush(draft);
     }
 
     private void applyHistory(UUID userId, HistoryChange c) {

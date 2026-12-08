@@ -109,6 +109,7 @@ export function toWireRow(row: OutboxRow): WireRow {
 const REQUIRED: Partial<Record<EntityType, readonly string[]>> = {
   note: ["id", "updated_at"],
   version: ["id", "note_id"],
+  draft: ["note_id", "device_id", "updated_at"],
   tick: ["note_id", "item_id"],
   conflict: ["id", "note_id"],
   history: ["id", "note_id"],
@@ -137,6 +138,8 @@ export function fromWireChange(wire: unknown): PulledChange | null {
     op,
     payload,
     received_at: receivedAt,
+    device_id: deviceId,
+    device_name: deviceName,
   } = wire;
   if (
     typeof seq !== "number" ||
@@ -148,23 +151,20 @@ export function fromWireChange(wire: unknown): PulledChange | null {
     return null;
   if (typeof op !== "string" || !OPS.has(op)) return null;
   const type = entityType as EntityType;
-  const base = { seq, entityId, receivedAt };
+  const base = {
+    seq,
+    entityId,
+    receivedAt,
+    deviceId: typeof deviceId === "string" ? deviceId : null,
+    deviceName: typeof deviceName === "string" ? deviceName : null,
+  };
   if (op === "delete" || op === "purge") {
-    const noteId = type === "note" || type === "reminder" ? entityId : null;
-    return { ...base, noteId, op, entityType: type, record: null };
-  }
-  if (type === "draft") {
+    // A draft delete removes the pushing device's draft of the note in entity_id.
     const noteId =
-      isRecord(payload) && typeof payload.note_id === "string"
-        ? payload.note_id
-        : entityId;
-    return {
-      ...base,
-      noteId,
-      op,
-      entityType: "draft",
-      record: null,
-    } as PulledChange;
+      type === "note" || type === "reminder" || type === "draft"
+        ? entityId
+        : null;
+    return { ...base, noteId, op, entityType: type, record: null };
   }
   if (!isRecord(payload)) return null;
   for (const field of REQUIRED[type] ?? [])

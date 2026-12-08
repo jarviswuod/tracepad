@@ -203,3 +203,32 @@ button.checklist-add.icon-button,
 .editor-checklist-toggle.icon-button {
   margin-right: auto;
 }
+
+/* Another device's draft of the open note, read-only. */
+.editor-other-draft {
+  margin-top: 0.75rem;
+  padding: 0.5rem 0.75rem;
+  border-left: 3px solid #dadce0;
+  color: #5f6368;
+}
+
+.editor-other-draft-heading {
+  margin: 0 0 0.25rem;
+  font-size: 0.75rem;
+  font-weight: 500;
+}
+
+.editor-other-draft-title {
+  margin: 0 0 0.25rem;
+  font-weight: 500;
+}
+
+.editor-other-draft-body {
+  margin: 0;
+  white-space: pre-wrap;
+}
+
+.editor-other-draft-items {
+  margin: 0;
+  padding-left: 1.25rem;
+}

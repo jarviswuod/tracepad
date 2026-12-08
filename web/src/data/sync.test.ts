@@ -1,9 +1,10 @@
 import { deleteDB } from "idb";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { Note } from "../domain/types";
+import type { Draft, Note } from "../domain/types";
 import { fromWireChange } from "../sync/wire";
 import { exchange, loadExchanges } from "../test/syncFixtures";
 import { openTracepadDb, type TracepadDatabase } from "./db";
+import { ensureDeviceId, saveDraft } from "./notes";
 import { subscribeReminders } from "./reminders";
 import {
   applyPulledChanges,
@@ -223,20 +224,118 @@ describe("applyPulledChanges", () => {
     expect(await db.getAll("noteLabels")).toHaveLength(0);
   });
 
-  it("ignores a draft from another device", async () => {
-    const db = await open();
-    await apply(db, [
-      {
-        seq: 31,
+  describe("drafts", () => {
+    const LAPTOP = "11111111-1111-4111-8111-111111111111";
+
+    function laptopDraft(body: string, updatedAt: string): Draft {
+      return {
+        noteId: NOTE,
+        deviceId: LAPTOP,
+        baseVersionId: null,
+        kind: "text",
+        title: "Groceries",
+        body,
+        checklistItems: null,
+        updatedAt,
+      };
+    }
+
+    function draftRow(
+      seq: number,
+      record: Draft,
+      deviceName = "Laptop",
+    ): PulledChange {
+      return {
+        seq,
+        entityId: record.noteId,
+        noteId: record.noteId,
+        receivedAt: "2025-03-04T00:00:00Z",
+        deviceId: record.deviceId,
+        deviceName,
+        op: "update",
+        entityType: "draft",
+        record,
+      };
+    }
+
+    function draftDelete(seq: number, deviceId: string): PulledChange {
+      return {
+        seq,
         entityId: NOTE,
         noteId: NOTE,
         receivedAt: "2025-03-04T00:00:00Z",
-        op: "create",
+        deviceId,
+        deviceName: "Laptop",
+        op: "delete",
         entityType: "draft",
         record: null,
-      },
-    ]);
-    expect(await db.getAll("drafts")).toHaveLength(0);
+      };
+    }
+
+    it("stores another device's draft with that device's name", async () => {
+      const db = await open();
+      await apply(db, [draftRow(31, laptopDraft("Milk", "2025-03-04T00:00:00Z"))]);
+      expect(await db.get("drafts", [NOTE, LAPTOP])).toMatchObject({
+        body: "Milk",
+      });
+      expect(await db.get("devices", LAPTOP)).toEqual({
+        id: LAPTOP,
+        name: "Laptop",
+      });
+    });
+
+    it("applies another device's draft of the open note and does not hold the bookmark back", async () => {
+      const db = await open();
+      const result = await apply(
+        db,
+        [draftRow(31, laptopDraft("Milk", "2025-03-04T00:00:00Z"))],
+        { openNoteId: NOTE },
+      );
+      expect(result).toEqual({ bookmark: 31, deferred: false });
+      expect(await db.get("drafts", [NOTE, LAPTOP])).toBeDefined();
+    });
+
+    it("keeps one draft per device and never replaces this device's own draft", async () => {
+      const db = await open();
+      const own = await ensureDeviceId(db);
+      await saveDraft(db, {
+        noteId: NOTE,
+        deviceId: own,
+        baseVersionId: null,
+        title: "Groceries",
+        body: "Mine",
+        now: "2025-03-04T00:00:00.000Z",
+      });
+      await apply(db, [
+        draftRow(31, laptopDraft("Laptop's", "2025-03-04T00:00:01Z")),
+        // This device's own draft coming back from the server, older than what it holds now.
+        draftRow(32, { ...laptopDraft("Old copy", "2025-03-03T00:00:00Z"), deviceId: own }),
+        draftDelete(33, own),
+      ]);
+      expect((await db.get("drafts", [NOTE, own]))?.body).toBe("Mine");
+      expect((await db.get("drafts", [NOTE, LAPTOP]))?.body).toBe("Laptop's");
+    });
+
+    it("keeps the newer draft when an older copy arrives", async () => {
+      const db = await open();
+      await apply(db, [
+        draftRow(31, laptopDraft("newer", "2025-03-04T00:00:02Z")),
+        draftRow(32, laptopDraft("older", "2025-03-04T00:00:01Z")),
+      ]);
+      expect((await db.get("drafts", [NOTE, LAPTOP]))?.body).toBe("newer");
+    });
+
+    it("removes only the draft of the device that deleted it", async () => {
+      const db = await open();
+      const PHONE = "22222222-2222-4222-8222-222222222222";
+      await apply(db, [
+        draftRow(31, laptopDraft("Laptop's", "2025-03-04T00:00:00Z")),
+        draftRow(32, { ...laptopDraft("Phone's", "2025-03-04T00:00:00Z"), deviceId: PHONE }, "Phone"),
+      ]);
+      await apply(db, [draftDelete(33, LAPTOP)], { openNoteId: NOTE });
+      expect(await db.get("drafts", [NOTE, LAPTOP])).toBeUndefined();
+      expect((await db.get("drafts", [NOTE, PHONE]))?.body).toBe("Phone's");
+    });
   });
 
   it("tells the reminder timers to re-read when a reminder row arrives", async () => {
@@ -324,7 +423,7 @@ describe("sync state and the outbox", () => {
     });
   });
 
-  it("lists pending rows without drafts, oldest first", async () => {
+  it("lists pending rows oldest first, and a draft only once its note exists here", async () => {
     const db = await open();
     const base = {
       userId: null,
@@ -370,5 +469,12 @@ describe("sync state and the outbox", () => {
       "b",
     ]);
     expect(await countWaiting(db)).toBe(2);
+
+    await db.put("notes", localNote({ id: "n" }));
+    expect((await listPushableOutbox(db)).map((row) => row.id)).toEqual([
+      "a",
+      "d",
+      "b",
+    ]);
   });
 });

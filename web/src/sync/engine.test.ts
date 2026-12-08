@@ -283,21 +283,65 @@ describe("batches and partial pushes", () => {
     expect(rows.filter((row) => row.status === "pending")).toHaveLength(7);
   });
 
-  it("does not send drafts, and does not count them as waiting", async () => {
+  it("holds a draft back until its note exists here, then sends it", async () => {
     const db = await openDevice(LAPTOP);
-    await queue(db, [
-      {
-        ...outboxFromWire(exchange("push", "first push").request.body!.rows[0]),
-        entityType: "draft",
+    const draftRow = {
+      ...outboxFromWire(exchange("push", "first push").request.body!.rows[0]),
+      entityType: "draft" as const,
+      entityId: NOTE,
+      op: "update" as const,
+      payload: {
+        noteId: NOTE,
+        deviceId: LAPTOP,
+        baseVersionId: null,
+        kind: "text",
+        title: "Groceries",
+        body: "Milk",
+        checklistItems: null,
+        updatedAt: "2025-03-01T08:00:00Z",
       },
-    ]);
-    const seen = stubServer(() =>
-      json(200, { changes: [], bookmark: 0, has_more: false }),
+    };
+    await queue(db, [draftRow]);
+    const seen = stubServer((request) =>
+      request.path === "/sync/push"
+        ? json(200, {
+            accepted: [{ id: draftRow.id, seq: 1 }],
+            rejected: [],
+            conflicts: [],
+          })
+        : json(200, { changes: [], bookmark: 0, has_more: false }),
     );
     const { engine } = engineFor(db);
     await engine.sync("open");
     expect(seen.map((request) => request.path)).toEqual(["/sync/pull"]);
     expect(engine.getState().waiting).toBe(0);
+
+    await db.put("notes", {
+      id: NOTE,
+      userId: USER,
+      currentVersionId: null,
+      isPinned: false,
+      isArchived: false,
+      color: null,
+      trashedAt: null,
+      sortPosition: null,
+      createdAt: "2025-03-01T08:00:00Z",
+      updatedAt: "2025-03-01T08:00:00Z",
+      serverUpdatedAt: null,
+    });
+    await engine.sync("save");
+    const push = seen.find((request) => request.path === "/sync/push");
+    expect(push?.body).toMatchObject({
+      device_id: LAPTOP,
+      rows: [
+        {
+          entity_type: "draft",
+          entity_id: NOTE,
+          payload: { note_id: NOTE, device_id: LAPTOP, body: "Milk" },
+        },
+      ],
+    });
+    expect((await db.get("outbox", draftRow.id))?.status).toBe("sent");
   });
 });
 
@@ -567,6 +611,32 @@ describe("triggers", () => {
     expect(
       seen.filter((request) => request.path === "/sync/push"),
     ).toHaveLength(1);
+  });
+
+  it("syncs every 5 seconds while a note is open, so another device's draft shows as it is typed", async () => {
+    vi.useFakeTimers({
+      toFake: ["setInterval", "setTimeout", "clearInterval", "clearTimeout"],
+    });
+    const db = await openDevice(PHONE);
+    const seen = stubServer(() =>
+      json(200, { changes: [], bookmark: 0, has_more: false }),
+    );
+    const { engine } = engineFor(db, {
+      intervalMs: 30_000,
+      openNoteIntervalMs: 5_000,
+    });
+    const pulls = () =>
+      seen.filter((request) => request.path === "/sync/pull").length;
+    engine.start();
+    await vi.waitFor(() => expect(pulls()).toBe(1));
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(pulls()).toBe(1);
+
+    setEditorNote(NOTE);
+    await vi.advanceTimersByTimeAsync(5_000);
+    await vi.waitFor(() => expect(pulls()).toBe(2));
+    await vi.advanceTimersByTimeAsync(5_000);
+    await vi.waitFor(() => expect(pulls()).toBe(3));
   });
 
   it("does not call the server while offline, and shows offline", async () => {

@@ -40,4 +40,9 @@ public class Device extends AssignedId {
     public UUID getId() {
         return id;
     }
+
+    /** "Laptop", "Phone": shown on other devices, as in "Laptop is editing". */
+    public String getName() {
+        return name;
+    }
 }
