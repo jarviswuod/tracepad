@@ -6,7 +6,7 @@ spring:
     name: tracepad
 
   datasource:
-    url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://localhost:5432/tracepad}
+    url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://localhost:5441/tracepad}
     username: ${SPRING_DATASOURCE_USERNAME:tracepad}
     password: ${SPRING_DATASOURCE_PASSWORD:tracepad}
     driver-class-name: org.postgresql.Driver
@@ -60,4 +60,4 @@ logging:
     com.tracepad: INFO
     org.flywaydb: INFO
     # Prints the database's error text, which repeats the email on a duplicate.
-    org.hibernate.engine.jdbc.spi.SqlExceptionHelper: 'OFF'
+    org.hibernate.engine.jdbc.spi.SqlExceptionHelper: "OFF"
