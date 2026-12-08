@@ -62,6 +62,29 @@
       <artifactId>bucket4j-core</artifactId>
       <version>8.10.1</version>
     </dependency>
+    <!-- Web Push for the backup reminder (VAPID). BouncyCastle is optional in web-push, so it is listed here. -->
+    <dependency>
+      <groupId>nl.martijndwars</groupId>
+      <artifactId>web-push</artifactId>
+      <version>5.1.2</version>
+    </dependency>
+    <dependency>
+      <groupId>org.bouncycastle</groupId>
+      <artifactId>bcprov-jdk18on</artifactId>
+      <version>1.80</version>
+    </dependency>
+    <!-- web-push pulls these in at runtime, but its send() names their types, so they are needed to compile.
+         jose4j is raised from the 0.7.9 that web-push asks for, which has known CVEs. -->
+    <dependency>
+      <groupId>org.apache.httpcomponents</groupId>
+      <artifactId>httpcore</artifactId>
+      <version>4.4.16</version>
+    </dependency>
+    <dependency>
+      <groupId>org.bitbucket.b_c</groupId>
+      <artifactId>jose4j</artifactId>
+      <version>0.9.6</version>
+    </dependency>
     <!-- Flyway -->
     <dependency>
       <groupId>org.flywaydb</groupId>

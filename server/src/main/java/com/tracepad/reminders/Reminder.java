@@ -36,6 +36,9 @@ public class Reminder {
     private OffsetDateTime lastFiredAt;
     @Column(name = "dismissed_at")
     private OffsetDateTime dismissedAt;
+    /** The backup push already went out for this fire_at. */
+    @Column(name = "push_sent_at")
+    private OffsetDateTime pushSentAt;
     @Column(name = "updated_at", nullable = false)
     private OffsetDateTime updatedAt;
 

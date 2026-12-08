@@ -212,6 +212,54 @@
         },
         "description": "Downloads the signed-in user's change_log rows after the bookmark (since), oldest first, in pages. Delete-forever rows come back as op purge. Each row carries device_name, the device that pushed it. Edit the Authorization header with your access token and device_id with your device. Responses: 200, 400, 401, 410. See contract/postman/endpoints/get-sync-pull.md."
       }
+    },
+    {
+      "name": "GET /push/vapid-key",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer <access-token>",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/push/vapid-key",
+          "host": ["{{baseUrl}}"],
+          "path": ["push", "vapid-key"]
+        },
+        "description": "Returns the server's VAPID public key for pushManager.subscribe. Edit the Authorization header with your access token. Responses: 200, 401, 503. See contract/postman/endpoints/get-push-vapid-key.md."
+      }
+    },
+    {
+      "name": "POST /push/subscriptions",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json",
+            "type": "text"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer <access-token>",
+            "type": "text"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"device_id\": \"22222222-2222-4222-8222-222222222222\",\n  \"endpoint\": \"https://fcm.googleapis.com/fcm/send/example-subscription-id\",\n  \"keys\": {\n    \"p256dh\": \"BNcRdreALRFXTkOOUHK1EtK2wtaz5Ry4YfYCA_0QTpQtUbVlUls0VJXg7A8u-Ts1XbjhazAkj7I99e8QcYP7DkM\",\n    \"auth\": \"tBHItJI5svbpez7KI4CCXg\"\n  }\n}",
+          "options": { "raw": { "language": "json" } }
+        },
+        "url": {
+          "raw": "{{baseUrl}}/push/subscriptions",
+          "host": ["{{baseUrl}}"],
+          "path": ["push", "subscriptions"]
+        },
+        "description": "Saves this browser's Web Push subscription for the device, so a due reminder reaches it while no tab is open. Edit the Authorization header with your access token and device_id with your device. Responses: 204, 400, 401, 415, 503. See contract/postman/endpoints/post-push-subscriptions.md."
+      }
     }
   ]
 }

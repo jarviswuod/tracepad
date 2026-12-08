@@ -31,6 +31,7 @@ import {
   joinAccount,
   setSignedInUserId,
 } from "../../data/session";
+import { dropPushSubscription } from "../../sw/pushSubscription";
 import { deviceNameFromUserAgent } from "./deviceName";
 /**
  * guest: no account. restoring: checking the refresh cookie after a reload.
@@ -152,6 +153,7 @@ export function AuthProvider({
   const logout = useCallback(async () => {
     await logoutAccount();
     endSession();
+    await dropPushSubscription();
     if (db) await clearLocalData(db);
     setUser(null);
     setStatus("guest");
@@ -167,6 +169,7 @@ export function AuthProvider({
           throw error;
       }
       endSession();
+      await dropPushSubscription();
       if (db) await clearLocalData(db);
       setUser(null);
       setStatus("guest");

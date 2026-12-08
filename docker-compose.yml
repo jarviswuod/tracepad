@@ -43,6 +43,9 @@ services:
       SPRING_MAIL_PORT: 1025
       # Local development only. Use a long random value anywhere else.
       TRACEPAD_JWT_SECRET: local-dev-only-secret-change-me-0123456789
+      # Web Push for reminders with the tab closed. Empty turns it off. See README.
+      TRACEPAD_VAPID_PUBLIC_KEY: ${TRACEPAD_VAPID_PUBLIC_KEY:-}
+      TRACEPAD_VAPID_PRIVATE_KEY: ${TRACEPAD_VAPID_PRIVATE_KEY:-}
     depends_on:
       postgres:
         condition: service_healthy

@@ -16,6 +16,8 @@ tags:
     description: Changes to the signed-in account.
   - name: sync
     description: Push outbox rows and pull the change log.
+  - name: push
+    description: Web Push sign-up for the backup reminder, when no Tracepad tab is open.
 
 paths:
   /auth/register:
@@ -337,6 +339,62 @@ paths:
                   code: bookmark_too_old,
                 }
 
+  /push/vapid-key:
+    get:
+      tags: [push]
+      operationId: getVapidKey
+      summary: The server's VAPID public key
+      description: |
+        The key a browser passes to `pushManager.subscribe` as `applicationServerKey`. base64url, an
+        uncompressed P-256 point. 503 `push_unavailable` when the server has no VAPID keys set.
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: The public key.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/VapidKeyResponse" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "503": { $ref: "#/components/responses/PushUnavailable" }
+  /push/subscriptions:
+    post:
+      tags: [push]
+      operationId: savePushSubscription
+      summary: Save this browser's push subscription
+      description: |
+        Saves a web_push_subscriptions row for the device. The local timer stays primary. When a reminder
+        is due (not dismissed, not pushed yet, note not trashed), the server pushes it once to every
+        subscription of the owner's devices and sets reminders.push_sent_at. A device that moves the
+        time clears it again.
+        The endpoint belongs to one browser: saving a known endpoint again moves it to this device with
+        the new keys. Sending the same body again changes nothing.
+        The push payload, decrypted by the service worker, is a `ReminderPushMessage`.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/PushSubscriptionRequest" }
+      responses:
+        "204":
+          description: Saved.
+        "400":
+          description: A field is missing or not valid, or the device is not one of this user's.
+          content:
+            application/problem+json:
+              schema: { $ref: "#/components/schemas/Error" }
+              example:
+                {
+                  type: about:blank,
+                  title: Bad Request,
+                  status: 400,
+                  detail: The push address is not valid.,
+                  code: validation_failed,
+                }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "503": { $ref: "#/components/responses/PushUnavailable" }
 components:
   securitySchemes:
     bearerAuth:
@@ -383,6 +441,19 @@ components:
               code: unauthorized,
             }
 
+    PushUnavailable:
+      description: The server has no VAPID keys, so it sends no backup pushes.
+      content:
+        application/problem+json:
+          schema: { $ref: "#/components/schemas/Error" }
+          example:
+            {
+              type: about:blank,
+              title: Service Unavailable,
+              status: 503,
+              detail: Reminders with the tab closed aren't set up on this server.,
+              code: push_unavailable,
+            }
   schemas:
     Uuid:
       type: string
@@ -425,6 +496,7 @@ components:
             - account_deleted
             - wrong_password
             - bookmark_too_old
+            - push_unavailable
     # ---- auth ----
     Platform:
       type: string
@@ -493,6 +565,55 @@ components:
       properties:
         password: { type: string, minLength: 1 }
 
+    # ---- push ----
+    VapidKeyResponse:
+      type: object
+      required: [public_key]
+      additionalProperties: false
+      properties:
+        public_key: { type: string, minLength: 1, pattern: "^[A-Za-z0-9_-]+$" }
+    PushSubscriptionRequest:
+      type: object
+      description: The fields of the browser's `PushSubscription.toJSON()`, with the device.
+      required: [device_id, endpoint, keys]
+      additionalProperties: false
+      properties:
+        device_id: { $ref: "#/components/schemas/Uuid" }
+        endpoint: { type: string, maxLength: 2048, pattern: "^https://\\S+$" }
+        keys:
+          type: object
+          required: [p256dh, auth]
+          additionalProperties: false
+          properties:
+            p256dh:
+              {
+                type: string,
+                minLength: 1,
+                maxLength: 256,
+                pattern: "^[A-Za-z0-9_=-]+$",
+              }
+            auth:
+              {
+                type: string,
+                minLength: 1,
+                maxLength: 256,
+                pattern: "^[A-Za-z0-9_=-]+$",
+              }
+    ReminderPushMessage:
+      type: object
+      description: |
+        The encrypted push payload. The service worker shows it only if this browser has not shown this
+        fire time already, and opens the note when the notification is tapped.
+      required: [note_id, fire_at, title]
+      additionalProperties: false
+      properties:
+        note_id: { $ref: "#/components/schemas/Uuid" }
+        fire_at: { $ref: "#/components/schemas/Timestamp" }
+        title:
+          {
+            type: [string, "null"],
+            description: "The current version's title.",
+          }
     # ---- sync envelope ----
     EntityType:
       type: string

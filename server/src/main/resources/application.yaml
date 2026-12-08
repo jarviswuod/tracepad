@@ -59,6 +59,15 @@ tracepad:
     # When the daily job runs, in UTC: removes notes trashed over 30 days ago
     # and tombstones over 60 days old. "-" turns it off.
     cron: ${TRACEPAD_PURGE_CRON:0 0 3 * * *}
+  push:
+    # VAPID keys for the backup reminder push (base64url). Make a pair with
+    # `npx web-push generate-vapid-keys`. Left empty, the server sends no pushes.
+    vapid-public-key: ${TRACEPAD_VAPID_PUBLIC_KEY:}
+    vapid-private-key: ${TRACEPAD_VAPID_PRIVATE_KEY:}
+    # A contact for the push services: mailto: or https:.
+    subject: ${TRACEPAD_VAPID_SUBJECT:mailto:admin@tracepad.local}
+    # How often the job looks for due reminders, in UTC. "-" turns it off.
+    cron: ${TRACEPAD_PUSH_CRON:*/15 * * * * *}
 logging:
   level:
     com.tracepad: INFO

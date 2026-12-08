@@ -666,6 +666,11 @@ public class PushService {
             return;
         }
         Reminder reminder = reminders.findById(c.noteId()).orElseGet(() -> new Reminder(c.noteId(), userId));
+        // A new fire time owes a new backup push. The same time keeps the one already
+        // sent.
+        if (reminder.getFireAt() == null || !reminder.getFireAt().isEqual(c.fireAt())) {
+            reminder.setPushSentAt(null);
+        }
         reminder.setFireAt(c.fireAt());
         reminder.setRepeatInterval(c.repeatInterval());
         reminder.setLastFiredAt(c.lastFiredAt());

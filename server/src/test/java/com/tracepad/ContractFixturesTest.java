@@ -25,8 +25,10 @@ import java.util.stream.Stream;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * Validates contract/openapi.yaml and every contract/fixtures/*.json against it.
- * The web test (web/src/api/contract.test.ts) does the same, so both sides fail when a field changes.
+ * Validates contract/openapi.yaml and every contract/fixtures/*.json against
+ * it.
+ * The web test (web/src/api/contract.test.ts) does the same, so both sides fail
+ * when a field changes.
  * Needs no database or Docker.
  */
 class ContractFixturesTest {
@@ -36,8 +38,7 @@ class ContractFixturesTest {
     private static final ObjectMapper YAML = new ObjectMapper(new YAMLFactory());
 
     private static final JsonNode SPEC = load();
-    private static final JsonSchemaFactory FACTORY =
-            JsonSchemaFactory.getInstance(SpecVersion.VersionFlag.V202012);
+    private static final JsonSchemaFactory FACTORY = JsonSchemaFactory.getInstance(SpecVersion.VersionFlag.V202012);
 
     private static JsonNode load() {
         try {
@@ -47,7 +48,10 @@ class ContractFixturesTest {
         }
     }
 
-    /** Wraps a schema node so its `#/components/...` references resolve against the OpenAPI document. */
+    /**
+     * Wraps a schema node so its `#/components/...` references resolve against the
+     * OpenAPI document.
+     */
     private static JsonSchema schema(JsonNode node) {
         ObjectNode root = node.deepCopy();
         root.set("components", SPEC.get("components"));
@@ -88,9 +92,8 @@ class ContractFixturesTest {
     @Test
     void documentsEveryEndpoint() {
         List<String> operations = new ArrayList<>();
-        SPEC.get("paths").fields().forEachRemaining(path ->
-                path.getValue().fieldNames().forEachRemaining(method ->
-                        operations.add(method.toUpperCase() + " " + path.getKey())));
+        SPEC.get("paths").fields().forEachRemaining(path -> path.getValue().fieldNames()
+                .forEachRemaining(method -> operations.add(method.toUpperCase() + " " + path.getKey())));
         assertThat(SPEC.get("openapi").asText()).startsWith("3.1");
         assertThat(operations).containsExactlyInAnyOrder(
                 "POST /auth/register",
@@ -101,7 +104,9 @@ class ContractFixturesTest {
                 "POST /auth/password-reset/confirm",
                 "POST /account/delete",
                 "POST /sync/push",
-                "GET /sync/pull");
+                "GET /sync/pull",
+                "GET /push/vapid-key",
+                "POST /push/subscriptions");
     }
 
     @Test
@@ -116,8 +121,8 @@ class ContractFixturesTest {
 
     @Test
     void everySchemaCompiles() {
-        SPEC.at("/components/schemas").fieldNames().forEachRemaining(name ->
-                assertThat(named(name)).as(name).isNotNull());
+        SPEC.at("/components/schemas").fieldNames()
+                .forEachRemaining(name -> assertThat(named(name)).as(name).isNotNull());
     }
 
     @Test
@@ -125,7 +130,8 @@ class ContractFixturesTest {
         String device = "\"device_id\":\"11111111-1111-4111-8111-111111111111\","
                 + "\"device_name\":\"Laptop\",\"platform\":\"web\"";
         JsonSchema register = named("RegisterRequest");
-        assertThat(check(register, readJson("{" + device + ",\"email\":\"a@example.com\",\"password\":\"longenough\"}")))
+        assertThat(
+                check(register, readJson("{" + device + ",\"email\":\"a@example.com\",\"password\":\"longenough\"}")))
                 .isEmpty();
         assertThat(check(register, readJson("{" + device + ",\"email\":\"a@example.com\",\"password\":\"short\"}")))
                 .isNotEmpty();
@@ -207,7 +213,8 @@ class ContractFixturesTest {
         int status = exchange.get("status").asInt();
         JsonNode response = deref(op.get("responses").get(String.valueOf(status)));
         assertThat(response).as("documented " + status + " response").isNotNull();
-        // Success bodies are application/json. Error bodies are application/problem+json.
+        // Success bodies are application/json. Error bodies are
+        // application/problem+json.
         JsonNode responseSchema = response.at("/content/application~1json/schema");
         if (responseSchema.isMissingNode()) {
             responseSchema = response.at("/content/application~1problem+json/schema");
