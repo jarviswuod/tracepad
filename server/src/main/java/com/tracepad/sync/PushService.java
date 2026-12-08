@@ -59,8 +59,7 @@ import com.tracepad.sync.PushDtos.PushRequest;
 import com.tracepad.sync.PushDtos.PushResponse;
 import com.tracepad.sync.PushDtos.PushRow;
 import com.tracepad.sync.PushDtos.Rejected;
-import com.tracepad.trash.Tombstone;
-import com.tracepad.trash.TombstoneRepository;
+import com.tracepad.trash.Purger;
 import com.tracepad.user.UserRepository;
 
 import lombok.extern.slf4j.Slf4j;
@@ -102,7 +101,7 @@ public class PushService {
     private final LabelRepository labels;
     private final NoteLabelRepository noteLabels;
     private final ReminderRepository reminders;
-    private final TombstoneRepository tombstones;
+    private final Purger purger;
     private final SyncStateRepository syncStates;
     private final ConflictRepository conflicts;
     private final DeviceRepository devices;
@@ -111,8 +110,9 @@ public class PushService {
     private final TransactionTemplate tx;
 
     PushService(ChangeLogRepository changeLog, NoteRepository notes, NoteVersionRepository versions,
-            ChecklistTickRepository ticks, DraftRepository drafts, HistoryEventRepository history, LabelRepository labels,
-            NoteLabelRepository noteLabels, ReminderRepository reminders, TombstoneRepository tombstones,
+            ChecklistTickRepository ticks, DraftRepository drafts, HistoryEventRepository history,
+            LabelRepository labels,
+            NoteLabelRepository noteLabels, ReminderRepository reminders, Purger purger,
             SyncStateRepository syncStates, ConflictRepository conflicts, DeviceRepository devices,
             UserRepository users, Clock clock, PlatformTransactionManager transactions) {
         this.changeLog = changeLog;
@@ -124,7 +124,7 @@ public class PushService {
         this.labels = labels;
         this.noteLabels = noteLabels;
         this.reminders = reminders;
-        this.tombstones = tombstones;
+        this.purger = purger;
         this.syncStates = syncStates;
         this.conflicts = conflicts;
         this.devices = devices;
@@ -447,12 +447,8 @@ public class PushService {
             throw new Invalid(NOTE_NOT_FOUND);
         }
         if (c.op().equals("purge")) {
-            // Delete forever. Gone already is fine, and the tombstone is still written for
-            // offline devices.
-            notes.deleteOwned(c.id(), userId);
-            if (!tombstones.existsById(c.id())) {
-                tombstones.saveAndFlush(new Tombstone(c.id(), userId, seq, now));
-            }
+            // Delete forever, the same path as the 30-day job. Gone already is fine.
+            purger.purge(userId, c.id(), seq, now);
             return;
         }
         Optional<Note> stored = notes.findById(c.id());

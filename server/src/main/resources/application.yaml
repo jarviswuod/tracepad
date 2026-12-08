@@ -55,6 +55,10 @@ tracepad:
     web-base-url: ${TRACEPAD_WEB_URL:http://localhost:5173}
   cors:
     allowed-origins: ${TRACEPAD_CORS_ORIGINS:http://localhost:5173,http://localhost:4173}
+  purge:
+    # When the daily job runs, in UTC: removes notes trashed over 30 days ago
+    # and tombstones over 60 days old. "-" turns it off.
+    cron: ${TRACEPAD_PURGE_CRON:0 0 3 * * *}
 logging:
   level:
     com.tracepad: INFO
