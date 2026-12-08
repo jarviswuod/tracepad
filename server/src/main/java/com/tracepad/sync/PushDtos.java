@@ -40,7 +40,9 @@ final class PushDtos {
         record Rejected(UUID id, String code, String message) {
         }
 
-        /** {@code conflicts} stays empty until conflict detection (task 26). */
+        /**
+         * {@code conflicts} holds each conflict this push created or moved, as logged.
+         */
         record PushResponse(List<Accepted> accepted, List<Rejected> rejected, List<JsonNode> conflicts) {
         }
 }

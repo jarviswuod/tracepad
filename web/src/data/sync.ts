@@ -15,6 +15,13 @@ import type {
   Reminder,
   Uuid,
 } from "../domain/types";
+import {
+  arrive,
+  parentsOf,
+  pointerAfterConflict,
+  pointerAfterNoteRow,
+  type ParentOf,
+} from "../domain/conflicts";
 import type { TracepadDB, TracepadDatabase } from "./db";
 import { ensureDeviceId } from "./notes";
 import { remindersChanged } from "./reminders";
@@ -88,6 +95,7 @@ type ApplyTx = IDBPTransaction<
     "labels",
     "noteLabels",
     "reminders",
+    "outbox",
   ],
   "readwrite"
 >;
@@ -184,6 +192,8 @@ function atOrAfter(incoming: IsoTimestamp, local: IsoTimestamp): boolean {
 /**
  * Apply pulled rows in one transaction. A row is applied when this device has nothing for it or the
  * row is not older than what is stored, whatever its seq. A newer local change is left alone.
+ * Note rows follow server receive order instead (see `applyOne`), and text follows parent links and
+ * the server's conflict rows (domain/conflicts.ts).
  * Rows for `openNoteId` are not applied: the note being typed in is never touched.
  */
 export async function applyPulledChanges(
@@ -209,6 +219,7 @@ export async function applyPulledChanges(
       "labels",
       "noteLabels",
       "reminders",
+      "outbox",
     ],
     "readwrite",
   );
@@ -257,9 +268,30 @@ async function applyOne(
   switch (change.entityType) {
     case "note": {
       const local = await tx.objectStore("notes").get(change.record.id);
-      if (local && !atOrAfter(change.record.updatedAt, local.updatedAt)) return;
+      // Later wins by server receive time, never the device clock. A row older than the one this
+      // device holds is skipped, even after the bookmark. A change this device has not sent yet will
+      // reach the server after this row, so it is kept.
+      if (
+        local &&
+        ((local.serverUpdatedAt != null &&
+          !atOrAfter(change.receivedAt, local.serverUpdatedAt)) ||
+          (await hasPendingNoteRow(tx, local.id)))
+      )
+        return;
+      // The text pointer only moves forward. A row built on an older version keeps the newer text.
+      const currentVersionId = local
+        ? pointerAfterNoteRow(
+            change.record.currentVersionId,
+            local.currentVersionId,
+            await noteParents(tx, local.id),
+          )
+        : change.record.currentVersionId;
       await tx.objectStore("notes").put({
         ...change.record,
+        currentVersionId,
+        updatedAt: local
+          ? later(local.updatedAt, change.record.updatedAt)
+          : change.record.updatedAt,
         userId: local?.userId ?? userId,
         sortPosition: local?.sortPosition ?? null,
         serverUpdatedAt: change.receivedAt,
@@ -280,6 +312,7 @@ async function applyOne(
       await tx
         .objectStore("noteVersions")
         .put({ ...change.record, receivedAt: change.receivedAt });
+      await followVersion(tx, change.record);
       return;
     }
     case "tick": {
@@ -294,6 +327,7 @@ async function applyOne(
       // A resolved conflict is not reopened by an older, unresolved copy.
       if (local?.resolvedAt != null && change.record.resolvedAt == null) return;
       await tx.objectStore("conflicts").put(change.record);
+      await followConflict(tx, change.record);
       return;
     }
     case "history": {
@@ -330,6 +364,78 @@ async function applyOne(
       // Drafts from other devices wait for draft sync.
       return;
   }
+}
+
+function later(a: IsoTimestamp, b: IsoTimestamp): IsoTimestamp {
+  return Date.parse(b) > Date.parse(a) ? b : a;
+}
+
+async function hasPendingNoteRow(tx: ApplyTx, noteId: Uuid): Promise<boolean> {
+  const pending = await tx
+    .objectStore("outbox")
+    .index("byStatusCreatedAt")
+    .getAll(pendingRange);
+  return pending.some(
+    (row) => row.entityType === "note" && row.entityId === noteId,
+  );
+}
+
+/** The parent links of every version of one note this device holds. */
+async function noteParents(tx: ApplyTx, noteId: Uuid): Promise<ParentOf> {
+  const range = IDBKeyRange.bound([noteId, ""], [noteId, "\uffff"]);
+  return parentsOf(
+    await tx.objectStore("noteVersions").index("byNoteCreatedAt").getAll(range),
+  );
+}
+
+/**
+ * An edit from another device. Built on the version shown here, it becomes current. Built on a
+ * version that is no longer current, it waits: the server's conflict row follows it.
+ * A trashed or archived note stays where it is.
+ */
+async function followVersion(
+  tx: ApplyTx,
+  version: VersionRecord,
+): Promise<void> {
+  const note = await tx.objectStore("notes").get(version.noteId);
+  if (!note) return;
+  const conflicts = await tx
+    .objectStore("conflicts")
+    .index("byNoteId")
+    .getAll(version.noteId);
+  const arrival = arrive({
+    versionId: version.id,
+    parentVersionId: version.parentVersionId,
+    currentVersionId: note.currentVersionId,
+    openConflictOnParent: conflicts.some(
+      (c) =>
+        c.resolvedAt == null &&
+        c.conflictingVersionId === version.parentVersionId,
+    ),
+    parentOf: await noteParents(tx, version.noteId),
+  });
+  if (arrival !== "fast-forward") return;
+  await tx.objectStore("notes").put({
+    ...note,
+    currentVersionId: version.id,
+    updatedAt: later(note.updatedAt, version.createdAt),
+  });
+}
+
+/** An open conflict shows the merged edit. A pick shows the chosen one. Nothing is deleted. */
+async function followConflict(tx: ApplyTx, conflict: Conflict): Promise<void> {
+  const note = await tx.objectStore("notes").get(conflict.noteId);
+  if (!note) return;
+  const parentOf = await noteParents(tx, conflict.noteId);
+  const target = pointerAfterConflict(
+    conflict,
+    note.currentVersionId,
+    parentOf,
+  );
+  // A version this device doesn't hold yet would leave the card empty. The pointer waits for it.
+  if (target === note.currentVersionId || parentOf(target) === undefined)
+    return;
+  await tx.objectStore("notes").put({ ...note, currentVersionId: target });
 }
 
 async function removeLabel(tx: ApplyTx, labelId: Uuid): Promise<void> {

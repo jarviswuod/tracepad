@@ -19,6 +19,7 @@ import { LoginPage } from "../features/auth/LoginPage";
 import { RegisterPage } from "../features/auth/RegisterPage";
 import { ResetPasswordPage } from "../features/auth/ResetPasswordPage";
 import { NotesHome } from "../features/editor/NotesHome";
+import { ConflictPage } from "../features/conflicts/ConflictPage";
 import { HistoryPage } from "../features/history/History";
 
 const BOARD_SORT_KEY = "tracepad.boardSort";
@@ -59,7 +60,10 @@ type HistoryLocationState = {
   boardPath?: string;
 } | null;
 
-/** Notes at `/home`, the other views on their own paths, history at `/history/<note>/<version>`. */
+/**
+ * Notes at `/home`, the other views on their own paths, history at `/history/<note>/<version>`,
+ * and a note's conflict compare screen at `/conflict/<note>`.
+ */
 export function AppRoutes({ db }: { db: TracepadDatabase }) {
   // Sort and layout stay here, off the URL, so history keeps the board's layout.
   // Sort is remembered so a drag's custom order is still there after a reload.
@@ -111,6 +115,7 @@ export function AppRoutes({ db }: { db: TracepadDatabase }) {
       <Route path="/forgot-password" element={<ForgotPasswordPage />} />
       <Route path="/reset-password" element={<ResetPasswordPage />} />
       <Route path="/delete-account" element={<DeleteAccountPage />} />
+      <Route path="/conflict/:noteId" element={<ConflictRoute db={db} />} />
       <Route
         path="/history/:noteId/:versionId?"
         element={<HistoryRoute db={db} settings={settings} />}
@@ -157,9 +162,31 @@ function BoardRoute({
             state: { boardPath: location.pathname },
           })
         }
+        onConflict={(noteId) =>
+          navigate(`/conflict/${noteId}`, {
+            state: { boardPath: location.pathname },
+          })
+        }
       />
       <Outlet />
     </>
+  );
+}
+
+/** The compare screen for a note's open conflict. A pick or "Decide later" goes back to the board. */
+function ConflictRoute({ db }: { db: TracepadDatabase }) {
+  const navigate = useNavigate();
+  const location = useLocation();
+  const { noteId } = useParams();
+  if (!noteId) return null;
+  const state = (location.state ?? null) as HistoryLocationState;
+  return (
+    <ConflictPage
+      key={noteId}
+      db={db}
+      noteId={noteId}
+      onDone={() => navigate(boardReturnPath(state?.boardPath))}
+    />
   );
 }
 

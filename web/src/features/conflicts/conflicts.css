@@ -1,0 +1,30 @@
+.conflict-hint {
+  margin: 0;
+  color: #5f6368;
+}
+
+.conflict-outgoing {
+  border-top: 3px solid #d93025;
+}
+
+.conflict-incoming {
+  border-top: 3px solid #0b8043;
+}
+
+.history .conflict-pick {
+  align-self: flex-start;
+  margin-top: 0.5rem;
+  border: 1px solid #dadce0;
+  border-radius: 4px;
+  padding: 0.3rem 0.8rem;
+}
+
+.history .conflict-later {
+  align-self: flex-start;
+}
+
+.conflict .compare-pane {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}

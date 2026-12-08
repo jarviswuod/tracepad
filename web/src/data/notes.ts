@@ -1,5 +1,5 @@
-import type { TracepadDatabase } from './db'
-import { isTrashed, TRASH_RETENTION_DAYS } from '../domain/trash'
+import type { TracepadDatabase } from "./db";
+import { isTrashed, TRASH_RETENTION_DAYS } from "../domain/trash";
 import {
   decideContentCut,
   normalizeChecklistItems,
@@ -7,7 +7,7 @@ import {
   normalizeNoteText,
   sameChecklistItems,
   type NoteContent,
-} from '../domain/versioning'
+} from "../domain/versioning";
 import type {
   ChecklistItem,
   ChecklistTick,
@@ -20,122 +20,143 @@ import type {
   NoteLabel,
   NoteVersion,
   Uuid,
-} from '../domain/types'
-import { orderNotes, type BoardSort, type TimeSort } from '../domain/boardOrder'
-import { queueOutbox } from './outbox'
-import { purgeExpiredTrash } from './trash'
+} from "../domain/types";
+import {
+  orderNotes,
+  type BoardSort,
+  type TimeSort,
+} from "../domain/boardOrder";
+import { editedAfterTrash, openConflict } from "../domain/conflicts";
+import type { Conflict } from "../domain/types";
+import { listPendingOutbox, queueOutbox } from "./outbox";
+import { purgeExpiredTrash } from "./trash";
 
-export type { BoardSort, TimeSort }
+export type { BoardSort, TimeSort };
 
 export type ListedNote = {
-  note: Note
-  version: NoteVersion
-}
+  note: Note;
+  version: NoteVersion;
+};
 
 export type CommitResult =
-  | { kind: 'discard' }
-  | { kind: 'unchanged' }
-  | { kind: 'cut'; versionId: Uuid }
+  | { kind: "discard" }
+  | { kind: "unchanged" }
+  | { kind: "cut"; versionId: Uuid };
 
-const deviceIdLocks = new Map<string, Promise<Uuid>>()
-const recoveryLocks = new Map<string, Promise<void>>()
+const deviceIdLocks = new Map<string, Promise<Uuid>>();
+const recoveryLocks = new Map<string, Promise<void>>();
 
 function nowStamp(now?: IsoTimestamp): IsoTimestamp {
-  return now ?? new Date().toISOString()
+  return now ?? new Date().toISOString();
 }
 
 /** Await the writes and the commit. A failed write still settles `done`, so an abort is not left unhandled. */
-async function finishTransaction(writing: Promise<void>, done: Promise<void>): Promise<void> {
+async function finishTransaction(
+  writing: Promise<void>,
+  done: Promise<void>,
+): Promise<void> {
   const settled = done.then(
     () => undefined,
     () => undefined,
-  )
+  );
   try {
-    await writing
-    await done
+    await writing;
+    await done;
   } catch (error) {
-    await settled
-    throw error
+    await settled;
+    throw error;
   }
 }
 
 /** This device's id, stored in local sync state. Created on first use, including while signed out. */
 export function ensureDeviceId(db: TracepadDatabase): Promise<Uuid> {
-  const inFlight = deviceIdLocks.get(db.name)
-  if (inFlight) return inFlight
+  const inFlight = deviceIdLocks.get(db.name);
+  if (inFlight) return inFlight;
 
   const created = (async () => {
-    const rows = await db.getAll('localSyncState')
-    if (rows.length > 0) return rows[0].deviceId
-    const deviceId = crypto.randomUUID()
-    await db.put('localSyncState', { deviceId, userId: null, bookmark: 0, lastSyncAt: null })
-    return deviceId
-  })()
+    const rows = await db.getAll("localSyncState");
+    if (rows.length > 0) return rows[0].deviceId;
+    const deviceId = crypto.randomUUID();
+    await db.put("localSyncState", {
+      deviceId,
+      userId: null,
+      bookmark: 0,
+      lastSyncAt: null,
+    });
+    return deviceId;
+  })();
 
-  deviceIdLocks.set(db.name, created)
+  deviceIdLocks.set(db.name, created);
   void created.then(
     () => deviceIdLocks.delete(db.name),
     () => deviceIdLocks.delete(db.name),
-  )
-  return created
+  );
+  return created;
 }
 
 /** Newest edited first. Notes without a current version are skipped. */
 export async function listNotes(db: TracepadDatabase): Promise<ListedNote[]> {
-  const notes = await db.getAllFromIndex('notes', 'byUpdatedAt')
-  const listed: ListedNote[] = []
+  const notes = await db.getAllFromIndex("notes", "byUpdatedAt");
+  const listed: ListedNote[] = [];
   for (const note of notes.reverse()) {
-    if (!note.currentVersionId) continue
-    const version = await db.get('noteVersions', note.currentVersionId)
-    if (version) listed.push({ note, version })
+    if (!note.currentVersionId) continue;
+    const version = await db.get("noteVersions", note.currentVersionId);
+    if (version) listed.push({ note, version });
   }
-  return listed
+  return listed;
 }
 
 /** The note and its current text, or null when either row is missing. */
-export async function getListedNote(db: TracepadDatabase, noteId: Uuid): Promise<ListedNote | null> {
-  const note = await db.get('notes', noteId)
-  if (!note?.currentVersionId) return null
-  const version = await db.get('noteVersions', note.currentVersionId)
-  if (!version) return null
-  return { note, version }
+export async function getListedNote(
+  db: TracepadDatabase,
+  noteId: Uuid,
+): Promise<ListedNote | null> {
+  const note = await db.get("notes", noteId);
+  if (!note?.currentVersionId) return null;
+  const version = await db.get("noteVersions", note.currentVersionId);
+  if (!version) return null;
+  return { note, version };
 }
 
 export type BoardView =
-  | { kind: 'notes' }
-  | { kind: 'reminders' }
-  | { kind: 'archive' }
-  | { kind: 'trash' }
-  | { kind: 'label'; labelId: Uuid }
+  | { kind: "notes" }
+  | { kind: "reminders" }
+  | { kind: "archive" }
+  | { kind: "trash" }
+  | { kind: "label"; labelId: Uuid };
 
 export type CardLabel = {
-  id: Uuid
-  name: string
-}
+  id: Uuid;
+  name: string;
+};
 
 export type BoardCard = ListedNote & {
   /** Days left out of 30. Set only on the trash view. */
-  daysLeft: number | null
+  daysLeft: number | null;
   /** Active labels on this note, by name. A removed label is left off. */
-  labels: CardLabel[]
-}
+  labels: CardLabel[];
+  /** The open conflict behind the card's badge. Null or missing when there is none. */
+  conflictId?: Uuid | null;
+  /** Trash view only: the device whose edit reached the server after the note was trashed. */
+  editedAfterTrashBy?: Uuid | null;
+};
 
 export type BoardQuery = {
-  view: BoardView
-  sort: BoardSort
+  view: BoardView;
+  sort: BoardSort;
   /** Used for trash days left. Defaults to the current time. */
-  now?: IsoTimestamp
+  now?: IsoTimestamp;
   /** Time order that null sortPositions keep while Custom is selected. */
-  customBase?: TimeSort
-}
+  customBase?: TimeSort;
+};
 
-const DAY_MS = 24 * 60 * 60 * 1000
+const DAY_MS = 24 * 60 * 60 * 1000;
 
 /** A note trashed at this moment has 30 days left. The count drops after each full day. */
 function daysLeftInTrash(trashedAt: IsoTimestamp, now: IsoTimestamp): number {
-  const elapsed = Date.parse(now) - Date.parse(trashedAt)
-  if (!Number.isFinite(elapsed) || elapsed <= 0) return TRASH_RETENTION_DAYS
-  return Math.max(0, TRASH_RETENTION_DAYS - Math.floor(elapsed / DAY_MS))
+  const elapsed = Date.parse(now) - Date.parse(trashedAt);
+  if (!Number.isFinite(elapsed) || elapsed <= 0) return TRASH_RETENTION_DAYS;
+  return Math.max(0, TRASH_RETENTION_DAYS - Math.floor(elapsed / DAY_MS));
 }
 
 function inView(
@@ -144,49 +165,76 @@ function inView(
   labelNoteIds: Set<Uuid> | null,
   reminderNoteIds: Set<Uuid> | null,
 ): boolean {
-  const trashed = isTrashed(note)
+  const trashed = isTrashed(note);
   switch (view.kind) {
-    case 'notes':
-      return !trashed && !note.isArchived
-    case 'archive':
-      return !trashed && note.isArchived
-    case 'trash':
-      return trashed
-    case 'label':
+    case "notes":
+      return !trashed && !note.isArchived;
+    case "archive":
+      return !trashed && note.isArchived;
+    case "trash":
+      return trashed;
+    case "label":
       // Archived notes stay on their label. Trashed notes stay in Trash.
-      return !trashed && (labelNoteIds?.has(note.id) ?? false)
-    case 'reminders':
+      return !trashed && (labelNoteIds?.has(note.id) ?? false);
+    case "reminders":
       // An archived reminder still fires. A trashed one is paused.
-      return !trashed && (reminderNoteIds?.has(note.id) ?? false)
+      return !trashed && (reminderNoteIds?.has(note.id) ?? false);
     default: {
-      const unreachable: never = view
-      return unreachable
+      const unreachable: never = view;
+      return unreachable;
     }
   }
 }
 
-function chipsByNote(storedLabels: Label[], links: NoteLabel[]): Map<Uuid, CardLabel[]> {
-  const names = new Map(storedLabels.map((label) => [label.id, label.name]))
-  const byNote = new Map<Uuid, CardLabel[]>()
+function chipsByNote(
+  storedLabels: Label[],
+  links: NoteLabel[],
+): Map<Uuid, CardLabel[]> {
+  const names = new Map(storedLabels.map((label) => [label.id, label.name]));
+  const byNote = new Map<Uuid, CardLabel[]>();
   for (const link of links) {
-    if (link.isRemoved) continue
-    const name = names.get(link.labelId)
-    if (name == null) continue
-    const chip: CardLabel = { id: link.labelId, name }
-    const list = byNote.get(link.noteId)
-    if (list) list.push(chip)
-    else byNote.set(link.noteId, [chip])
+    if (link.isRemoved) continue;
+    const name = names.get(link.labelId);
+    if (name == null) continue;
+    const chip: CardLabel = { id: link.labelId, name };
+    const list = byNote.get(link.noteId);
+    if (list) list.push(chip);
+    else byNote.set(link.noteId, [chip]);
   }
   for (const list of byNote.values()) {
-    list.sort((a, b) => a.name.localeCompare(b.name) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))
+    list.sort(
+      (a, b) =>
+        a.name.localeCompare(b.name) ||
+        (a.id < b.id ? -1 : a.id > b.id ? 1 : 0),
+    );
   }
-  return byNote
+  return byNote;
 }
 
-function notesForView(db: TracepadDatabase, view: BoardView, sort: BoardSort): Promise<Note[]> {
-  if (view.kind === 'trash') return db.getAllFromIndex('notes', 'byTrashedAt')
-  if (sort === 'created') return db.getAllFromIndex('notes', 'byCreatedAt')
-  return db.getAllFromIndex('notes', 'byUpdatedAt')
+/** Each note's open conflict id, for the badge. */
+function openConflictsByNote(all: Conflict[]): Map<Uuid, Uuid> {
+  const byNote = new Map<Uuid, Conflict[]>();
+  for (const conflict of all) {
+    const list = byNote.get(conflict.noteId);
+    if (list) list.push(conflict);
+    else byNote.set(conflict.noteId, [conflict]);
+  }
+  const open = new Map<Uuid, Uuid>();
+  for (const [noteId, list] of byNote) {
+    const found = openConflict(list);
+    if (found) open.set(noteId, found.id);
+  }
+  return open;
+}
+
+function notesForView(
+  db: TracepadDatabase,
+  view: BoardView,
+  sort: BoardSort,
+): Promise<Note[]> {
+  if (view.kind === "trash") return db.getAllFromIndex("notes", "byTrashedAt");
+  if (sort === "created") return db.getAllFromIndex("notes", "byCreatedAt");
+  return db.getAllFromIndex("notes", "byUpdatedAt");
 }
 
 /**
@@ -195,43 +243,74 @@ function notesForView(db: TracepadDatabase, view: BoardView, sort: BoardSort): P
  * A label includes archived notes. Trash is trashed notes, with days left out of 30.
  * Each card carries its active label chips.
  */
-export async function listBoard(db: TracepadDatabase, query: BoardQuery): Promise<BoardCard[]> {
-  const now = query.now ?? new Date().toISOString()
-  const notes = await notesForView(db, query.view, query.sort)
-  const storedLabels = await db.getAll('labels')
-  const links = await db.getAll('noteLabels')
-  const chips = chipsByNote(storedLabels, links)
+export async function listBoard(
+  db: TracepadDatabase,
+  query: BoardQuery,
+): Promise<BoardCard[]> {
+  const now = query.now ?? new Date().toISOString();
+  const notes = await notesForView(db, query.view, query.sort);
+  const storedLabels = await db.getAll("labels");
+  const links = await db.getAll("noteLabels");
+  const chips = chipsByNote(storedLabels, links);
 
-  let labelNoteIds: Set<Uuid> | null = null
-  if (query.view.kind === 'label') {
-    const labelId = query.view.labelId
+  let labelNoteIds: Set<Uuid> | null = null;
+  if (query.view.kind === "label") {
+    const labelId = query.view.labelId;
     labelNoteIds = new Set(
-      links.filter((link) => link.labelId === labelId && !link.isRemoved).map((link) => link.noteId),
-    )
+      links
+        .filter((link) => link.labelId === labelId && !link.isRemoved)
+        .map((link) => link.noteId),
+    );
   }
 
-  let reminderNoteIds: Set<Uuid> | null = null
-  if (query.view.kind === 'reminders') {
-    const reminders = await db.getAll('reminders')
-    reminderNoteIds = new Set(reminders.map((reminder) => reminder.noteId))
+  let reminderNoteIds: Set<Uuid> | null = null;
+  if (query.view.kind === "reminders") {
+    const reminders = await db.getAll("reminders");
+    reminderNoteIds = new Set(reminders.map((reminder) => reminder.noteId));
   }
 
-  const matching = notes.filter((note) => inView(note, query.view, labelNoteIds, reminderNoteIds))
-  const ordered = orderNotes(matching, query.sort, query.customBase ?? 'edited')
+  const matching = notes.filter((note) =>
+    inView(note, query.view, labelNoteIds, reminderNoteIds),
+  );
+  const ordered = orderNotes(
+    matching,
+    query.sort,
+    query.customBase ?? "edited",
+  );
+  const conflicts = openConflictsByNote(await db.getAll("conflicts"));
+  // A trash that this device hasn't sent yet is not known to the server, so no edit can be after it.
+  const unsent =
+    query.view.kind === "trash"
+      ? new Set(
+          (await listPendingOutbox(db))
+            .filter((row) => row.entityType === "note")
+            .map((row) => row.entityId),
+        )
+      : null;
 
-  const cards: BoardCard[] = []
+  const cards: BoardCard[] = [];
   for (const note of ordered) {
-    if (!note.currentVersionId) continue
-    const version = await db.get('noteVersions', note.currentVersionId)
-    if (!version) continue
+    if (!note.currentVersionId) continue;
+    const version = await db.get("noteVersions", note.currentVersionId);
+    if (!version) continue;
     cards.push({
       note,
       version,
-      daysLeft: query.view.kind === 'trash' && note.trashedAt ? daysLeftInTrash(note.trashedAt, now) : null,
+      daysLeft:
+        query.view.kind === "trash" && note.trashedAt
+          ? daysLeftInTrash(note.trashedAt, now)
+          : null,
       labels: chips.get(note.id) ?? [],
-    })
+      conflictId: conflicts.get(note.id) ?? null,
+      editedAfterTrashBy:
+        unsent != null &&
+        !unsent.has(note.id) &&
+        editedAfterTrash(note, version)
+          ? version.deviceId
+          : null,
+    });
   }
-  return cards
+  return cards;
 }
 
 /**
@@ -242,64 +321,74 @@ export async function listBoard(db: TracepadDatabase, query: BoardQuery): Promis
 export async function listSearchSources(
   db: TracepadDatabase,
   sort: BoardSort,
-  customBase: TimeSort = 'edited',
+  customBase: TimeSort = "edited",
 ): Promise<BoardCard[]> {
   const notes =
-    sort === 'created'
-      ? await db.getAllFromIndex('notes', 'byCreatedAt')
-      : await db.getAllFromIndex('notes', 'byUpdatedAt')
-  const storedLabels = await db.getAll('labels')
-  const links = await db.getAll('noteLabels')
-  const chips = chipsByNote(storedLabels, links)
-  const ordered = orderNotes(notes, sort, customBase)
+    sort === "created"
+      ? await db.getAllFromIndex("notes", "byCreatedAt")
+      : await db.getAllFromIndex("notes", "byUpdatedAt");
+  const storedLabels = await db.getAll("labels");
+  const links = await db.getAll("noteLabels");
+  const chips = chipsByNote(storedLabels, links);
+  const ordered = orderNotes(notes, sort, customBase);
+  const conflicts = openConflictsByNote(await db.getAll("conflicts"));
 
-  const cards: BoardCard[] = []
+  const cards: BoardCard[] = [];
   for (const note of ordered) {
-    if (!note.currentVersionId) continue
-    const version = await db.get('noteVersions', note.currentVersionId)
-    if (!version) continue
+    if (!note.currentVersionId) continue;
+    const version = await db.get("noteVersions", note.currentVersionId);
+    if (!version) continue;
     cards.push({
       note,
       version,
       daysLeft: null,
       labels: chips.get(note.id) ?? [],
-    })
+      conflictId: conflicts.get(note.id) ?? null,
+    });
   }
-  return cards
+  return cards;
 }
 
 type SaveDraftInput = {
-  noteId: Uuid
-  deviceId: Uuid
-  baseVersionId: Uuid | null
-  title: string | null
-  now?: IsoTimestamp
+  noteId: Uuid;
+  deviceId: Uuid;
+  baseVersionId: Uuid | null;
+  title: string | null;
+  now?: IsoTimestamp;
 } & (
-  | { kind?: 'text'; body: string | null }
-  | { kind: 'checklist'; checklistItems: ChecklistItem[] }
-)
+  | { kind?: "text"; body: string | null }
+  | { kind: "checklist"; checklistItems: ChecklistItem[] }
+);
 
-function sameStoredItems(a: ChecklistItem[] | null, b: ChecklistItem[] | null): boolean {
-  if (a == null && b == null) return true
-  return sameChecklistItems(a ?? [], b ?? [])
+function sameStoredItems(
+  a: ChecklistItem[] | null,
+  b: ChecklistItem[] | null,
+): boolean {
+  if (a == null && b == null) return true;
+  return sameChecklistItems(a ?? [], b ?? []);
 }
 
 function draftFields(input: SaveDraftInput): {
-  kind: NoteKind
-  title: string | null
-  body: string | null
-  checklistItems: ChecklistItem[] | null
+  kind: NoteKind;
+  title: string | null;
+  body: string | null;
+  checklistItems: ChecklistItem[] | null;
 } {
-  const title = normalizeField(input.title)
-  if (input.kind === 'checklist') {
+  const title = normalizeField(input.title);
+  if (input.kind === "checklist") {
     return {
-      kind: 'checklist',
+      kind: "checklist",
       title,
       body: null,
       checklistItems: normalizeChecklistItems(input.checklistItems),
-    }
+    };
   }
-  return { kind: 'text', title, body: normalizeField(input.body), checklistItems: null }
+  return {
+    kind: "text",
+    title,
+    body: normalizeField(input.body),
+    checklistItems: null,
+  };
 }
 
 /**
@@ -307,13 +396,16 @@ function draftFields(input: SaveDraftInput): {
  * A draft may exist before the note row: the note is created only when a version is cut.
  * An identical draft does not queue another row.
  */
-export async function saveDraft(db: TracepadDatabase, input: SaveDraftInput): Promise<void> {
-  const stored = draftFields(input)
-  const tx = db.transaction(['drafts', 'outbox'], 'readwrite')
-  const drafts = tx.objectStore('drafts')
-  const outbox = tx.objectStore('outbox')
+export async function saveDraft(
+  db: TracepadDatabase,
+  input: SaveDraftInput,
+): Promise<void> {
+  const stored = draftFields(input);
+  const tx = db.transaction(["drafts", "outbox"], "readwrite");
+  const drafts = tx.objectStore("drafts");
+  const outbox = tx.objectStore("outbox");
   const writing = (async () => {
-    const existing = await drafts.get([input.noteId, input.deviceId])
+    const existing = await drafts.get([input.noteId, input.deviceId]);
     if (
       existing &&
       existing.baseVersionId === input.baseVersionId &&
@@ -322,7 +414,7 @@ export async function saveDraft(db: TracepadDatabase, input: SaveDraftInput): Pr
       existing.body === stored.body &&
       sameStoredItems(existing.checklistItems, stored.checklistItems)
     ) {
-      return
+      return;
     }
     const draft: Draft = {
       noteId: input.noteId,
@@ -333,18 +425,18 @@ export async function saveDraft(db: TracepadDatabase, input: SaveDraftInput): Pr
       body: stored.body,
       checklistItems: stored.checklistItems,
       updatedAt: nowStamp(input.now),
-    }
-    await drafts.put(draft)
+    };
+    await drafts.put(draft);
     await queueOutbox(outbox, {
-      entityType: 'draft',
+      entityType: "draft",
       entityId: input.noteId,
-      op: existing ? 'update' : 'create',
+      op: existing ? "update" : "create",
       payload: draft,
       createdAt: draft.updatedAt,
       userId: null,
-    })
-  })()
-  await finishTransaction(writing, tx.done)
+    });
+  })();
+  await finishTransaction(writing, tx.done);
 }
 
 /** Remove this device's draft. Queues one outbox row only when a draft was actually removed. */
@@ -354,23 +446,23 @@ export async function clearDraft(
   deviceId: Uuid,
   now?: IsoTimestamp,
 ): Promise<void> {
-  const tx = db.transaction(['drafts', 'outbox'], 'readwrite')
-  const drafts = tx.objectStore('drafts')
-  const outbox = tx.objectStore('outbox')
+  const tx = db.transaction(["drafts", "outbox"], "readwrite");
+  const drafts = tx.objectStore("drafts");
+  const outbox = tx.objectStore("outbox");
   const writing = (async () => {
-    const existing = await drafts.get([noteId, deviceId])
-    if (!existing) return
-    await drafts.delete([noteId, deviceId])
+    const existing = await drafts.get([noteId, deviceId]);
+    if (!existing) return;
+    await drafts.delete([noteId, deviceId]);
     await queueOutbox(outbox, {
-      entityType: 'draft',
+      entityType: "draft",
       entityId: noteId,
-      op: 'delete',
+      op: "delete",
       payload: { noteId, deviceId },
       createdAt: nowStamp(now),
       userId: null,
-    })
-  })()
-  await finishTransaction(writing, tx.done)
+    });
+  })();
+  await finishTransaction(writing, tx.done);
 }
 
 /**
@@ -381,25 +473,29 @@ export async function clearDraft(
 export function commitNoteText(
   db: TracepadDatabase,
   input: {
-    noteId: Uuid
-    deviceId: Uuid
-    openedVersionId: Uuid | null
-    opened: { title: string | null; body: string | null }
-    next: { title: string | null; body: string | null }
-    now?: IsoTimestamp
+    noteId: Uuid;
+    deviceId: Uuid;
+    openedVersionId: Uuid | null;
+    opened: { title: string | null; body: string | null };
+    next: { title: string | null; body: string | null };
+    now?: IsoTimestamp;
     /** Keep a brand-new empty note so Archive or a reminder can be stored on it. */
-    keepEmpty?: boolean
+    keepEmpty?: boolean;
   },
 ): Promise<CommitResult> {
   return commitNoteContent(db, {
     noteId: input.noteId,
     deviceId: input.deviceId,
     openedVersionId: input.openedVersionId,
-    opened: { kind: 'text', title: input.opened.title, body: input.opened.body },
-    next: { kind: 'text', title: input.next.title, body: input.next.body },
+    opened: {
+      kind: "text",
+      title: input.opened.title,
+      body: input.opened.body,
+    },
+    next: { kind: "text", title: input.next.title, body: input.next.body },
     now: input.now,
     keepEmpty: input.keepEmpty,
-  })
+  });
 }
 
 /**
@@ -412,39 +508,39 @@ export function commitNoteText(
 export async function commitNoteContent(
   db: TracepadDatabase,
   input: {
-    noteId: Uuid
-    deviceId: Uuid
-    openedVersionId: Uuid | null
-    opened: NoteContent
-    next: NoteContent
-    now?: IsoTimestamp
-    keepEmpty?: boolean
+    noteId: Uuid;
+    deviceId: Uuid;
+    openedVersionId: Uuid | null;
+    opened: NoteContent;
+    next: NoteContent;
+    now?: IsoTimestamp;
+    keepEmpty?: boolean;
   },
 ): Promise<CommitResult> {
   const decision = decideContentCut({
     openedVersionId: input.openedVersionId,
     opened: input.opened,
     next: input.next,
-  })
+  });
 
-  if (decision.kind === 'discard' && !input.keepEmpty) {
-    await discardUnsaved(db, input.noteId, input.deviceId)
-    return { kind: 'discard' }
+  if (decision.kind === "discard" && !input.keepEmpty) {
+    await discardUnsaved(db, input.noteId, input.deviceId);
+    return { kind: "discard" };
   }
-  if (decision.kind === 'unchanged') {
-    await clearDraft(db, input.noteId, input.deviceId, input.now)
-    return { kind: 'unchanged' }
+  if (decision.kind === "unchanged") {
+    await clearDraft(db, input.noteId, input.deviceId, input.now);
+    return { kind: "unchanged" };
   }
 
   const versionId = await cutVersion(db, {
     noteId: input.noteId,
     deviceId: input.deviceId,
-    parentVersionId: decision.kind === 'cut' ? decision.parentVersionId : null,
+    parentVersionId: decision.kind === "cut" ? decision.parentVersionId : null,
     content: input.next,
     now: nowStamp(input.now),
     versionId: crypto.randomUUID(),
-  })
-  return { kind: 'cut', versionId }
+  });
+  return { kind: "cut", versionId };
 }
 
 /**
@@ -454,115 +550,148 @@ export async function commitNoteContent(
  * Overlapping calls share one run so a second startup cannot cut the draft twice.
  */
 export function recoverLeftoverDrafts(db: TracepadDatabase): Promise<void> {
-  const inFlight = recoveryLocks.get(db.name)
-  if (inFlight) return inFlight
+  const inFlight = recoveryLocks.get(db.name);
+  if (inFlight) return inFlight;
 
   const run = commitLeftoverDrafts(db).finally(() => {
-    recoveryLocks.delete(db.name)
-  })
-  recoveryLocks.set(db.name, run)
-  return run
+    recoveryLocks.delete(db.name);
+  });
+  recoveryLocks.set(db.name, run);
+  return run;
 }
 
 /**
  * Startup, before the board shows. Expired trash goes first so a leftover draft
  * cannot recreate a note that is already past 30 days.
  */
-export async function startupLocalCleanup(db: TracepadDatabase, now?: IsoTimestamp): Promise<void> {
-  await purgeExpiredTrash(db, now)
-  await recoverLeftoverDrafts(db)
+export async function startupLocalCleanup(
+  db: TracepadDatabase,
+  now?: IsoTimestamp,
+): Promise<void> {
+  await purgeExpiredTrash(db, now);
+  await recoverLeftoverDrafts(db);
 }
 
 async function commitLeftoverDrafts(db: TracepadDatabase): Promise<void> {
-  const deviceId = await ensureDeviceId(db)
-  const drafts = await db.getAllFromIndex('drafts', 'byDeviceId', deviceId)
+  const deviceId = await ensureDeviceId(db);
+  const drafts = await db.getAllFromIndex("drafts", "byDeviceId", deviceId);
   for (const draft of drafts) {
-    const opened = await openedContent(db, draft.baseVersionId)
+    const opened = await openedContent(db, draft.baseVersionId);
     await commitNoteContent(db, {
       noteId: draft.noteId,
       deviceId,
       openedVersionId: draft.baseVersionId,
       opened,
       next: contentOfDraft(draft),
-    })
+    });
   }
 }
 
 /** The version the draft started from. A new note has none, so the opened text is empty. */
-async function openedContent(db: TracepadDatabase, versionId: Uuid | null): Promise<NoteContent> {
-  if (versionId == null) return { kind: 'text', title: null, body: null }
-  const version = await db.get('noteVersions', versionId)
-  return contentOfVersion(version)
+async function openedContent(
+  db: TracepadDatabase,
+  versionId: Uuid | null,
+): Promise<NoteContent> {
+  if (versionId == null) return { kind: "text", title: null, body: null };
+  const version = await db.get("noteVersions", versionId);
+  return contentOfVersion(version);
 }
 
 function contentOfVersion(version: NoteVersion | undefined): NoteContent {
-  if (!version) return { kind: 'text', title: null, body: null }
-  if (version.kind === 'checklist') {
-    return { kind: 'checklist', title: version.title, items: version.checklistItems ?? [] }
+  if (!version) return { kind: "text", title: null, body: null };
+  if (version.kind === "checklist") {
+    return {
+      kind: "checklist",
+      title: version.title,
+      items: version.checklistItems ?? [],
+    };
   }
-  return { kind: 'text', title: version.title, body: version.body }
+  return { kind: "text", title: version.title, body: version.body };
 }
 
 function contentOfDraft(draft: Draft): NoteContent {
-  if (draft.kind === 'checklist') {
-    return { kind: 'checklist', title: draft.title, items: draft.checklistItems ?? [] }
+  if (draft.kind === "checklist") {
+    return {
+      kind: "checklist",
+      title: draft.title,
+      items: draft.checklistItems ?? [],
+    };
   }
-  return { kind: 'text', title: draft.title, body: draft.body }
+  return { kind: "text", title: draft.title, body: draft.body };
 }
 
-async function discardUnsaved(db: TracepadDatabase, noteId: Uuid, deviceId: Uuid): Promise<void> {
-  const tx = db.transaction(['drafts', 'outbox'], 'readwrite')
-  const drafts = tx.objectStore('drafts')
-  const outbox = tx.objectStore('outbox')
+async function discardUnsaved(
+  db: TracepadDatabase,
+  noteId: Uuid,
+  deviceId: Uuid,
+): Promise<void> {
+  const tx = db.transaction(["drafts", "outbox"], "readwrite");
+  const drafts = tx.objectStore("drafts");
+  const outbox = tx.objectStore("outbox");
   const writing = (async () => {
-    await drafts.delete([noteId, deviceId])
-    const rows = await outbox.getAll()
+    await drafts.delete([noteId, deviceId]);
+    const rows = await outbox.getAll();
     for (const row of rows) {
-      if (row.status === 'pending' && row.entityType === 'draft' && row.entityId === noteId) {
-        await outbox.delete(row.id)
+      if (
+        row.status === "pending" &&
+        row.entityType === "draft" &&
+        row.entityId === noteId
+      ) {
+        await outbox.delete(row.id);
       }
     }
-  })()
-  await finishTransaction(writing, tx.done)
+  })();
+  await finishTransaction(writing, tx.done);
 }
 
-function storedContent(content: NoteContent): Pick<NoteVersion, 'kind' | 'title' | 'body' | 'checklistItems'> {
-  if (content.kind === 'checklist') {
+function storedContent(
+  content: NoteContent,
+): Pick<NoteVersion, "kind" | "title" | "body" | "checklistItems"> {
+  if (content.kind === "checklist") {
     return {
-      kind: 'checklist',
+      kind: "checklist",
       title: normalizeField(content.title),
       body: null,
       checklistItems: normalizeChecklistItems(content.items),
-    }
+    };
   }
-  const text = normalizeNoteText(content)
-  return { kind: 'text', title: text.title, body: text.body, checklistItems: null }
+  const text = normalizeNoteText(content);
+  return {
+    kind: "text",
+    title: text.title,
+    body: text.body,
+    checklistItems: null,
+  };
 }
 
 /**
- * Write the version, point the note at it, remove this device's draft, and queue one version row.
- * The draft delete is local: the version row is the outbox record for this save.
+ * Write the version, point the note at it, remove this device's draft, and queue one version row,
+ * plus the note row when the note is new. The draft delete is local: the version row is the outbox
+ * record for this save.
  */
 async function cutVersion(
   db: TracepadDatabase,
   input: {
-    noteId: Uuid
-    deviceId: Uuid
-    parentVersionId: Uuid | null
-    content: NoteContent
-    now: IsoTimestamp
-    versionId: Uuid
+    noteId: Uuid;
+    deviceId: Uuid;
+    parentVersionId: Uuid | null;
+    content: NoteContent;
+    now: IsoTimestamp;
+    versionId: Uuid;
   },
 ): Promise<Uuid> {
-  const tx = db.transaction(['notes', 'noteVersions', 'drafts', 'outbox'], 'readwrite')
-  const notes = tx.objectStore('notes')
-  const versions = tx.objectStore('noteVersions')
-  const drafts = tx.objectStore('drafts')
-  const outbox = tx.objectStore('outbox')
+  const tx = db.transaction(
+    ["notes", "noteVersions", "drafts", "outbox"],
+    "readwrite",
+  );
+  const notes = tx.objectStore("notes");
+  const versions = tx.objectStore("noteVersions");
+  const drafts = tx.objectStore("drafts");
+  const outbox = tx.objectStore("outbox");
 
   const writing = (async () => {
-    const existing = await notes.get(input.noteId)
-    const stored = storedContent(input.content)
+    const existing = await notes.get(input.noteId);
+    const stored = storedContent(input.content);
     const version: NoteVersion = {
       id: input.versionId,
       noteId: input.noteId,
@@ -574,7 +703,7 @@ async function cutVersion(
       checklistItems: stored.checklistItems,
       createdAt: input.now,
       receivedAt: null,
-    }
+    };
     const note: Note = existing
       ? {
           ...existing,
@@ -594,26 +723,38 @@ async function cutVersion(
           createdAt: input.now,
           updatedAt: input.now,
           serverUpdatedAt: null,
-        }
+        };
 
-    await versions.put(version)
-    await notes.put(note)
-    await drafts.delete([input.noteId, input.deviceId])
+    await versions.put(version);
+    await notes.put(note);
+    await drafts.delete([input.noteId, input.deviceId]);
     await queueOutbox(outbox, {
-      entityType: 'version',
+      entityType: "version",
       entityId: version.id,
-      op: 'create',
+      op: "create",
       payload: version,
       createdAt: input.now,
       userId: note.userId,
-    })
-  })()
+    });
+    // A new note needs its note row on the server. An edit sends only the version: its parent link
+    // moves the pointer there, and pin, archive, color and trash stay as other devices left them.
+    if (!existing) {
+      await queueOutbox(outbox, {
+        entityType: "note",
+        entityId: note.id,
+        op: "create",
+        payload: note,
+        createdAt: input.now,
+        userId: note.userId,
+      });
+    }
+  })();
 
-  await finishTransaction(writing, tx.done)
-  return input.versionId
+  await finishTransaction(writing, tx.done);
+  return input.versionId;
 }
 
-type NoteFlag = 'pinned' | 'unpinned' | 'archived' | 'unarchived'
+type NoteFlag = "pinned" | "unpinned" | "archived" | "unarchived";
 
 function historyEvent(
   noteId: Uuid,
@@ -628,7 +769,7 @@ function historyEvent(
     type,
     payload: null,
     occurredAt,
-  }
+  };
 }
 
 /**
@@ -638,35 +779,37 @@ function historyEvent(
 async function setNoteFlag(
   db: TracepadDatabase,
   input: {
-    noteId: Uuid
-    deviceId: Uuid
-    now?: IsoTimestamp
-    type: NoteFlag
-    apply: (note: Note) => Note | null
+    noteId: Uuid;
+    deviceId: Uuid;
+    now?: IsoTimestamp;
+    type: NoteFlag;
+    apply: (note: Note) => Note | null;
   },
 ): Promise<boolean> {
-  const now = nowStamp(input.now)
-  const tx = db.transaction(['notes', 'historyEvents', 'outbox'], 'readwrite')
-  let changed = false
+  const now = nowStamp(input.now);
+  const tx = db.transaction(["notes", "historyEvents", "outbox"], "readwrite");
+  let changed = false;
   const writing = (async () => {
-    const existing = await tx.objectStore('notes').get(input.noteId)
-    if (!existing) return
-    const note = input.apply(existing)
-    if (!note) return
-    await tx.objectStore('notes').put(note)
-    await tx.objectStore('historyEvents').put(historyEvent(note.id, input.deviceId, input.type, now))
-    await queueOutbox(tx.objectStore('outbox'), {
-      entityType: 'note',
+    const existing = await tx.objectStore("notes").get(input.noteId);
+    if (!existing) return;
+    const note = input.apply(existing);
+    if (!note) return;
+    await tx.objectStore("notes").put(note);
+    await tx
+      .objectStore("historyEvents")
+      .put(historyEvent(note.id, input.deviceId, input.type, now));
+    await queueOutbox(tx.objectStore("outbox"), {
+      entityType: "note",
       entityId: note.id,
-      op: 'update',
+      op: "update",
       payload: note,
       createdAt: now,
       userId: note.userId,
-    })
-    changed = true
-  })()
-  await finishTransaction(writing, tx.done)
-  return changed
+    });
+    changed = true;
+  })();
+  await finishTransaction(writing, tx.done);
+  return changed;
 }
 
 /** Pin or unpin. The note moves to or from the top of the board. No version is cut. */
@@ -678,23 +821,34 @@ export function setPinned(
     noteId: input.noteId,
     deviceId: input.deviceId,
     now: input.now,
-    type: input.pinned ? 'pinned' : 'unpinned',
-    apply: (note) => (note.isPinned === input.pinned ? null : { ...note, isPinned: input.pinned }),
-  })
+    type: input.pinned ? "pinned" : "unpinned",
+    apply: (note) =>
+      note.isPinned === input.pinned
+        ? null
+        : { ...note, isPinned: input.pinned },
+  });
 }
 
 /** Archive or unarchive. Archived notes leave the board and stay in their label views. No version is cut. */
 export function setArchived(
   db: TracepadDatabase,
-  input: { noteId: Uuid; archived: boolean; deviceId: Uuid; now?: IsoTimestamp },
+  input: {
+    noteId: Uuid;
+    archived: boolean;
+    deviceId: Uuid;
+    now?: IsoTimestamp;
+  },
 ): Promise<boolean> {
   return setNoteFlag(db, {
     noteId: input.noteId,
     deviceId: input.deviceId,
     now: input.now,
-    type: input.archived ? 'archived' : 'unarchived',
-    apply: (note) => (note.isArchived === input.archived ? null : { ...note, isArchived: input.archived }),
-  })
+    type: input.archived ? "archived" : "unarchived",
+    apply: (note) =>
+      note.isArchived === input.archived
+        ? null
+        : { ...note, isArchived: input.archived },
+  });
 }
 
 /**
@@ -705,26 +859,26 @@ export async function setNoteColor(
   db: TracepadDatabase,
   input: { noteId: Uuid; color: string | null; now?: IsoTimestamp },
 ): Promise<boolean> {
-  const now = nowStamp(input.now)
-  const tx = db.transaction(['notes', 'outbox'], 'readwrite')
-  let changed = false
+  const now = nowStamp(input.now);
+  const tx = db.transaction(["notes", "outbox"], "readwrite");
+  let changed = false;
   const writing = (async () => {
-    const existing = await tx.objectStore('notes').get(input.noteId)
-    if (!existing || existing.color === input.color) return
-    const note: Note = { ...existing, color: input.color }
-    await tx.objectStore('notes').put(note)
-    await queueOutbox(tx.objectStore('outbox'), {
-      entityType: 'note',
+    const existing = await tx.objectStore("notes").get(input.noteId);
+    if (!existing || existing.color === input.color) return;
+    const note: Note = { ...existing, color: input.color };
+    await tx.objectStore("notes").put(note);
+    await queueOutbox(tx.objectStore("outbox"), {
+      entityType: "note",
       entityId: note.id,
-      op: 'update',
+      op: "update",
       payload: note,
       createdAt: now,
       userId: note.userId,
-    })
-    changed = true
-  })()
-  await finishTransaction(writing, tx.done)
-  return changed
+    });
+    changed = true;
+  })();
+  await finishTransaction(writing, tx.done);
+  return changed;
 }
 
 /**
@@ -736,31 +890,37 @@ export async function setSortPosition(
   db: TracepadDatabase,
   input: { noteId: Uuid; sortPosition: number; now?: IsoTimestamp },
 ): Promise<boolean> {
-  const now = nowStamp(input.now)
-  const tx = db.transaction(['notes', 'outbox'], 'readwrite')
-  let changed = false
+  const now = nowStamp(input.now);
+  const tx = db.transaction(["notes", "outbox"], "readwrite");
+  let changed = false;
   const writing = (async () => {
-    const existing = await tx.objectStore('notes').get(input.noteId)
-    if (!existing || existing.sortPosition === input.sortPosition) return
-    const note: Note = { ...existing, sortPosition: input.sortPosition }
-    await tx.objectStore('notes').put(note)
-    await queueOutbox(tx.objectStore('outbox'), {
-      entityType: 'note',
+    const existing = await tx.objectStore("notes").get(input.noteId);
+    if (!existing || existing.sortPosition === input.sortPosition) return;
+    const note: Note = { ...existing, sortPosition: input.sortPosition };
+    await tx.objectStore("notes").put(note);
+    await queueOutbox(tx.objectStore("outbox"), {
+      entityType: "note",
       entityId: note.id,
-      op: 'update',
+      op: "update",
       payload: note,
       createdAt: now,
       userId: note.userId,
-    })
-    changed = true
-  })()
-  await finishTransaction(writing, tx.done)
-  return changed
+    });
+    changed = true;
+  })();
+  await finishTransaction(writing, tx.done);
+  return changed;
 }
 
 /** Ticks for one note. A missing row means the item is unticked. */
-export async function listChecklistTicks(db: TracepadDatabase, noteId: Uuid): Promise<ChecklistTick[]> {
-  return db.getAll('checklistTicks', IDBKeyRange.bound([noteId, ''], [noteId, '\uffff']))
+export async function listChecklistTicks(
+  db: TracepadDatabase,
+  noteId: Uuid,
+): Promise<ChecklistTick[]> {
+  return db.getAll(
+    "checklistTicks",
+    IDBKeyRange.bound([noteId, ""], [noteId, "\uffff"]),
+  );
 }
 
 /**
@@ -772,47 +932,52 @@ export async function listChecklistTicks(db: TracepadDatabase, noteId: Uuid): Pr
 export async function setChecklistTick(
   db: TracepadDatabase,
   input: {
-    noteId: Uuid
-    itemId: Uuid
-    ticked: boolean
-    deviceId: Uuid
-    now?: IsoTimestamp
+    noteId: Uuid;
+    itemId: Uuid;
+    ticked: boolean;
+    deviceId: Uuid;
+    now?: IsoTimestamp;
   },
 ): Promise<boolean> {
-  const now = nowStamp(input.now)
-  const tx = db.transaction(['notes', 'checklistTicks', 'historyEvents', 'outbox'], 'readwrite')
-  let changed = false
+  const now = nowStamp(input.now);
+  const tx = db.transaction(
+    ["notes", "checklistTicks", "historyEvents", "outbox"],
+    "readwrite",
+  );
+  let changed = false;
   const writing = (async () => {
-    const note = await tx.objectStore('notes').get(input.noteId)
-    if (!note) return
-    const existing = await tx.objectStore('checklistTicks').get([input.noteId, input.itemId])
-    if (existing ? existing.ticked === input.ticked : !input.ticked) return
+    const note = await tx.objectStore("notes").get(input.noteId);
+    if (!note) return;
+    const existing = await tx
+      .objectStore("checklistTicks")
+      .get([input.noteId, input.itemId]);
+    if (existing ? existing.ticked === input.ticked : !input.ticked) return;
     const tick: ChecklistTick = {
       noteId: input.noteId,
       itemId: input.itemId,
       ticked: input.ticked,
       updatedAt: now,
-    }
+    };
     const event: HistoryEvent = {
       id: crypto.randomUUID(),
       noteId: note.id,
       deviceId: input.deviceId,
-      type: input.ticked ? 'ticked' : 'unticked',
+      type: input.ticked ? "ticked" : "unticked",
       payload: { itemId: input.itemId },
       occurredAt: now,
-    }
-    await tx.objectStore('checklistTicks').put(tick)
-    await tx.objectStore('historyEvents').put(event)
-    await queueOutbox(tx.objectStore('outbox'), {
-      entityType: 'tick',
+    };
+    await tx.objectStore("checklistTicks").put(tick);
+    await tx.objectStore("historyEvents").put(event);
+    await queueOutbox(tx.objectStore("outbox"), {
+      entityType: "tick",
       entityId: note.id,
-      op: existing ? 'update' : 'create',
+      op: existing ? "update" : "create",
       payload: tick,
       createdAt: now,
       userId: note.userId,
-    })
-    changed = true
-  })()
-  await finishTransaction(writing, tx.done)
-  return changed
+    });
+    changed = true;
+  })();
+  await finishTransaction(writing, tx.done);
+  return changed;
 }

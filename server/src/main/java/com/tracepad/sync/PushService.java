@@ -8,6 +8,7 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.function.Function;
@@ -19,6 +20,9 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.node.JsonNodeFactory;
+import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.tracepad.auth.DeviceRepository;
 import com.tracepad.common.ApiException;
 import com.tracepad.labels.Label;
@@ -37,6 +41,7 @@ import com.tracepad.notes.NoteVersionRepository;
 import com.tracepad.notes.TickId;
 import com.tracepad.reminders.Reminder;
 import com.tracepad.reminders.ReminderRepository;
+import com.tracepad.sync.Changes.ConflictChange;
 import com.tracepad.sync.Changes.HistoryChange;
 import com.tracepad.sync.Changes.Invalid;
 import com.tracepad.sync.Changes.LabelChange;
@@ -68,6 +73,12 @@ import lombok.extern.slf4j.Slf4j;
  * seq numbers still follow the request order. When two devices write the
  * same row, the push that arrives later wins ("later wins" is server receive
  * time, not the device's clock).
+ *
+ * Text is the exception. A version whose parent is the note's current version
+ * moves the pointer forward. A version whose parent is no longer current is a
+ * conflict: the version that arrived first stays merged, and this one gets a
+ * {@code conflicts} row that is logged after the push's own rows. See
+ * {@link ConflictRules}.
  */
 @Slf4j
 @Service
@@ -85,6 +96,7 @@ public class PushService {
     private final ReminderRepository reminders;
     private final TombstoneRepository tombstones;
     private final SyncStateRepository syncStates;
+    private final ConflictRepository conflicts;
     private final DeviceRepository devices;
     private final UserRepository users;
     private final Clock clock;
@@ -93,8 +105,8 @@ public class PushService {
     PushService(ChangeLogRepository changeLog, NoteRepository notes, NoteVersionRepository versions,
             ChecklistTickRepository ticks, HistoryEventRepository history, LabelRepository labels,
             NoteLabelRepository noteLabels, ReminderRepository reminders, TombstoneRepository tombstones,
-            SyncStateRepository syncStates, DeviceRepository devices, UserRepository users, Clock clock,
-            PlatformTransactionManager transactions) {
+            SyncStateRepository syncStates, ConflictRepository conflicts, DeviceRepository devices,
+            UserRepository users, Clock clock, PlatformTransactionManager transactions) {
         this.changeLog = changeLog;
         this.notes = notes;
         this.versions = versions;
@@ -105,6 +117,7 @@ public class PushService {
         this.reminders = reminders;
         this.tombstones = tombstones;
         this.syncStates = syncStates;
+        this.conflicts = conflicts;
         this.devices = devices;
         this.users = users;
         this.clock = clock;
@@ -116,6 +129,44 @@ public class PushService {
     }
 
     private record Applied(Candidate candidate, ChangeLog entry) {
+    }
+
+    /** A conflict this push created, or whose badged version it moved. */
+    private record Flagged(Conflict conflict, boolean created) {
+    }
+
+    /** What every row of one push shares. */
+    private final class Batch {
+        final UUID userId;
+        final OffsetDateTime now;
+        /**
+         * Version id to parent id, for the versions of this push that are not written
+         * yet.
+         */
+        final Map<UUID, UUID> parents = new HashMap<>();
+        final Map<UUID, Flagged> flagged = new LinkedHashMap<>();
+
+        Batch(UUID userId, OffsetDateTime now, List<Candidate> candidates) {
+            this.userId = userId;
+            this.now = now;
+            for (Candidate c : candidates) {
+                if (c.change() instanceof VersionChange v) {
+                    parents.put(v.id(), v.parentVersionId());
+                }
+            }
+        }
+
+        Optional<UUID> parentOf(UUID versionId) {
+            if (parents.containsKey(versionId)) {
+                return Optional.ofNullable(parents.get(versionId));
+            }
+            return versions.findParentId(versionId);
+        }
+
+        void flag(Conflict conflict, boolean created) {
+            Flagged before = flagged.get(conflict.getId());
+            flagged.put(conflict.getId(), new Flagged(conflict, created || (before != null && before.created())));
+        }
     }
 
     public PushResponse push(UUID userId, PushRequest request) {
@@ -130,7 +181,8 @@ public class PushService {
 
     private PushResponse run(UUID userId, PushRequest request) {
         if (users.findByIdAndDeletedAtIsNull(userId).isEmpty()) {
-            throw new ApiException(HttpStatus.UNAUTHORIZED, "account_deleted", "This account was deleted. Please log out.");
+            throw new ApiException(HttpStatus.UNAUTHORIZED, "account_deleted",
+                    "This account was deleted. Please log out.");
         }
         if (!devices.existsByIdAndUserId(request.deviceId(), userId)) {
             throw new ApiException(HttpStatus.BAD_REQUEST, REJECT_CODE, "This device is not registered.");
@@ -172,12 +224,14 @@ public class PushService {
         }
 
         candidates = dropRowsWithBrokenLinks(userId, request.deviceId(), candidates, rejections);
+        Batch batch = new Batch(userId, now, candidates);
 
         // Seq numbers follow the request order.
         List<Applied> applied = new ArrayList<>();
         for (Candidate c : candidates) {
             ChangeLog entry = changeLog.saveAndFlush(new ChangeLog(c.row().id(), userId, request.deviceId(),
-                    c.row().entityType(), c.row().entityId(), c.row().op(), c.row().payload(), c.row().clientAt(), now));
+                    c.row().entityType(), c.row().entityId(), c.row().op(), c.row().payload(), c.row().clientAt(),
+                    now));
             applied.add(new Applied(c, entry));
         }
         // Entity writes run in dependency order, then request order.
@@ -187,13 +241,22 @@ public class PushService {
         for (Applied a : order) {
             int i = a.candidate().index();
             try {
-                apply(userId, a, now);
+                apply(batch, a);
                 seqs[i] = a.entry().getSeq();
             } catch (Invalid e) {
                 changeLog.delete(a.entry());
                 changeLog.flush();
                 rejections[i] = e.getMessage();
             }
+        }
+        // Each conflict this push flagged goes in the log after the rows, so every
+        // device pulls it.
+        List<JsonNode> flaggedPayloads = new ArrayList<>();
+        for (Flagged f : batch.flagged.values()) {
+            JsonNode payload = conflictPayload(f.conflict());
+            changeLog.saveAndFlush(new ChangeLog(UUID.randomUUID(), userId, request.deviceId(), "conflict",
+                    f.conflict().getId(), f.created() ? "create" : "update", payload, now, now));
+            flaggedPayloads.add(payload);
         }
         if (anyAccepted(seqs)) {
             SyncState state = syncStates.findById(request.deviceId())
@@ -216,7 +279,10 @@ public class PushService {
         if (!rejected.isEmpty()) {
             log.info("push finished with rejected rows");
         }
-        return new PushResponse(accepted, rejected, List.of());
+        if (!flaggedPayloads.isEmpty()) {
+            log.info("push flagged a conflict");
+        }
+        return new PushResponse(accepted, rejected, flaggedPayloads);
     }
 
     private static boolean anyAccepted(Long[] seqs) {
@@ -274,7 +340,8 @@ public class PushService {
                         problem = "note.id is not available";
                     } else if (note.currentVersionId() != null) {
                         Candidate v = keptVersions.get(note.currentVersionId());
-                        Optional<UUID> inDb = versionNote.computeIfAbsent(note.currentVersionId(), versions::findNoteId);
+                        Optional<UUID> inDb = versionNote.computeIfAbsent(note.currentVersionId(),
+                                versions::findNoteId);
                         boolean inBatch = v != null && ((VersionChange) v.change()).noteId().equals(note.id());
                         boolean stored = inDb.isPresent() && inDb.get().equals(note.id());
                         if (!inBatch && !stored) {
@@ -312,13 +379,19 @@ public class PushService {
         return kept;
     }
 
-    /** Writes one row to its table. Throws {@link Invalid} before writing anything when it can't. */
-    private void apply(UUID userId, Applied a, OffsetDateTime now) {
+    /**
+     * Writes one row to its table. Throws {@link Invalid} before writing anything
+     * when it can't.
+     */
+    private void apply(Batch batch, Applied a) {
+        UUID userId = batch.userId;
         Changes change = a.candidate().change();
         if (change instanceof NoteChange c) {
-            applyNote(userId, c, a.entry().getSeq(), now);
+            applyNote(batch, c, a.entry());
         } else if (change instanceof VersionChange c) {
-            applyVersion(c, now);
+            applyVersion(batch, c);
+        } else if (change instanceof ConflictChange c) {
+            applyPick(batch, c, a.entry());
         } else if (change instanceof TickChange c) {
             requireOwnNote(userId, c.noteId());
             ChecklistTick tick = ticks.findById(new TickId(c.noteId(), c.itemId()))
@@ -351,25 +424,42 @@ public class PushService {
         }
     }
 
-    private void applyNote(UUID userId, NoteChange c, long seq, OffsetDateTime now) {
+    private void applyNote(Batch batch, NoteChange c, ChangeLog entry) {
+        UUID userId = batch.userId;
+        OffsetDateTime now = batch.now;
+        long seq = entry.getSeq();
         Optional<UUID> owner = notes.findOwnerId(c.id());
         if (owner.isPresent() && !owner.get().equals(userId)) {
             throw new Invalid(NOTE_NOT_FOUND);
         }
         if (c.op().equals("purge")) {
-            // Delete forever. Gone already is fine, and the tombstone is still written for offline devices.
+            // Delete forever. Gone already is fine, and the tombstone is still written for
+            // offline devices.
             notes.deleteOwned(c.id(), userId);
             if (!tombstones.existsById(c.id())) {
                 tombstones.saveAndFlush(new Tombstone(c.id(), userId, seq, now));
             }
             return;
         }
-        Note note = notes.findById(c.id()).orElseGet(() -> {
+        Optional<Note> stored = notes.findById(c.id());
+        Note note = stored.orElseGet(() -> {
             Note created = new Note(c.id(), userId);
             created.setCreatedAt(c.createdAt());
             return created;
         });
-        note.setCurrentVersionId(c.currentVersionId());
+        // Pin, archive, color and trash follow the later row. The text pointer only
+        // moves forward:
+        // a row built on an older version, or on a badged one, keeps the version that
+        // merged.
+        UUID pointer = stored.isEmpty() ? c.currentVersionId()
+                : ConflictRules.pointerAfterNoteRow(c.currentVersionId(), note.getCurrentVersionId(), batch::parentOf);
+        if (!Objects.equals(pointer, c.currentVersionId())) {
+            ObjectNode applied = entry.getPayload().deepCopy();
+            applied.put("current_version_id", pointer == null ? null : pointer.toString());
+            entry.replacePayload(applied);
+            changeLog.saveAndFlush(entry);
+        }
+        note.setCurrentVersionId(pointer);
         note.setPinned(c.pinned());
         note.setArchived(c.archived());
         note.setColor(c.color());
@@ -379,7 +469,8 @@ public class PushService {
         notes.saveAndFlush(note);
     }
 
-    private void applyVersion(VersionChange c, OffsetDateTime now) {
+    private void applyVersion(Batch batch, VersionChange c) {
+        OffsetDateTime now = batch.now;
         if (versions.existsById(c.id())) {
             return; // A version never changes.
         }
@@ -394,6 +485,90 @@ public class PushService {
         v.setCreatedAt(c.createdAt());
         v.setReceivedAt(now);
         versions.saveAndFlush(v);
+
+        Note note = notes.findById(c.noteId()).orElse(null);
+        if (note == null) {
+            return;
+        }
+        UUID current = note.getCurrentVersionId();
+        Optional<Conflict> open = c.parentVersionId() == null ? Optional.empty()
+                : conflicts.findFirstByNoteIdAndConflictingVersionIdAndResolvedAtIsNull(c.noteId(),
+                        c.parentVersionId());
+        switch (ConflictRules.arrive(c.id(), c.parentVersionId(), current, open.isPresent(), batch::parentOf)) {
+            case FAST_FORWARD -> {
+                // The note stays where it is: an edit doesn't take it out of the trash or the
+                // archive.
+                note.setCurrentVersionId(c.id());
+                if (c.createdAt().isAfter(note.getUpdatedAt())) {
+                    note.setUpdatedAt(c.createdAt());
+                }
+                note.setServerUpdatedAt(now);
+                notes.saveAndFlush(note);
+            }
+            case ALREADY_CURRENT -> {
+                // The pointer is already here or past it.
+            }
+            case EXTENDS_CONFLICT -> {
+                // Another edit on the badged side. The badge follows the newest text there.
+                Conflict conflict = open.orElseThrow();
+                conflict.setConflictingVersionId(c.id());
+                conflicts.saveAndFlush(conflict);
+                batch.flag(conflict, false);
+            }
+            case CONFLICT -> {
+                Conflict conflict = new Conflict(UUID.randomUUID(), c.noteId());
+                conflict.setMergedVersionId(current);
+                conflict.setConflictingVersionId(c.id());
+                conflict.setDetectedAt(now);
+                conflicts.saveAndFlush(conflict);
+                batch.flag(conflict, true);
+            }
+        }
+    }
+
+    /**
+     * A device picked a version. The later pick wins, by server receive order. The
+     * chosen
+     * version becomes current unless the note has already moved past it. Both
+     * versions stay.
+     */
+    private void applyPick(Batch batch, ConflictChange c, ChangeLog entry) {
+        requireOwnNote(batch.userId, c.noteId());
+        Conflict conflict = conflicts.findById(c.id()).filter(k -> k.getNoteId().equals(c.noteId()))
+                .orElseThrow(() -> new Invalid("The conflict was not found."));
+        if (versions.findNoteId(c.chosenVersionId()).filter(c.noteId()::equals).isEmpty()) {
+            throw new Invalid("conflict.chosen_version_id was not found");
+        }
+        conflict.setChosenVersionId(c.chosenVersionId());
+        conflict.setResolvedAt(c.resolvedAt());
+        conflicts.saveAndFlush(conflict);
+
+        Note note = notes.findById(c.noteId()).orElseThrow(() -> new Invalid(NOTE_NOT_FOUND));
+        UUID pointer = ConflictRules.pointerAfterPick(c.chosenVersionId(), note.getCurrentVersionId(),
+                batch::parentOf);
+        if (!pointer.equals(note.getCurrentVersionId())) {
+            note.setCurrentVersionId(pointer);
+            note.setServerUpdatedAt(batch.now);
+            notes.saveAndFlush(note);
+        }
+        entry.replacePayload(conflictPayload(conflict));
+        changeLog.saveAndFlush(entry);
+    }
+
+    private static JsonNode conflictPayload(Conflict k) {
+        ObjectNode p = JsonNodeFactory.instance.objectNode();
+        p.put("id", k.getId().toString());
+        p.put("note_id", k.getNoteId().toString());
+        p.put("merged_version_id", k.getMergedVersionId().toString());
+        p.put("conflicting_version_id", k.getConflictingVersionId().toString());
+        p.put("detected_at", utc(k.getDetectedAt()));
+        p.put("resolved_at", utc(k.getResolvedAt()));
+        p.put("chosen_version_id", k.getChosenVersionId() == null ? null : k.getChosenVersionId().toString());
+        return p;
+    }
+
+    private static String utc(OffsetDateTime t) {
+        return t == null ? null : t.toInstant().toString();
     }
 
     private void applyHistory(UUID userId, HistoryChange c) {

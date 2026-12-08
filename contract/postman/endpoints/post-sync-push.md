@@ -2,6 +2,8 @@
 
 Uploads up to 100 outbox rows from one device. Each row's `id` is its idempotency key. A row the server already has is not applied again and is answered as accepted with its first `seq`. A new row is written to its table and to the change log in the same transaction, and the server numbers it. A row that can't be applied is listed under `rejected` and stays pending on the device. Only the signed-in user's own data can be changed. `server_updated_at` and `received_at` come from the server clock, and the push that arrives later wins.
 
+Text works by parent links, in the order rows reach the server. A version whose parent is the note's current version becomes current. A version whose parent is no longer current is a conflict: the version that arrived first stays current, and the later one is listed under `conflicts` and logged as a `conflict` row for every device to pull. More versions built on the badged one move the same conflict to the newest (logged as an `update`). A `note` row only moves `current_version_id` forward, so a pin sent with an older version keeps the newer text. To pick a version, send the conflict back as `update` with `chosen_version_id` and `resolved_at` (see `contract/fixtures/conflict.json`). The later pick wins, and nothing is deleted.
+
 ```
 POST http://localhost:8080/sync/push
 ```
@@ -45,20 +47,40 @@ Edit before sending:
 | `device_id` | The `device_id` you registered or logged in with. |
 | `rows` | 1 to 100 outbox rows. The shape of `payload` depends on `entity_type`: see `contract/openapi.yaml` and `contract/fixtures/push.json`. |
 | `rows[].id` | A new UUID for each row. Sending the same `id` again is safe. |
-| `rows[].entity_type` | `note`, `version`, `tick`, `history`, `label`, `note_label` or `reminder`. `draft` and `conflict` are rejected for now. |
-| `rows[].op` | `create` or `update`. `delete` for a `label` or `reminder`. `purge` for a `note` (delete forever). |
+| `rows[].entity_type` | `note`, `version`, `tick`, `history`, `label`, `note_label`, `reminder` or `conflict` (a pick). `draft` is rejected for now. |
+| `rows[].op` | `create` or `update`. `delete` for a `label` or `reminder`. `purge` for a `note` (delete forever). Only `update` for a `conflict`. |
 
 ## Outputs
 
 ### 200 OK
 
-Every row is answered once, in `accepted` or in `rejected`, even when some are rejected. `conflicts` is empty until conflict detection is built.
+Every row is answered once, in `accepted` or in `rejected`, even when some are rejected. `conflicts` lists each conflict this push created or moved, and is empty otherwise.
 
 ```json
 {
   "accepted": [{ "id": "eeeeeeee-eeee-4eee-8eee-000000000001", "seq": 1 }],
   "rejected": [],
   "conflicts": []
+}
+```
+
+A version built on a version that is no longer current looks like this. The server makes `id` and `detected_at`:
+
+```json
+{
+  "accepted": [{ "id": "eeeeeeee-eeee-4eee-8eee-000000000031", "seq": 12 }],
+  "rejected": [],
+  "conflicts": [
+    {
+      "id": "12121212-1212-4212-8212-121212121212",
+      "note_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+      "merged_version_id": "bbbbbbb2-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+      "conflicting_version_id": "bbbbbbb3-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+      "detected_at": "2025-03-03T11:00:01Z",
+      "resolved_at": null,
+      "chosen_version_id": null
+    }
+  ]
 }
 ```
 

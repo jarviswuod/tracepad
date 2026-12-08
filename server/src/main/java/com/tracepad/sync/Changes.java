@@ -46,6 +46,13 @@ sealed interface Changes {
     record NoteLabelChange(UUID noteId, UUID labelId, boolean removed, OffsetDateTime updatedAt) implements Changes {
     }
 
+    /**
+     * A pick: the device says which version of a conflict to keep. Only the server
+     * creates conflicts.
+     */
+    record ConflictChange(UUID id, UUID noteId, UUID chosenVersionId, OffsetDateTime resolvedAt) implements Changes {
+    }
+
     record ReminderChange(String op, UUID noteId, OffsetDateTime fireAt, Duration repeatInterval,
             OffsetDateTime lastFiredAt, OffsetDateTime dismissedAt, OffsetDateTime updatedAt) implements Changes {
     }
@@ -64,7 +71,7 @@ sealed interface Changes {
         boolean write = op.equals("create") || op.equals("update");
         switch (type) {
             case "draft" -> throw new Invalid("Drafts are not synced yet.");
-            case "conflict" -> throw new Invalid("Conflicts are not synced yet.");
+            case "conflict" -> need(op.equals("update"), "Only the server creates a conflict. A device can only pick.");
             case "note" -> need(write || op.equals("purge"), "note does not accept this op");
             case "label", "reminder" -> need(write || op.equals("delete"), type + " does not accept this op");
             default -> need(write, type + " does not accept this op");
@@ -92,6 +99,15 @@ sealed interface Changes {
                 yield new VersionChange(p.sameId("id", entityId), p.uuid("note_id"), p.uuidOrNull("parent_version_id"),
                         p.uuid("device_id"), kind, p.textOrNull("title"), p.textOrNull("body"),
                         items.isNull() ? null : items, p.time("created_at"));
+            }
+            case "conflict" -> {
+                // The whole payload has to be there, but only the pick is taken. The rest is
+                // the server's.
+                p.uuid("merged_version_id");
+                p.uuid("conflicting_version_id");
+                p.time("detected_at");
+                yield new ConflictChange(p.sameId("id", entityId), p.uuid("note_id"), p.uuid("chosen_version_id"),
+                        p.time("resolved_at"));
             }
             case "tick" -> new TickChange(p.sameId("note_id", entityId), p.uuid("item_id"), p.bool("ticked"),
                     p.time("updated_at"));

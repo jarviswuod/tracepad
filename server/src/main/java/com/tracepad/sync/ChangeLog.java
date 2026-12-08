@@ -17,7 +17,9 @@ import jakarta.persistence.Table;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 
-/** The {@code change_log} table. The server's seq numbers every accepted change. */
+/**
+ * The {@code change_log} table. The server's seq numbers every accepted change.
+ */
 @Entity
 @Table(name = "change_log")
 @Getter
@@ -39,7 +41,7 @@ public class ChangeLog {
     @Column(nullable = false, updatable = false)
     private String op;
     @JdbcTypeCode(SqlTypes.JSON)
-    @Column(nullable = false, updatable = false, columnDefinition = "jsonb")
+    @Column(nullable = false, columnDefinition = "jsonb")
     private JsonNode payload;
     @Column(name = "client_at", nullable = false, updatable = false)
     private OffsetDateTime clientAt;
@@ -57,5 +59,16 @@ public class ChangeLog {
         this.payload = payload;
         this.clientAt = clientAt;
         this.receivedAt = receivedAt;
+    }
+
+    /**
+     * Records what the server actually applied, in the same push that wrote the
+     * row. A note row
+     * whose current version was held back, or a pick, is logged with the server's
+     * values so
+     * every device that pulls it ends up in the same state.
+     */
+    void replacePayload(JsonNode applied) {
+        this.payload = applied;
     }
 }

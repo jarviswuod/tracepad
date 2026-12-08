@@ -147,12 +147,9 @@ async function syncNow(page: Page) {
   await page.evaluate(() => window.dispatchEvent(new Event("online")));
 }
 
-// BLOCKED: these fail today because the outbox (task 16) queues only a version row when a note is
-// created or edited, and the server rejects a version whose note it has not been sent ("The note was
-// not found."). Remove `fixme` once the outbox also queues the note row. With a note row queued, both
-// runs below pass against the in-memory server and the real local server.
+// A new note queues its note row with its first version, so the server accepts both.
 for (const mode of ["in-memory server", "local server"] as const) {
-  test.fixme(`two devices see each other's notes (${mode})`, async ({
+  test(`two devices see each other's notes (${mode})`, async ({
     browser,
     baseURL,
   }) => {

@@ -11,4 +11,11 @@ public interface NoteVersionRepository extends JpaRepository<NoteVersion, UUID> 
     /** The note a version belongs to. Empty when there is no such version. */
     @Query("select v.noteId from NoteVersion v where v.id = :id")
     Optional<UUID> findNoteId(@Param("id") UUID id);
+
+    /**
+     * The parent of a version. Empty for a first version or when there is no such
+     * version.
+     */
+    @Query("select v.parentVersionId from NoteVersion v where v.id = :id")
+    Optional<UUID> findParentId(@Param("id") UUID id);
 }

@@ -1,13 +1,11 @@
 package com.tracepad.sync;
 
-import static org.assertj.core.api.Assertions.assertThat;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
-
 import java.time.OffsetDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
@@ -19,6 +17,7 @@ import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import org.testcontainers.containers.PostgreSQLContainer;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
@@ -28,7 +27,10 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 
-/** POST /sync/push: idempotency, batch limit, ownership, "later wins" and the entity tables. */
+/**
+ * POST /sync/push: idempotency, batch limit, ownership, "later wins" and the
+ * entity tables.
+ */
 @SpringBootTest
 @AutoConfigureMockMvc
 @Testcontainers
@@ -57,9 +59,12 @@ class PushApiTest {
 
     private Account account() throws Exception {
         UUID device = UUID.randomUUID();
-        MvcResult r = mvc.perform(post("/auth/register").contentType(MediaType.APPLICATION_JSON).content("""
-                {"email":"push-%s@example.com","password":"correct horse","device_id":"%s","device_name":"Laptop","platform":"web"}
-                """.formatted(UUID.randomUUID(), device))).andReturn();
+        MvcResult r = mvc.perform(post("/auth/register").contentType(MediaType.APPLICATION_JSON).content(
+                """
+                        {"email":"push-%s@example.com","password":"correct horse","device_id":"%s","device_name":"Laptop","platform":"web"}
+                        """
+                        .formatted(UUID.randomUUID(), device)))
+                .andReturn();
         JsonNode body = json.readTree(r.getResponse().getContentAsString());
         return new Account(UUID.fromString(body.at("/user/id").asText()), device, body.get("access_token").asText());
     }
@@ -71,7 +76,8 @@ class PushApiTest {
         MvcResult r = mvc.perform(post("/auth/login").contentType(MediaType.APPLICATION_JSON).content("""
                 {"email":"%s","password":"correct horse","device_id":"%s","device_name":"Phone","platform":"android"}
                 """.formatted(email, device))).andReturn();
-        return new Account(a.userId(), device, json.readTree(r.getResponse().getContentAsString()).get("access_token").asText());
+        return new Account(a.userId(), device,
+                json.readTree(r.getResponse().getContentAsString()).get("access_token").asText());
     }
 
     private static String now() {
@@ -426,7 +432,8 @@ class PushApiTest {
                 OffsetDateTime.class, note);
         assertThat(jdbc.queryForObject("SELECT is_pinned FROM notes WHERE id = ?", Boolean.class, note)).isTrue();
 
-        // The phone was offline. Its unpin is stamped earlier but reaches the server later.
+        // The phone was offline. Its unpin is stamped earlier but reaches the server
+        // later.
         ok(push(phone, noteRow(note, null, false, "2025-03-01T08:30:00Z")));
 
         assertThat(jdbc.queryForObject("SELECT is_pinned FROM notes WHERE id = ?", Boolean.class, note)).isFalse();
@@ -612,7 +619,8 @@ class PushApiTest {
         UUID note = UUID.randomUUID();
         UUID version = UUID.randomUUID();
         UUID label = UUID.randomUUID();
-        ok(push(owner, versionRow(version, note, null, owner.deviceId(), "private"), noteRow(note, version, false, now()),
+        ok(push(owner, versionRow(version, note, null, owner.deviceId(), "private"),
+                noteRow(note, version, false, now()),
                 labelRow(label, "Mine-" + label, now(), "create")));
         UUID ownerLabelLink = label;
 
@@ -632,7 +640,8 @@ class PushApiTest {
 
         assertThat(res.get("accepted")).isEmpty();
         assertThat(res.get("rejected")).hasSize(10);
-        // Nothing about the owner's data changed, and the refused rows are not in the log.
+        // Nothing about the owner's data changed, and the refused rows are not in the
+        // log.
         assertThat(jdbc.queryForObject("SELECT is_pinned FROM notes WHERE id = ?", Boolean.class, note)).isFalse();
         assertThat(jdbc.queryForObject("SELECT user_id FROM notes WHERE id = ?", UUID.class, note))
                 .isEqualTo(owner.userId());
@@ -724,7 +733,7 @@ class PushApiTest {
     }
 
     @Test
-    void draftAndConflictRowsAreLeftPendingForLaterTasks() throws Exception {
+    void draftRowsAndConflictCreatesAreRejected() throws Exception {
         Account a = account();
         UUID note = UUID.randomUUID();
         ObjectNode draft = row(UUID.randomUUID(), "draft", note, "update", json.createObjectNode(), now());

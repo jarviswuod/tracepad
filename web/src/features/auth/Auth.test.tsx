@@ -12,7 +12,7 @@ import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { API_URL } from "../../api/auth";
 import { endSession } from "../../api/session";
 import { openTracepadDb, type TracepadDatabase } from "../../data/db";
-import { commitNoteText, ensureDeviceId } from "../../data/notes";
+import { commitNoteText, ensureDeviceId, setPinned } from "../../data/notes";
 import { countPendingOutbox, listPendingOutbox } from "../../data/outbox";
 import { getSignedInUserId, setSignedInUserId } from "../../data/session";
 import { AccountMenu } from "./AccountMenu";
@@ -334,7 +334,8 @@ describe("after a reload", () => {
       await screen.findByRole("link", { name: "Please log in again" }),
     ).toBeInTheDocument();
     expect(await db.count("notes")).toBe(1);
-    expect(await countPendingOutbox(db)).toBe(1);
+    // A new note waits as its version row and its note row.
+    expect(await countPendingOutbox(db)).toBe(2);
   });
 });
 async function saveNote(db: TracepadDatabase, title = "Plans") {
@@ -372,7 +373,16 @@ describe("log out", () => {
     const db = await signedInDb();
     await saveNote(db, "One");
     await saveNote(db, "Two");
+    await db.clear("outbox");
     await saveNote(db, "Three");
+    const [note] = (await db.getAll("notes")).filter(
+      (n) => !(n.currentVersionId == null),
+    );
+    await setPinned(db, {
+      noteId: note.id,
+      pinned: true,
+      deviceId: await ensureDeviceId(db),
+    });
     replyWith(json(200, authBody));
     renderApp(db, "/home");
     const user = userEvent.setup();
@@ -386,6 +396,13 @@ describe("log out", () => {
   it("uses the singular for one change", async () => {
     const db = await signedInDb();
     await saveNote(db);
+    await db.clear("outbox");
+    const [note] = await db.getAll("notes");
+    await setPinned(db, {
+      noteId: note.id,
+      pinned: true,
+      deviceId: await ensureDeviceId(db),
+    });
     replyWith(json(200, authBody));
     renderApp(db, "/home");
     await userEvent
@@ -405,7 +422,8 @@ describe("log out", () => {
     await user.click(await screen.findByRole("button", { name: "Cancel" }));
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     expect(await db.count("notes")).toBe(1);
-    expect(await countPendingOutbox(db)).toBe(1);
+    // A new note waits as its version row and its note row.
+    expect(await countPendingOutbox(db)).toBe(2);
     expect(requestsTo("/auth/logout")).toHaveLength(0);
   });
   it("logs out anyway, offline too, and wipes the unsent changes", async () => {

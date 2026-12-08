@@ -99,11 +99,14 @@ describe("applyPulledChanges", () => {
     });
   });
 
-  it("leaves a local note alone when it is newer", async () => {
+  it("leaves a local note alone when the server received its copy later", async () => {
     const db = await open();
     await db.put(
       "notes",
-      localNote({ updatedAt: "2025-03-05T00:00:00.000Z", isPinned: false }),
+      localNote({
+        serverUpdatedAt: "2025-03-05T00:00:00.000Z",
+        isPinned: false,
+      }),
     );
     await apply(db, [change(8)]);
     expect(await db.get("notes", NOTE)).toMatchObject({
@@ -112,14 +115,48 @@ describe("applyPulledChanges", () => {
     });
   });
 
+  it("follows server receive time, not the device clock", async () => {
+    const db = await open();
+    // The device's clock is ahead, so its note looks newer. The server received the pin later.
+    await db.put(
+      "notes",
+      localNote({
+        updatedAt: "2030-01-01T00:00:00.000Z",
+        serverUpdatedAt: "2025-03-01T08:05:01.000Z",
+      }),
+    );
+    await apply(db, [change(8)]);
+    expect(await db.get("notes", NOTE)).toMatchObject({ isPinned: true });
+  });
+
+  it("keeps a note change this device hasn't sent yet", async () => {
+    const db = await open();
+    await db.put("notes", localNote({ isPinned: false }));
+    await db.put("outbox", {
+      id: "pending-1",
+      userId: "user-1",
+      entityType: "note",
+      entityId: NOTE,
+      op: "update",
+      payload: localNote({ isPinned: false }),
+      createdAt: "2025-03-01T08:00:00.000Z",
+      status: "pending",
+      attempts: 0,
+      lastError: null,
+    });
+    await apply(db, [change(8)]);
+    expect(await db.get("notes", NOTE)).toMatchObject({ isPinned: false });
+  });
+
   it("compares instants, not text, when the precision differs", async () => {
     const db = await open();
-    // "2025-03-01T08:00:00.500Z" is later than "2025-03-01T08:00:00Z" although "." sorts before "Z".
-    await db.put("notes", localNote({ updatedAt: "2025-03-01T08:00:00.500Z" }));
+    // "2025-03-01T08:05:01.500Z" is later than "2025-03-01T08:05:01Z" although "." sorts before "Z".
+    await db.put(
+      "notes",
+      localNote({ serverUpdatedAt: "2025-03-01T08:05:01.500Z", color: "red" }),
+    );
     await apply(db, [change(2)]);
-    expect(await db.get("notes", NOTE)).toMatchObject({
-      currentVersionId: "v-local",
-    });
+    expect(await db.get("notes", NOTE)).toMatchObject({ color: "red" });
   });
 
   it("never changes a version it already has", async () => {

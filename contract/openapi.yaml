@@ -31,22 +31,29 @@ paths:
         required: true
         content:
           application/json:
-            schema: { $ref: '#/components/schemas/RegisterRequest' }
+            schema: { $ref: "#/components/schemas/RegisterRequest" }
       responses:
-        '201':
+        "201":
           description: Account created and signed in.
           headers:
-            Set-Cookie: { $ref: '#/components/headers/RefreshCookie' }
+            Set-Cookie: { $ref: "#/components/headers/RefreshCookie" }
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/AuthResponse' }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '409':
+              schema: { $ref: "#/components/schemas/AuthResponse" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "409":
           description: The email already has an account. The app offers to log in.
           content:
             application/problem+json:
-              schema: { $ref: '#/components/schemas/Error' }
-              example: { type: about:blank, title: Conflict, status: 409, detail: That email already has an account., code: email_in_use }
+              schema: { $ref: "#/components/schemas/Error" }
+              example:
+                {
+                  type: about:blank,
+                  title: Conflict,
+                  status: 409,
+                  detail: That email already has an account.,
+                  code: email_in_use,
+                }
 
   /auth/login:
     post:
@@ -61,23 +68,30 @@ paths:
         required: true
         content:
           application/json:
-            schema: { $ref: '#/components/schemas/LoginRequest' }
+            schema: { $ref: "#/components/schemas/LoginRequest" }
       responses:
-        '200':
+        "200":
           description: Signed in.
           headers:
-            Set-Cookie: { $ref: '#/components/headers/RefreshCookie' }
+            Set-Cookie: { $ref: "#/components/headers/RefreshCookie" }
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/AuthResponse' }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '401':
+              schema: { $ref: "#/components/schemas/AuthResponse" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "401":
           description: Email or password is wrong.
           content:
             application/problem+json:
-              schema: { $ref: '#/components/schemas/Error' }
-              example: { type: about:blank, title: Unauthorized, status: 401, detail: Email or password is wrong., code: invalid_credentials }
-        '429':
+              schema: { $ref: "#/components/schemas/Error" }
+              example:
+                {
+                  type: about:blank,
+                  title: Unauthorized,
+                  status: 401,
+                  detail: Email or password is wrong.,
+                  code: invalid_credentials,
+                }
+        "429":
           description: Too many wrong tries. Wait for Retry-After seconds.
           headers:
             Retry-After:
@@ -85,8 +99,15 @@ paths:
               schema: { type: integer, minimum: 1 }
           content:
             application/problem+json:
-              schema: { $ref: '#/components/schemas/Error' }
-              example: { type: about:blank, title: Too Many Requests, status: 429, detail: Too many tries. Try again in a few minutes., code: too_many_attempts }
+              schema: { $ref: "#/components/schemas/Error" }
+              example:
+                {
+                  type: about:blank,
+                  title: Too Many Requests,
+                  status: 429,
+                  detail: Too many tries. Try again in a few minutes.,
+                  code: too_many_attempts,
+                }
 
   /auth/refresh:
     post:
@@ -99,19 +120,26 @@ paths:
       security:
         - refreshCookie: []
       responses:
-        '200':
+        "200":
           description: New access token.
           headers:
-            Set-Cookie: { $ref: '#/components/headers/RefreshCookie' }
+            Set-Cookie: { $ref: "#/components/headers/RefreshCookie" }
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/AuthResponse' }
-        '401':
+              schema: { $ref: "#/components/schemas/AuthResponse" }
+        "401":
           description: The refresh token is missing, expired or revoked. The app shows "Please log in again."
           content:
             application/problem+json:
-              schema: { $ref: '#/components/schemas/Error' }
-              example: { type: about:blank, title: Unauthorized, status: 401, detail: Please log in again., code: invalid_token }
+              schema: { $ref: "#/components/schemas/Error" }
+              example:
+                {
+                  type: about:blank,
+                  title: Unauthorized,
+                  status: 401,
+                  detail: Please log in again.,
+                  code: invalid_token,
+                }
 
   /auth/logout:
     post:
@@ -122,10 +150,10 @@ paths:
       security:
         - refreshCookie: []
       responses:
-        '204':
+        "204":
           description: Signed out.
           headers:
-            Set-Cookie: { $ref: '#/components/headers/RefreshCookie' }
+            Set-Cookie: { $ref: "#/components/headers/RefreshCookie" }
 
   /auth/password-reset/request:
     post:
@@ -141,11 +169,11 @@ paths:
         required: true
         content:
           application/json:
-            schema: { $ref: '#/components/schemas/PasswordResetRequest' }
+            schema: { $ref: "#/components/schemas/PasswordResetRequest" }
       responses:
-        '202':
+        "202":
           description: If the email has an account, a link was sent.
-        '400': { $ref: '#/components/responses/ValidationError' }
+        "400": { $ref: "#/components/responses/ValidationError" }
 
   /auth/password-reset/confirm:
     post:
@@ -158,17 +186,24 @@ paths:
         required: true
         content:
           application/json:
-            schema: { $ref: '#/components/schemas/PasswordResetConfirmRequest' }
+            schema: { $ref: "#/components/schemas/PasswordResetConfirmRequest" }
       responses:
-        '204':
+        "204":
           description: Password changed. Every device is logged out.
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '410':
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "410":
           description: The token is unknown, expired or already used.
           content:
             application/problem+json:
-              schema: { $ref: '#/components/schemas/Error' }
-              example: { type: about:blank, title: Gone, status: 410, detail: This reset link has expired or was already used., code: invalid_token }
+              schema: { $ref: "#/components/schemas/Error" }
+              example:
+                {
+                  type: about:blank,
+                  title: Gone,
+                  status: 410,
+                  detail: This reset link has expired or was already used.,
+                  code: invalid_token,
+                }
 
   /account/delete:
     post:
@@ -184,20 +219,27 @@ paths:
         required: true
         content:
           application/json:
-            schema: { $ref: '#/components/schemas/DeleteAccountRequest' }
+            schema: { $ref: "#/components/schemas/DeleteAccountRequest" }
       responses:
-        '204':
+        "204":
           description: Account marked deleted.
           headers:
-            Set-Cookie: { $ref: '#/components/headers/RefreshCookie' }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403':
+            Set-Cookie: { $ref: "#/components/headers/RefreshCookie" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403":
           description: The password is wrong.
           content:
             application/problem+json:
-              schema: { $ref: '#/components/schemas/Error' }
-              example: { type: about:blank, title: Forbidden, status: 403, detail: The password is wrong., code: wrong_password }
+              schema: { $ref: "#/components/schemas/Error" }
+              example:
+                {
+                  type: about:blank,
+                  title: Forbidden,
+                  status: 403,
+                  detail: The password is wrong.,
+                  code: wrong_password,
+                }
 
   /sync/push:
     post:
@@ -211,7 +253,16 @@ paths:
         `conflicts` lists conflicts the server flagged while applying this push. Each is also appended
         to the change log as a `conflict` row, so every device receives it on its next pull.
         Rows change the signed-in user's own data only. A row that touches another account's data is rejected.
-        `draft` and `conflict` rows are rejected until those features are built.
+        Order is server receive order. A `version` whose parent is the note's current version moves the
+        note's current version to it. A `version` whose parent is no longer current is a conflict: the
+        version that arrived first stays current, and the server creates a conflict for the later one. A
+        later version built on the badged version moves that open conflict to it (logged as `update`).
+        A `note` row only moves `current_version_id` forward; when it names an older or a badged version,
+        the server keeps its own and logs the row with the version it kept.
+        A device sends `conflict` rows only as `update`, to pick a version: `chosen_version_id` and
+        `resolved_at` are required, and the later pick wins. The chosen version becomes current unless the
+        note has already moved past it. Nothing is deleted. A `conflict` `create` is rejected.
+        `draft` rows are rejected until draft sync is built.
         `device_id` must be a device of the signed-in account, or the answer is 400.
       security:
         - bearerAuth: []
@@ -219,15 +270,15 @@ paths:
         required: true
         content:
           application/json:
-            schema: { $ref: '#/components/schemas/PushRequest' }
+            schema: { $ref: "#/components/schemas/PushRequest" }
       responses:
-        '200':
+        "200":
           description: Result for every row in the request.
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/PushResponse' }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '401': { $ref: '#/components/responses/Unauthorized' }
+              schema: { $ref: "#/components/schemas/PushResponse" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
 
   /sync/pull:
     get:
@@ -258,22 +309,29 @@ paths:
           description: Most rows to return.
           schema: { type: integer, minimum: 1, maximum: 500, default: 200 }
       responses:
-        '200':
+        "200":
           description: Rows after the bookmark.
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/PullResponse' }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '410':
+              schema: { $ref: "#/components/schemas/PullResponse" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "410":
           description: |
             The bookmark is too old, for example because the tombstones it depends on are gone.
             The server answers this when `since` is above 0 and the device last pulled more than 60 days ago.
             The device downloads everything again from since=0. Pending outbox rows still upload.
           content:
             application/problem+json:
-              schema: { $ref: '#/components/schemas/Error' }
-              example: { type: about:blank, title: Gone, status: 410, detail: The bookmark is too old. Download everything again., code: bookmark_too_old }
+              schema: { $ref: "#/components/schemas/Error" }
+              example:
+                {
+                  type: about:blank,
+                  title: Gone,
+                  status: 410,
+                  detail: The bookmark is too old. Download everything again.,
+                  code: bookmark_too_old,
+                }
 
 components:
   securitySchemes:
@@ -298,14 +356,28 @@ components:
       description: The request is malformed or a field breaks a rule (bad email, password under 8 characters).
       content:
         application/problem+json:
-          schema: { $ref: '#/components/schemas/Error' }
-          example: { type: about:blank, title: Bad Request, status: 400, detail: Password must be at least 8 characters., code: validation_failed }
+          schema: { $ref: "#/components/schemas/Error" }
+          example:
+            {
+              type: about:blank,
+              title: Bad Request,
+              status: 400,
+              detail: Password must be at least 8 characters.,
+              code: validation_failed,
+            }
     Unauthorized:
       description: The access token is missing or expired (code unauthorized), or the account was deleted (code account_deleted).
       content:
         application/problem+json:
-          schema: { $ref: '#/components/schemas/Error' }
-          example: { type: about:blank, title: Unauthorized, status: 401, detail: Sign in again., code: unauthorized }
+          schema: { $ref: "#/components/schemas/Error" }
+          example:
+            {
+              type: about:blank,
+              title: Unauthorized,
+              status: 401,
+              detail: Sign in again.,
+              code: unauthorized,
+            }
 
   schemas:
     Uuid:
@@ -357,15 +429,15 @@ components:
       type: object
       required: [device_id, device_name, platform]
       properties:
-        device_id: { $ref: '#/components/schemas/Uuid' }
+        device_id: { $ref: "#/components/schemas/Uuid" }
         device_name:
           type: string
           minLength: 1
           description: devices.name, for example "Laptop" or "Phone".
-        platform: { $ref: '#/components/schemas/Platform' }
+        platform: { $ref: "#/components/schemas/Platform" }
     RegisterRequest:
       allOf:
-        - $ref: '#/components/schemas/DeviceInfo'
+        - $ref: "#/components/schemas/DeviceInfo"
         - type: object
           required: [email, password]
           properties:
@@ -373,7 +445,7 @@ components:
             password: { type: string, minLength: 8 }
     LoginRequest:
       allOf:
-        - $ref: '#/components/schemas/DeviceInfo'
+        - $ref: "#/components/schemas/DeviceInfo"
         - type: object
           required: [email, password]
           properties:
@@ -384,7 +456,7 @@ components:
       required: [id, email]
       additionalProperties: false
       properties:
-        id: { $ref: '#/components/schemas/Uuid' }
+        id: { $ref: "#/components/schemas/Uuid" }
         email: { type: string, format: email }
     AuthResponse:
       type: object
@@ -396,7 +468,7 @@ components:
           type: integer
           minimum: 1
           description: Seconds until the access token expires.
-        user: { $ref: '#/components/schemas/User' }
+        user: { $ref: "#/components/schemas/User" }
     PasswordResetRequest:
       type: object
       required: [email]
@@ -420,7 +492,18 @@ components:
     # ---- sync envelope ----
     EntityType:
       type: string
-      enum: [note, version, draft, tick, conflict, history, label, note_label, reminder]
+      enum:
+        [
+          note,
+          version,
+          draft,
+          tick,
+          conflict,
+          history,
+          label,
+          note_label,
+          reminder,
+        ]
     Op:
       type: string
       enum: [create, update, delete, purge]
@@ -431,37 +514,145 @@ components:
       required: [id, entity_type, entity_id, op, payload, client_at]
       additionalProperties: false
       properties:
-        id: { $ref: '#/components/schemas/Uuid' }
-        entity_type: { $ref: '#/components/schemas/EntityType' }
+        id: { $ref: "#/components/schemas/Uuid" }
+        entity_type: { $ref: "#/components/schemas/EntityType" }
         entity_id:
-          $ref: '#/components/schemas/Uuid'
+          $ref: "#/components/schemas/Uuid"
           description: For a draft, tick, note_label or reminder, the id of its note (drafts also depend on device_id). Otherwise the row's own id.
-        op: { $ref: '#/components/schemas/Op' }
-        payload: { $ref: '#/components/schemas/Payload' }
-        client_at: { $ref: '#/components/schemas/Timestamp' }
+        op: { $ref: "#/components/schemas/Op" }
+        payload: { $ref: "#/components/schemas/Payload" }
+        client_at: { $ref: "#/components/schemas/Timestamp" }
       allOf:
-        - $ref: '#/components/schemas/PayloadByEntityType'
+        - $ref: "#/components/schemas/PayloadByEntityType"
     PayloadByEntityType:
       description: Applies to any object with entity_type, op and payload. For create and update, the payload must match the entity's schema.
       allOf:
-        - if: { required: [entity_type, op], properties: { entity_type: { const: note }, op: { enum: [create, update] } } }
-          then: { properties: { payload: { $ref: '#/components/schemas/NotePayload' } } }
-        - if: { required: [entity_type, op], properties: { entity_type: { const: version }, op: { enum: [create, update] } } }
-          then: { properties: { payload: { $ref: '#/components/schemas/VersionPayload' } } }
-        - if: { required: [entity_type, op], properties: { entity_type: { const: draft }, op: { enum: [create, update] } } }
-          then: { properties: { payload: { $ref: '#/components/schemas/DraftPayload' } } }
-        - if: { required: [entity_type, op], properties: { entity_type: { const: tick }, op: { enum: [create, update] } } }
-          then: { properties: { payload: { $ref: '#/components/schemas/TickPayload' } } }
-        - if: { required: [entity_type, op], properties: { entity_type: { const: conflict }, op: { enum: [create, update] } } }
-          then: { properties: { payload: { $ref: '#/components/schemas/ConflictPayload' } } }
-        - if: { required: [entity_type, op], properties: { entity_type: { const: history }, op: { enum: [create, update] } } }
-          then: { properties: { payload: { $ref: '#/components/schemas/HistoryPayload' } } }
-        - if: { required: [entity_type, op], properties: { entity_type: { const: label }, op: { enum: [create, update] } } }
-          then: { properties: { payload: { $ref: '#/components/schemas/LabelPayload' } } }
-        - if: { required: [entity_type, op], properties: { entity_type: { const: note_label }, op: { enum: [create, update] } } }
-          then: { properties: { payload: { $ref: '#/components/schemas/NoteLabelPayload' } } }
-        - if: { required: [entity_type, op], properties: { entity_type: { const: reminder }, op: { enum: [create, update] } } }
-          then: { properties: { payload: { $ref: '#/components/schemas/ReminderPayload' } } }
+        - if:
+            {
+              required: [entity_type, op],
+              properties:
+                {
+                  entity_type: { const: note },
+                  op: { enum: [create, update] },
+                },
+            }
+          then:
+            {
+              properties:
+                { payload: { $ref: "#/components/schemas/NotePayload" } },
+            }
+        - if:
+            {
+              required: [entity_type, op],
+              properties:
+                {
+                  entity_type: { const: version },
+                  op: { enum: [create, update] },
+                },
+            }
+          then:
+            {
+              properties:
+                { payload: { $ref: "#/components/schemas/VersionPayload" } },
+            }
+        - if:
+            {
+              required: [entity_type, op],
+              properties:
+                {
+                  entity_type: { const: draft },
+                  op: { enum: [create, update] },
+                },
+            }
+          then:
+            {
+              properties:
+                { payload: { $ref: "#/components/schemas/DraftPayload" } },
+            }
+        - if:
+            {
+              required: [entity_type, op],
+              properties:
+                {
+                  entity_type: { const: tick },
+                  op: { enum: [create, update] },
+                },
+            }
+          then:
+            {
+              properties:
+                { payload: { $ref: "#/components/schemas/TickPayload" } },
+            }
+        - if:
+            {
+              required: [entity_type, op],
+              properties:
+                {
+                  entity_type: { const: conflict },
+                  op: { enum: [create, update] },
+                },
+            }
+          then:
+            {
+              properties:
+                { payload: { $ref: "#/components/schemas/ConflictPayload" } },
+            }
+        - if:
+            {
+              required: [entity_type, op],
+              properties:
+                {
+                  entity_type: { const: history },
+                  op: { enum: [create, update] },
+                },
+            }
+          then:
+            {
+              properties:
+                { payload: { $ref: "#/components/schemas/HistoryPayload" } },
+            }
+        - if:
+            {
+              required: [entity_type, op],
+              properties:
+                {
+                  entity_type: { const: label },
+                  op: { enum: [create, update] },
+                },
+            }
+          then:
+            {
+              properties:
+                { payload: { $ref: "#/components/schemas/LabelPayload" } },
+            }
+        - if:
+            {
+              required: [entity_type, op],
+              properties:
+                {
+                  entity_type: { const: note_label },
+                  op: { enum: [create, update] },
+                },
+            }
+          then:
+            {
+              properties:
+                { payload: { $ref: "#/components/schemas/NoteLabelPayload" } },
+            }
+        - if:
+            {
+              required: [entity_type, op],
+              properties:
+                {
+                  entity_type: { const: reminder },
+                  op: { enum: [create, update] },
+                },
+            }
+          then:
+            {
+              properties:
+                { payload: { $ref: "#/components/schemas/ReminderPayload" } },
+            }
     Payload:
       type: object
       description: The row's values. Shape depends on entity_type, see the *Payload schemas. For delete and purge it may be empty.
@@ -471,19 +662,19 @@ components:
       required: [device_id, rows]
       additionalProperties: false
       properties:
-        device_id: { $ref: '#/components/schemas/Uuid' }
+        device_id: { $ref: "#/components/schemas/Uuid" }
         rows:
           type: array
           minItems: 1
           maxItems: 100
-          items: { $ref: '#/components/schemas/PushRow' }
+          items: { $ref: "#/components/schemas/PushRow" }
     PushAccepted:
       type: object
       required: [id, seq]
       additionalProperties: false
       properties:
         id:
-          $ref: '#/components/schemas/Uuid'
+          $ref: "#/components/schemas/Uuid"
           description: The outbox row id. The device marks this row sent.
         seq:
           type: integer
@@ -494,7 +685,7 @@ components:
       required: [id, code, message]
       additionalProperties: false
       properties:
-        id: { $ref: '#/components/schemas/Uuid' }
+        id: { $ref: "#/components/schemas/Uuid" }
         code:
           type: string
           enum: [validation_failed]
@@ -506,37 +697,48 @@ components:
       properties:
         accepted:
           type: array
-          items: { $ref: '#/components/schemas/PushAccepted' }
+          items: { $ref: "#/components/schemas/PushAccepted" }
         rejected:
           type: array
           description: Rows that stay pending on the device.
-          items: { $ref: '#/components/schemas/PushRejected' }
+          items: { $ref: "#/components/schemas/PushRejected" }
         conflicts:
           type: array
           description: Conflicts flagged by this push. Empty when none.
-          items: { $ref: '#/components/schemas/ConflictPayload' }
+          items: { $ref: "#/components/schemas/ConflictPayload" }
 
     Change:
       type: object
       description: One change_log row.
-      required: [seq, row_id, device_id, entity_type, entity_id, op, payload, client_at, received_at]
+      required:
+        [
+          seq,
+          row_id,
+          device_id,
+          entity_type,
+          entity_id,
+          op,
+          payload,
+          client_at,
+          received_at,
+        ]
       additionalProperties: false
       properties:
         seq: { type: integer, format: int64, minimum: 1 }
-        row_id: { $ref: '#/components/schemas/Uuid' }
+        row_id: { $ref: "#/components/schemas/Uuid" }
         device_id:
-          $ref: '#/components/schemas/Uuid'
+          $ref: "#/components/schemas/Uuid"
           description: The device that pushed the row. Used for "Newer version from Phone."
-        entity_type: { $ref: '#/components/schemas/EntityType' }
-        entity_id: { $ref: '#/components/schemas/Uuid' }
-        op: { $ref: '#/components/schemas/Op' }
-        payload: { $ref: '#/components/schemas/Payload' }
-        client_at: { $ref: '#/components/schemas/Timestamp' }
+        entity_type: { $ref: "#/components/schemas/EntityType" }
+        entity_id: { $ref: "#/components/schemas/Uuid" }
+        op: { $ref: "#/components/schemas/Op" }
+        payload: { $ref: "#/components/schemas/Payload" }
+        client_at: { $ref: "#/components/schemas/Timestamp" }
         received_at:
-          $ref: '#/components/schemas/Timestamp'
+          $ref: "#/components/schemas/Timestamp"
           description: Server time. "Later wins" and the pull rule use this, never the device clock.
       allOf:
-        - $ref: '#/components/schemas/PayloadByEntityType'
+        - $ref: "#/components/schemas/PayloadByEntityType"
     PullResponse:
       type: object
       required: [changes, bookmark, has_more]
@@ -544,7 +746,7 @@ components:
       properties:
         changes:
           type: array
-          items: { $ref: '#/components/schemas/Change' }
+          items: { $ref: "#/components/schemas/Change" }
         bookmark:
           type: integer
           format: int64
@@ -559,12 +761,12 @@ components:
       required: [id, text, position]
       additionalProperties: false
       properties:
-        id: { $ref: '#/components/schemas/Uuid' }
+        id: { $ref: "#/components/schemas/Uuid" }
         text: { type: string }
         position: { type: number }
     ChecklistItems:
-      type: [array, 'null']
-      items: { $ref: '#/components/schemas/ChecklistItem' }
+      type: [array, "null"]
+      items: { $ref: "#/components/schemas/ChecklistItem" }
     NoteKind:
       type: string
       enum: [text, checklist]
@@ -572,85 +774,125 @@ components:
     NotePayload:
       type: object
       description: notes. Pin, archive, color and trash are plain fields and cut no version.
-      required: [id, current_version_id, is_pinned, is_archived, color, trashed_at, created_at, updated_at]
+      required:
+        [
+          id,
+          current_version_id,
+          is_pinned,
+          is_archived,
+          color,
+          trashed_at,
+          created_at,
+          updated_at,
+        ]
       additionalProperties: false
       properties:
-        id: { $ref: '#/components/schemas/Uuid' }
+        id: { $ref: "#/components/schemas/Uuid" }
         current_version_id:
-          oneOf: [{ $ref: '#/components/schemas/Uuid' }, { type: 'null' }]
+          oneOf: [{ $ref: "#/components/schemas/Uuid" }, { type: "null" }]
         is_pinned: { type: boolean }
         is_archived: { type: boolean }
-        color: { type: [string, 'null'] }
+        color: { type: [string, "null"] }
         trashed_at:
-          oneOf: [{ $ref: '#/components/schemas/Timestamp' }, { type: 'null' }]
-        created_at: { $ref: '#/components/schemas/Timestamp' }
-        updated_at: { $ref: '#/components/schemas/Timestamp' }
+          oneOf: [{ $ref: "#/components/schemas/Timestamp" }, { type: "null" }]
+        created_at: { $ref: "#/components/schemas/Timestamp" }
+        updated_at: { $ref: "#/components/schemas/Timestamp" }
     VersionPayload:
       type: object
       description: note_versions. A version is never changed, so it is only ever created.
-      required: [id, note_id, parent_version_id, device_id, kind, title, body, checklist_items, created_at]
+      required:
+        [
+          id,
+          note_id,
+          parent_version_id,
+          device_id,
+          kind,
+          title,
+          body,
+          checklist_items,
+          created_at,
+        ]
       additionalProperties: false
       properties:
-        id: { $ref: '#/components/schemas/Uuid' }
-        note_id: { $ref: '#/components/schemas/Uuid' }
+        id: { $ref: "#/components/schemas/Uuid" }
+        note_id: { $ref: "#/components/schemas/Uuid" }
         parent_version_id:
-          oneOf: [{ $ref: '#/components/schemas/Uuid' }, { type: 'null' }]
-        device_id: { $ref: '#/components/schemas/Uuid' }
-        kind: { $ref: '#/components/schemas/NoteKind' }
-        title: { type: [string, 'null'] }
-        body: { type: [string, 'null'] }
-        checklist_items: { $ref: '#/components/schemas/ChecklistItems' }
-        created_at: { $ref: '#/components/schemas/Timestamp' }
+          oneOf: [{ $ref: "#/components/schemas/Uuid" }, { type: "null" }]
+        device_id: { $ref: "#/components/schemas/Uuid" }
+        kind: { $ref: "#/components/schemas/NoteKind" }
+        title: { type: [string, "null"] }
+        body: { type: [string, "null"] }
+        checklist_items: { $ref: "#/components/schemas/ChecklistItems" }
+        created_at: { $ref: "#/components/schemas/Timestamp" }
     DraftPayload:
       type: object
       description: drafts. One per note and device.
-      required: [note_id, device_id, base_version_id, kind, title, body, checklist_items, updated_at]
+      required:
+        [
+          note_id,
+          device_id,
+          base_version_id,
+          kind,
+          title,
+          body,
+          checklist_items,
+          updated_at,
+        ]
       additionalProperties: false
       properties:
-        note_id: { $ref: '#/components/schemas/Uuid' }
-        device_id: { $ref: '#/components/schemas/Uuid' }
+        note_id: { $ref: "#/components/schemas/Uuid" }
+        device_id: { $ref: "#/components/schemas/Uuid" }
         base_version_id:
-          oneOf: [{ $ref: '#/components/schemas/Uuid' }, { type: 'null' }]
-        kind: { $ref: '#/components/schemas/NoteKind' }
-        title: { type: [string, 'null'] }
-        body: { type: [string, 'null'] }
-        checklist_items: { $ref: '#/components/schemas/ChecklistItems' }
-        updated_at: { $ref: '#/components/schemas/Timestamp' }
+          oneOf: [{ $ref: "#/components/schemas/Uuid" }, { type: "null" }]
+        kind: { $ref: "#/components/schemas/NoteKind" }
+        title: { type: [string, "null"] }
+        body: { type: [string, "null"] }
+        checklist_items: { $ref: "#/components/schemas/ChecklistItems" }
+        updated_at: { $ref: "#/components/schemas/Timestamp" }
     TickPayload:
       type: object
       description: checklist_ticks.
       required: [note_id, item_id, ticked, updated_at]
       additionalProperties: false
       properties:
-        note_id: { $ref: '#/components/schemas/Uuid' }
-        item_id: { $ref: '#/components/schemas/Uuid' }
+        note_id: { $ref: "#/components/schemas/Uuid" }
+        item_id: { $ref: "#/components/schemas/Uuid" }
         ticked: { type: boolean }
-        updated_at: { $ref: '#/components/schemas/Timestamp' }
+        updated_at: { $ref: "#/components/schemas/Timestamp" }
     ConflictPayload:
       type: object
       description: conflicts. merged_version_id is the earlier edit, conflicting_version_id the later one.
-      required: [id, note_id, merged_version_id, conflicting_version_id, detected_at, resolved_at, chosen_version_id]
+      required:
+        [
+          id,
+          note_id,
+          merged_version_id,
+          conflicting_version_id,
+          detected_at,
+          resolved_at,
+          chosen_version_id,
+        ]
       additionalProperties: false
       properties:
-        id: { $ref: '#/components/schemas/Uuid' }
-        note_id: { $ref: '#/components/schemas/Uuid' }
-        merged_version_id: { $ref: '#/components/schemas/Uuid' }
-        conflicting_version_id: { $ref: '#/components/schemas/Uuid' }
-        detected_at: { $ref: '#/components/schemas/Timestamp' }
+        id: { $ref: "#/components/schemas/Uuid" }
+        note_id: { $ref: "#/components/schemas/Uuid" }
+        merged_version_id: { $ref: "#/components/schemas/Uuid" }
+        conflicting_version_id: { $ref: "#/components/schemas/Uuid" }
+        detected_at: { $ref: "#/components/schemas/Timestamp" }
         resolved_at:
-          oneOf: [{ $ref: '#/components/schemas/Timestamp' }, { type: 'null' }]
+          oneOf: [{ $ref: "#/components/schemas/Timestamp" }, { type: "null" }]
         chosen_version_id:
-          oneOf: [{ $ref: '#/components/schemas/Uuid' }, { type: 'null' }]
+          oneOf: [{ $ref: "#/components/schemas/Uuid" }, { type: "null" }]
     HistoryPayload:
       type: object
       description: history_events.
       required: [id, note_id, device_id, type, payload, occurred_at]
       additionalProperties: false
       properties:
-        id: { $ref: '#/components/schemas/Uuid' }
-        note_id: { $ref: '#/components/schemas/Uuid' }
+        id: { $ref: "#/components/schemas/Uuid" }
+        note_id: { $ref: "#/components/schemas/Uuid" }
         device_id:
-          oneOf: [{ $ref: '#/components/schemas/Uuid' }, { type: 'null' }]
+          oneOf: [{ $ref: "#/components/schemas/Uuid" }, { type: "null" }]
         type:
           type: string
           enum:
@@ -669,40 +911,48 @@ components:
             - reminder_changed
             - reminder_removed
             - conflict_resolved
-        payload: { type: [object, 'null'] }
-        occurred_at: { $ref: '#/components/schemas/Timestamp' }
+        payload: { type: [object, "null"] }
+        occurred_at: { $ref: "#/components/schemas/Timestamp" }
     LabelPayload:
       type: object
       description: labels.
       required: [id, name, updated_at]
       additionalProperties: false
       properties:
-        id: { $ref: '#/components/schemas/Uuid' }
+        id: { $ref: "#/components/schemas/Uuid" }
         name: { type: string, minLength: 1 }
-        updated_at: { $ref: '#/components/schemas/Timestamp' }
+        updated_at: { $ref: "#/components/schemas/Timestamp" }
     NoteLabelPayload:
       type: object
       description: note_labels. is_removed lets an offline add or remove follow "later wins".
       required: [note_id, label_id, is_removed, updated_at]
       additionalProperties: false
       properties:
-        note_id: { $ref: '#/components/schemas/Uuid' }
-        label_id: { $ref: '#/components/schemas/Uuid' }
+        note_id: { $ref: "#/components/schemas/Uuid" }
+        label_id: { $ref: "#/components/schemas/Uuid" }
         is_removed: { type: boolean }
-        updated_at: { $ref: '#/components/schemas/Timestamp' }
+        updated_at: { $ref: "#/components/schemas/Timestamp" }
     ReminderPayload:
       type: object
       description: reminders. One per note.
-      required: [note_id, fire_at, repeat_interval, last_fired_at, dismissed_at, updated_at]
+      required:
+        [
+          note_id,
+          fire_at,
+          repeat_interval,
+          last_fired_at,
+          dismissed_at,
+          updated_at,
+        ]
       additionalProperties: false
       properties:
-        note_id: { $ref: '#/components/schemas/Uuid' }
-        fire_at: { $ref: '#/components/schemas/Timestamp' }
+        note_id: { $ref: "#/components/schemas/Uuid" }
+        fire_at: { $ref: "#/components/schemas/Timestamp" }
         repeat_interval:
-          type: [string, 'null']
+          type: [string, "null"]
           description: ISO 8601 duration such as P1D. Null for a one-time reminder.
         last_fired_at:
-          oneOf: [{ $ref: '#/components/schemas/Timestamp' }, { type: 'null' }]
+          oneOf: [{ $ref: "#/components/schemas/Timestamp" }, { type: "null" }]
         dismissed_at:
-          oneOf: [{ $ref: '#/components/schemas/Timestamp' }, { type: 'null' }]
-        updated_at: { $ref: '#/components/schemas/Timestamp' }
+          oneOf: [{ $ref: "#/components/schemas/Timestamp" }, { type: "null" }]
+        updated_at: { $ref: "#/components/schemas/Timestamp" }

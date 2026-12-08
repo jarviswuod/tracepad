@@ -53,7 +53,12 @@
       "request": {
         "method": "POST",
         "header": [
-          { "key": "Cookie", "value": "refresh_token=<refresh-token>", "type": "text", "disabled": true }
+          {
+            "key": "Cookie",
+            "value": "refresh_token=<refresh-token>",
+            "type": "text",
+            "disabled": true
+          }
         ],
         "url": {
           "raw": "{{baseUrl}}/auth/refresh",
@@ -68,7 +73,12 @@
       "request": {
         "method": "POST",
         "header": [
-          { "key": "Cookie", "value": "refresh_token=<refresh-token>", "type": "text", "disabled": true }
+          {
+            "key": "Cookie",
+            "value": "refresh_token=<refresh-token>",
+            "type": "text",
+            "disabled": true
+          }
         ],
         "url": {
           "raw": "{{baseUrl}}/auth/logout",
@@ -123,8 +133,16 @@
       "request": {
         "method": "POST",
         "header": [
-          { "key": "Content-Type", "value": "application/json", "type": "text" },
-          { "key": "Authorization", "value": "Bearer <access-token>", "type": "text" }
+          {
+            "key": "Content-Type",
+            "value": "application/json",
+            "type": "text"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer <access-token>",
+            "type": "text"
+          }
         ],
         "body": {
           "mode": "raw",
@@ -144,8 +162,16 @@
       "request": {
         "method": "POST",
         "header": [
-          { "key": "Content-Type", "value": "application/json", "type": "text" },
-          { "key": "Authorization", "value": "Bearer <access-token>", "type": "text" }
+          {
+            "key": "Content-Type",
+            "value": "application/json",
+            "type": "text"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer <access-token>",
+            "type": "text"
+          }
         ],
         "body": {
           "mode": "raw",
@@ -157,7 +183,7 @@
           "host": ["{{baseUrl}}"],
           "path": ["sync", "push"]
         },
-        "description": "Uploads up to 100 outbox rows. A row sent twice is applied once. Edit the Authorization header with your access token and device_id with your device. Responses: 200, 400, 401, 415. See contract/postman/endpoints/post-sync-push.md."
+        "description": "Uploads up to 100 outbox rows. A row sent twice is applied once. A version whose parent is no longer the note's current version is listed under conflicts; a conflict row sent as update picks a version. Edit the Authorization header with your access token and device_id with your device. Responses: 200, 400, 401, 415. See contract/postman/endpoints/post-sync-push.md."
       }
     },
     {
@@ -165,14 +191,21 @@
       "request": {
         "method": "GET",
         "header": [
-          { "key": "Authorization", "value": "Bearer <access-token>", "type": "text" }
+          {
+            "key": "Authorization",
+            "value": "Bearer <access-token>",
+            "type": "text"
+          }
         ],
         "url": {
           "raw": "{{baseUrl}}/sync/pull",
           "host": ["{{baseUrl}}"],
           "path": ["sync", "pull"],
           "query": [
-            { "key": "device_id", "value": "22222222-2222-4222-8222-222222222222" },
+            {
+              "key": "device_id",
+              "value": "22222222-2222-4222-8222-222222222222"
+            },
             { "key": "since", "value": "0" },
             { "key": "limit", "value": "200", "disabled": true }
           ]

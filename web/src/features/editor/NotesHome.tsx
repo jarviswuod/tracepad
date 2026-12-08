@@ -91,6 +91,8 @@ type NotesHomeProps = {
   onSort: (sort: BoardSort) => void;
   onLayout: (layout: BoardLayout) => void;
   onHistory: (noteId: Uuid) => void;
+  /** The conflict badge on a card opens the compare screen. */
+  onConflict?: (noteId: Uuid) => void;
 };
 
 export function NotesHome({
@@ -102,6 +104,7 @@ export function NotesHome({
   onSort,
   onLayout,
   onHistory,
+  onConflict,
 }: NotesHomeProps) {
   const [deviceId, setDeviceId] = useState<Uuid | null>(null);
   const [cards, setCards] = useState<BoardCard[]>([]);
@@ -589,6 +592,18 @@ export function NotesHome({
         onDeleteLabel={(labelId) => void deleteFromSidebar(labelId)}
         searching={searching}
         onReorder={(noteId, orderedIds) => void reorder(noteId, orderedIds)}
+        localDeviceId={deviceId}
+        onConflict={
+          onConflict
+            ? (noteId) => {
+                const leaving = editorRef.current?.leave() ?? Promise.resolve();
+                void leaving.then(
+                  () => onConflict(noteId),
+                  () => onConflict(noteId),
+                );
+              }
+            : undefined
+        }
         cardActions={
           deviceId
             ? (card) => (

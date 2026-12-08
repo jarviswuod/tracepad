@@ -457,7 +457,7 @@ describe("full resync", () => {
     expect(seen).toHaveLength(2);
   });
 
-  it("keeps a local note that is newer than the downloaded one", async () => {
+  it("keeps a local note the server received after the downloaded one", async () => {
     const db = await openDevice(PHONE, USER, 3);
     await db.put("notes", {
       id: NOTE,
@@ -470,7 +470,7 @@ describe("full resync", () => {
       sortPosition: null,
       createdAt: "2025-03-01T08:00:00Z",
       updatedAt: "2025-04-01T00:00:00.000Z",
-      serverUpdatedAt: null,
+      serverUpdatedAt: "2025-04-01T00:00:00.000Z",
     });
     stubServer((request) => pullFromFixtures(request)!);
     const { engine } = engineFor(db);
