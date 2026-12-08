@@ -28,6 +28,7 @@ import { ensureDeviceId } from "../../data/notes";
 import {
   clearLocalData,
   getSignedInUserId,
+  joinAccount,
   setSignedInUserId,
 } from "../../data/session";
 import { deviceNameFromUserAgent } from "./deviceName";
@@ -99,8 +100,14 @@ export function AuthProvider({
     };
   }, [db]);
   const signedIn = useCallback(
-    async (database: TracepadDatabase, account: AuthUser) => {
-      await setSignedInUserId(database, account.id);
+    async (
+      database: TracepadDatabase,
+      account: AuthUser,
+      firstOnDevice: boolean,
+    ) => {
+      // First time here: guest notes join the account. Sync then pushes them and pulls the account's.
+      if (firstOnDevice) await joinAccount(database, account.id);
+      else await setSignedInUserId(database, account.id);
       setUser(account);
       setStatus("signedIn");
     },
@@ -117,7 +124,7 @@ export function AuthProvider({
         device_name: deviceNameFromUserAgent(navigator.userAgent),
         platform: "web",
       });
-      await signedIn(db, account);
+      await signedIn(db, account, true);
     },
     [db, signedIn],
   );
@@ -138,7 +145,7 @@ export function AuthProvider({
         endSession();
         throw OTHER_ACCOUNT;
       }
-      await signedIn(db, account);
+      await signedIn(db, account, existing == null);
     },
     [db, signedIn],
   );

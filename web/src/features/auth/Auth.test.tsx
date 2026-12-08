@@ -13,7 +13,7 @@ import { API_URL } from "../../api/auth";
 import { endSession } from "../../api/session";
 import { openTracepadDb, type TracepadDatabase } from "../../data/db";
 import { commitNoteText, ensureDeviceId } from "../../data/notes";
-import { countPendingOutbox } from "../../data/outbox";
+import { countPendingOutbox, listPendingOutbox } from "../../data/outbox";
 import { getSignedInUserId, setSignedInUserId } from "../../data/session";
 import { AccountMenu } from "./AccountMenu";
 import { AuthProvider } from "./AuthContext";
@@ -120,6 +120,27 @@ describe("register screen", () => {
     expect(init.credentials).toBe("include");
     expect(await getSignedInUserId(db)).toBe("u1");
     expect(screen.getByText("ada@example.com")).toBeInTheDocument();
+  });
+  it("attaches guest notes and their pending outbox rows to the new account", async () => {
+    replyWith(json(201, authBody));
+    const db = await open();
+    await commitNoteText(db, {
+      noteId: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+      deviceId: await ensureDeviceId(db),
+      openedVersionId: null,
+      opened: { title: null, body: null },
+      next: { title: "Plans", body: "Written signed out" },
+    });
+    renderApp(db, "/register");
+    const user = await fill("ada@example.com", "correct horse");
+    await user.click(screen.getByRole("button", { name: "Create account" }));
+    expect(await screen.findByText("Notes board")).toBeInTheDocument();
+    const notes = await db.getAll("notes");
+    expect(notes).toHaveLength(1);
+    expect(notes[0].userId).toBe("u1");
+    const waiting = await listPendingOutbox(db);
+    expect(waiting.length).toBeGreaterThan(0);
+    expect(waiting.every((row) => row.userId === "u1")).toBe(true);
   });
   it("offers to log in when the email is taken", async () => {
     replyWith(
@@ -238,6 +259,24 @@ describe("login screen", () => {
     const body = JSON.parse(requestsTo("/auth/login")[0][1].body);
     expect(body.device_id).toBe(await ensureDeviceId(db));
     expect(body.device_name).toEqual(expect.any(String));
+  });
+  it("attaches guest notes on the first login on this device", async () => {
+    replyWith(json(200, authBody));
+    const db = await open();
+    await commitNoteText(db, {
+      noteId: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+      deviceId: await ensureDeviceId(db),
+      openedVersionId: null,
+      opened: { title: null, body: null },
+      next: { title: "Plans", body: "Written signed out" },
+    });
+    renderApp(db);
+    const user = await fill("ada@example.com", "correct horse");
+    await user.click(screen.getByRole("button", { name: "Log in" }));
+    expect(await screen.findByText("Notes board")).toBeInTheDocument();
+    expect((await db.getAll("notes")).map((note) => note.userId)).toEqual([
+      "u1",
+    ]);
   });
   it("refuses an account that is not the one already on this device", async () => {
     const db = await open();

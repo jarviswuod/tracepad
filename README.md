@@ -192,6 +192,7 @@ Object stores: `notes`, `noteVersions`, `checklistTicks`, `drafts`, `conflicts`,
 Every local change queues one `outbox` row in the same readwrite transaction as the change itself (`queueOutbox` in `web/src/data/outbox.ts`). If the transaction aborts, the row is discarded with it. Rows start as `pending`. `markOutboxSent` exists and is tested, but nothing calls it yet, so rows stay pending and the saving ring stays visible.
 
 The `conflicts` store is written only by pulled rows, and conflicts are not detected on the device yet. Signed in, sync saves `bookmark` and `lastSyncAt` on `localSyncState` and fills `serverUpdatedAt` and `receivedAt` from pulled rows.
+While signed out there is no sync, and notes, labels, reminders and outbox rows have no `userId`. At the first register or login on a device, `joinAccount` (`web/src/data/session.ts`) gives those rows and the pending outbox rows the account's `userId` in one transaction. The sync that follows pushes the guest notes and pulls the account's notes, and nothing local is replaced.
 
 ### Offline shell
 

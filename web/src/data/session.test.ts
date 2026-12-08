@@ -6,8 +6,12 @@ import { countPendingOutbox } from "./outbox";
 import {
   clearLocalData,
   getSignedInUserId,
+  joinAccount,
   setSignedInUserId,
 } from "./session";
+import { createLabel } from "./labels";
+import { listPendingOutbox } from "./outbox";
+import type { Note, OutboxRow } from "../domain/types";
 const opened: TracepadDatabase[] = [];
 const names: string[] = [];
 async function open() {
@@ -60,5 +64,78 @@ describe("clearLocalData", () => {
     expect(await db.getAll("localSyncState")).toEqual([
       { deviceId, userId: null, bookmark: 0, lastSyncAt: null },
     ]);
+  });
+});
+
+describe("joinAccount", () => {
+  const NOTE = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
+  async function guestNote() {
+    const db = await open();
+    const deviceId = await ensureDeviceId(db);
+    await commitNoteText(db, {
+      noteId: NOTE,
+      deviceId,
+      openedVersionId: null,
+      opened: { title: null, body: null },
+      next: { title: "Plans", body: "Written signed out" },
+    });
+    await createLabel(db, { name: "Home" });
+    return db;
+  }
+
+  it("gives guest rows and pending outbox rows the user and keeps them pending", async () => {
+    const db = await guestNote();
+    const before = await listPendingOutbox(db);
+    expect(before.length).toBeGreaterThan(0);
+    expect(before.every((row) => row.userId == null)).toBe(true);
+    expect((await db.get("notes", NOTE))?.userId).toBeNull();
+    await joinAccount(db, "u1");
+    expect((await db.get("notes", NOTE))?.userId).toBe("u1");
+    expect((await db.getAll("labels")).every((l) => l.userId === "u1")).toBe(
+      true,
+    );
+    const after = await listPendingOutbox(db);
+    expect(after.map((row) => row.id)).toEqual(before.map((row) => row.id));
+    expect(
+      after.every((row) => row.userId === "u1" && row.status === "pending"),
+    ).toBe(true);
+    expect(await getSignedInUserId(db)).toBe("u1");
+  });
+
+  it("replaces nothing: text, versions and row ids stay as they were", async () => {
+    const db = await guestNote();
+    const note = (await db.get("notes", NOTE)) as Note;
+    const versions = await db.getAll("noteVersions");
+    await joinAccount(db, "u1");
+    expect(await db.get("notes", NOTE)).toEqual({ ...note, userId: "u1" });
+    expect(await db.getAll("noteVersions")).toEqual(versions);
+  });
+
+  it("leaves rows that already have a user, and sent outbox rows, alone", async () => {
+    const db = await guestNote();
+    const sent: OutboxRow = {
+      id: "cccccccc-cccc-4ccc-8ccc-cccccccccccc",
+      userId: null,
+      entityType: "note",
+      entityId: NOTE,
+      op: "update",
+      payload: {},
+      createdAt: "2026-11-24T12:00:00.000Z",
+      status: "sent",
+      attempts: 1,
+      lastError: null,
+    };
+    await db.put("outbox", sent);
+    const other = (await db.get("notes", NOTE)) as Note;
+    await db.put("notes", {
+      ...other,
+      id: "dddddddd-dddd-4ddd-8ddd-dddddddddddd",
+      userId: "u2",
+    });
+    await joinAccount(db, "u1");
+    expect((await db.get("outbox", sent.id))?.userId).toBeNull();
+    expect(
+      (await db.get("notes", "dddddddd-dddd-4ddd-8ddd-dddddddddddd"))?.userId,
+    ).toBe("u2");
   });
 });
