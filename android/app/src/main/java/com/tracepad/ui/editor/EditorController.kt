@@ -12,13 +12,18 @@ import com.tracepad.domain.ChecklistContent
 import com.tracepad.domain.ChecklistItem
 import com.tracepad.domain.NoteContent
 import com.tracepad.domain.TextContent
+import com.tracepad.domain.checklistDisplayOrder
+import com.tracepad.domain.checklistItemsToBody
 import com.tracepad.domain.isUnchangedContent
+import com.tracepad.domain.normalizeChecklistItems
+import com.tracepad.domain.textToChecklistItems
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import java.util.UUID
 
 /** A draft is saved this long after the last keystroke, as on the web. */
 const val DRAFT_DEBOUNCE_MS = 5_000L
@@ -36,6 +41,10 @@ fun savingDotState(hasUnsavedKeystrokes: Boolean, hasPendingOutbox: Boolean): Sa
  * The open note. The text lives here, in Compose state, and only the editor writes it, so typing
  * never waits on a save or a sync. Saves run in [scope] one after another and read the text as it is
  * when they start. [scope] outlives the screen, so the version cut on leaving is always written.
+ *
+ * Checklist item edits are text edits: they cut a version on leaving. Turning the note into a checklist,
+ * or back, cuts a version right away. Ticks, pin, color and labels cut none; a note that has never been
+ * saved gets its first version before one of them is written, since they belong to a note row.
  */
 class EditorController(
     private val repository: NoteRepository,
@@ -44,33 +53,55 @@ class EditorController(
     val deviceId: String,
     opened: OpenedNote,
     private val debounceMs: Long = DRAFT_DEBOUNCE_MS,
+    private val newItemId: () -> String = { UUID.randomUUID().toString() },
 ) {
     private var openedVersionId: String? = opened.base?.id
     private var openedContent: NoteContent = opened.base?.let(::versionContent) ?: TextContent(null, null)
     private val start: NoteContent = opened.draft?.let(::draftContent) ?: openedContent
 
-    /** Checklist items are kept as they are; editing them comes with checklists. */
-    private val checklistItems: List<ChecklistItem>? = (start as? ChecklistContent)?.items
-
     var title by mutableStateOf(start.title.orEmpty())
         private set
     var body by mutableStateOf((start as? TextContent)?.body.orEmpty())
         private set
+    var isChecklist by mutableStateOf(start is ChecklistContent)
+        private set
+    private var checklistItems by mutableStateOf((start as? ChecklistContent)?.items.orEmpty())
+
+    /** Ids of the ticked items. */
+    var ticked by mutableStateOf(emptySet<String>())
+        private set
+
+    /** The note row: pin, archive and color. Null until the note's first version is written. */
+    var note by mutableStateOf(opened.note)
+        private set
+
+    /** Labels on this note. */
+    var labelIds by mutableStateOf(emptySet<String>())
+        private set
+
     var hasUnsavedKeystrokes by mutableStateOf(false)
         private set
     var hasPendingOutbox by mutableStateOf(false)
         private set
 
     val dotState: SavingDotState get() = savingDotState(hasUnsavedKeystrokes, hasPendingOutbox)
-    val isChecklist: Boolean get() = checklistItems != null
-    val items: List<ChecklistItem> get() = checklistItems.orEmpty()
+
+    /** Items in position order. */
+    val items: List<ChecklistItem> get() = normalizeChecklistItems(checklistItems)
+
+    /** Unticked items first, then ticked ones, each in position order. */
+    val shownItems: List<ChecklistItem> get() = checklistDisplayOrder(checklistItems, ticked)
 
     private val writes = Mutex()
     private var timer: Job? = null
     private var left = false
 
     init {
-        scope.launch { hasPendingOutbox = repository.noteHasPendingOutbox(noteId) }
+        scope.launch {
+            hasPendingOutbox = repository.noteHasPendingOutbox(noteId)
+            ticked = repository.listTickedItemIds(noteId)
+            labelIds = repository.listActiveLabelIds(noteId)
+        }
     }
 
     fun updateTitle(value: String) {
@@ -80,9 +111,85 @@ class EditorController(
     }
 
     fun updateBody(value: String) {
-        if (left || value == body) return
+        if (left || isChecklist || value == body) return
         body = value
         typed()
+    }
+
+    fun updateItem(itemId: String, text: String) {
+        if (left || !isChecklist) return
+        val current = checklistItems.firstOrNull { it.id == itemId } ?: return
+        if (current.text == text) return
+        setItems(checklistItems.map { if (it.id == itemId) it.copy(text = text) else it })
+    }
+
+    fun addItem(): String? {
+        if (left || !isChecklist) return null
+        val position = (checklistItems.maxOfOrNull { it.position } ?: -1.0) + 1
+        val item = ChecklistItem(id = newItemId(), text = "", position = position)
+        setItems(checklistItems + item)
+        return item.id
+    }
+
+    fun removeItem(itemId: String) {
+        if (left || !isChecklist || checklistItems.none { it.id == itemId }) return
+        setItems(checklistItems.filter { it.id != itemId })
+    }
+
+    /** Swap the item with its neighbor among the unticked items, or among the ticked ones. */
+    fun moveItem(itemId: String, direction: Int) {
+        if (left || !isChecklist) return
+        val group = items.filter { (it.id in ticked) == (itemId in ticked) }
+        val index = group.indexOfFirst { it.id == itemId }
+        val neighbor = group.getOrNull(index + direction)
+        if (index < 0 || neighbor == null) return
+        val stored = checklistItems.associate { it.id to it.position }
+        val movingPos = stored.getValue(itemId)
+        val neighborPos = stored.getValue(neighbor.id)
+        setItems(
+            checklistItems.map {
+                when (it.id) {
+                    itemId -> it.copy(position = neighborPos)
+                    neighbor.id -> it.copy(position = movingPos)
+                    else -> it
+                }
+            },
+        )
+    }
+
+    /** Text to checklist (each line an item) or back (items become lines). A version is cut right away. */
+    fun convert(): Job? {
+        if (left) return null
+        if (isChecklist) {
+            body = checklistItemsToBody(checklistItems).orEmpty()
+            checklistItems = emptyList()
+            isChecklist = false
+        } else {
+            checklistItems = textToChecklistItems(body, newItemId)
+            body = ""
+            isChecklist = true
+        }
+        return saveNow()
+    }
+
+    /** Tick or untick. A history entry and no version. */
+    fun setTicked(itemId: String, value: Boolean): Job = withNote {
+        if (repository.setChecklistTick(noteId, itemId, value, deviceId)) {
+            ticked = if (value) ticked + itemId else ticked - itemId
+        }
+    }
+
+    fun togglePin(): Job = withNote { repository.setPinned(noteId, !(note?.isPinned ?: false), deviceId) }
+
+    fun setColor(color: String?): Job = withNote { repository.setColor(noteId, color) }
+
+    fun setLabel(labelId: String, on: Boolean): Job = withNote {
+        if (on) repository.addLabelToNote(noteId, labelId, deviceId) else repository.removeLabelFromNote(noteId, labelId, deviceId)
+    }
+
+    /** Make a label and put it on this note. A blank or taken name does nothing. */
+    fun createLabel(name: String): Job = withNote {
+        repository.createLabel(name)?.let { repository.addLabelToNote(noteId, it.id, deviceId) }
     }
 
     /** Ctrl+S: a version now. The editor stays open. */
@@ -105,6 +212,11 @@ class EditorController(
         return enqueue { commitSnapshot() }
     }
 
+    private fun setItems(next: List<ChecklistItem>) {
+        checklistItems = next
+        typed()
+    }
+
     private fun typed() {
         hasUnsavedKeystrokes = true
         cancelTimer()
@@ -123,7 +235,28 @@ class EditorController(
 
     private fun enqueue(work: suspend () -> Unit): Job = scope.launch { writes.withLock { work() } }
 
-    private fun snapshot(): NoteContent = checklistItems?.let { ChecklistContent(title, it) } ?: TextContent(title, body)
+    /**
+     * Run a change that belongs to the note row. A note with no version yet is saved first; an empty one
+     * is not a note, so nothing happens. The note row and its labels are read again afterwards.
+     */
+    private fun withNote(change: suspend () -> Unit): Job = enqueue {
+        if (openedVersionId == null) {
+            cancelTimer()
+            commitSnapshot()
+        }
+        if (openedVersionId == null) return@enqueue
+        change()
+        refreshNote()
+    }
+
+    private suspend fun refreshNote() {
+        note = repository.getNote(noteId)
+        labelIds = repository.listActiveLabelIds(noteId)
+        hasPendingOutbox = repository.noteHasPendingOutbox(noteId)
+    }
+
+    private fun snapshot(): NoteContent =
+        if (isChecklist) ChecklistContent(title, checklistItems) else TextContent(title, body)
 
     private suspend fun autosave() {
         val content = snapshot()
@@ -141,6 +274,7 @@ class EditorController(
         if (result is CommitResult.Cut) {
             openedVersionId = result.versionId
             openedContent = content
+            if (note == null) note = repository.getNote(noteId)
         }
         settle(content)
         if (!left && snapshot() != content) typed()
@@ -151,4 +285,10 @@ class EditorController(
         hasUnsavedKeystrokes = snapshot() != saved
         hasPendingOutbox = repository.noteHasPendingOutbox(noteId)
     }
+
+    /** True once the note has a version, so history and note actions apply to it. */
+    val exists: Boolean get() = note != null
+
+    /** For the archive button, which leaves the note. */
+    val isArchived: Boolean get() = note?.isArchived == true
 }

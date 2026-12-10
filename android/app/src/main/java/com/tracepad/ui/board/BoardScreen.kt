@@ -1,6 +1,12 @@
 package com.tracepad.ui.board
 
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Switch
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -70,11 +76,30 @@ const val BOARD_GRID_TAG = "board-grid"
 /** How long the "Undo" snackbar stays after a note is moved to the trash, as on the web. */
 const val UNDO_SNACKBAR_MS = 5_000L
 
-/** Which list the board shows, its sort, and grid or list. Kept across screens and rotation. */
-class BoardUiState(view: BoardView, sort: BoardSort, grid: Boolean) {
+/**
+ * Which list the board shows, its sort, grid or list, and the search. Kept across screens and rotation.
+ * Search follows the page: choosing another view clears the box and turns the archived switch off.
+ */
+class BoardUiState(
+    view: BoardView,
+    sort: BoardSort,
+    grid: Boolean,
+    query: String = "",
+    includeArchived: Boolean = false,
+) {
     var view by mutableStateOf(view)
+        private set
     var sort by mutableStateOf(sort)
     var grid by mutableStateOf(grid)
+    var query by mutableStateOf(query)
+    var includeArchived by mutableStateOf(includeArchived)
+
+    fun show(next: BoardView) {
+        if (next == view) return
+        view = next
+        query = ""
+        includeArchived = false
+    }
 
     companion object {
         private const val LABEL = "label:"
@@ -96,8 +121,13 @@ class BoardUiState(view: BoardView, sort: BoardSort, grid: Boolean) {
         }
 
         val Saver = listSaver<BoardUiState, Any>(
-            save = { listOf(key(it.view), it.sort.name, it.grid) },
-            restore = { BoardUiState(view(it[0] as String), BoardSort.valueOf(it[1] as String), it[2] as Boolean) },
+            save = { listOf(key(it.view), it.sort.name, it.grid, it.query, it.includeArchived) },
+            restore = {
+                BoardUiState(
+                    view(it[0] as String), BoardSort.valueOf(it[1] as String), it[2] as Boolean,
+                    it[3] as String, it[4] as Boolean,
+                )
+            },
         )
     }
 }
@@ -136,8 +166,18 @@ fun BoardScreen(
 ) {
     val view = state.view
     val sort = state.sort
-    val cards by produceState<List<BoardCard>?>(null, view, sort) {
-        repository.boardChanges().collect { value = repository.listBoard(view, sort) }
+    val searchable = view == BoardView.Notes || view is BoardView.Label
+    val query = state.query
+    val includeArchived = state.includeArchived
+    val searching = searchable && query.isNotBlank()
+    val cards by produceState<List<BoardCard>?>(null, view, sort, searching, query, includeArchived) {
+        repository.boardChanges().collect {
+            value = if (searching) {
+                repository.searchBoard(query, includeArchived, (view as? BoardView.Label)?.labelId, sort)
+            } else {
+                repository.listBoard(view, sort)
+            }
+        }
     }
     val labels by produceState(emptyList<LabelEntity>()) {
         repository.boardChanges().collect { value = repository.listLabels() }
@@ -147,6 +187,7 @@ fun BoardScreen(
     val snackbar = remember { SnackbarHostState() }
     var confirmEmpty by remember { mutableStateOf(false) }
     var sortMenu by remember { mutableStateOf(false) }
+    var editLabels by remember { mutableStateOf(false) }
 
     LaunchedEffect(undo) {
         val trashed = undo ?: return@LaunchedEffect
@@ -160,7 +201,7 @@ fun BoardScreen(
     }
 
     fun select(next: BoardView) {
-        state.view = next
+        state.show(next)
         uiScope.launch { drawer.close() }
     }
 
@@ -185,6 +226,10 @@ fun BoardScreen(
                     val labelView = BoardView.Label(label.id)
                     DrawerEntry(label.name, "label-${label.id}", TracepadIcons.Label, view == labelView) { select(labelView) }
                 }
+                DrawerEntry("Edit labels", "edit-labels", TracepadIcons.Edit, false) {
+                    editLabels = true
+                    uiScope.launch { drawer.close() }
+                }
                 HorizontalDivider()
                 DrawerEntry("Archive", "archive", TracepadIcons.Archive, view == BoardView.Archive) { select(BoardView.Archive) }
                 DrawerEntry("Trash", "trash", TracepadIcons.Delete, view == BoardView.Trash) { select(BoardView.Trash) }
@@ -194,41 +239,51 @@ fun BoardScreen(
         Scaffold(
             modifier = Modifier.testTag(BOARD_TAG),
             topBar = {
-                TopAppBar(
-                    title = { Text(viewTitle(view, labels, stringResource(R.string.app_name))) },
-                    navigationIcon = {
-                        IconButton(onClick = { uiScope.launch { drawer.open() } }) {
-                            Icon(TracepadIcons.Menu, contentDescription = "Main menu")
-                        }
-                    },
-                    actions = {
-                        if (view == BoardView.Trash && !cards.isNullOrEmpty()) {
-                            TextButton(onClick = { confirmEmpty = true }) { Text("Empty trash") }
-                        }
-                        IconButton(onClick = { state.grid = !state.grid }) {
-                            if (state.grid) {
-                                Icon(TracepadIcons.List, contentDescription = "List view")
-                            } else {
-                                Icon(TracepadIcons.Grid, contentDescription = "Grid view")
+                Column {
+                    TopAppBar(
+                        title = { Text(viewTitle(view, labels, stringResource(R.string.app_name))) },
+                        navigationIcon = {
+                            IconButton(onClick = { uiScope.launch { drawer.open() } }) {
+                                Icon(TracepadIcons.Menu, contentDescription = "Main menu")
                             }
-                        }
-                        Box {
-                            IconButton(onClick = { sortMenu = true }) {
-                                Icon(TracepadIcons.More, contentDescription = "Sort")
+                        },
+                        actions = {
+                            if (view == BoardView.Trash && !cards.isNullOrEmpty()) {
+                                TextButton(onClick = { confirmEmpty = true }) { Text("Empty trash") }
                             }
-                            DropdownMenu(expanded = sortMenu, onDismissRequest = { sortMenu = false }) {
-                                SortItem("Recently edited", sort == BoardSort.EDITED) {
-                                    state.sort = BoardSort.EDITED
-                                    sortMenu = false
-                                }
-                                SortItem("Newest created", sort == BoardSort.CREATED) {
-                                    state.sort = BoardSort.CREATED
-                                    sortMenu = false
+                            IconButton(onClick = { state.grid = !state.grid }) {
+                                if (state.grid) {
+                                    Icon(TracepadIcons.List, contentDescription = "List view")
+                                } else {
+                                    Icon(TracepadIcons.Grid, contentDescription = "Grid view")
                                 }
                             }
-                        }
-                    },
-                )
+                            Box {
+                                IconButton(onClick = { sortMenu = true }) {
+                                    Icon(TracepadIcons.More, contentDescription = "Sort")
+                                }
+                                DropdownMenu(expanded = sortMenu, onDismissRequest = { sortMenu = false }) {
+                                    SortItem("Recently edited", sort == BoardSort.EDITED) {
+                                        state.sort = BoardSort.EDITED
+                                        sortMenu = false
+                                    }
+                                    SortItem("Newest created", sort == BoardSort.CREATED) {
+                                        state.sort = BoardSort.CREATED
+                                        sortMenu = false
+                                    }
+                                }
+                            }
+                        },
+                    )
+                    if (searchable) {
+                        SearchRow(
+                            query = query,
+                            onQuery = { state.query = it },
+                            includeArchived = includeArchived,
+                            onIncludeArchived = { state.includeArchived = it },
+                        )
+                    }
+                }
             },
             floatingActionButton = {
                 if (view != BoardView.Archive && view != BoardView.Trash) {
@@ -243,7 +298,7 @@ fun BoardScreen(
             if (shown.isEmpty()) {
                 Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) {
                     Text(
-                        text = stringResource(R.string.board_empty),
+                        text = if (searching) "No notes match" else stringResource(R.string.board_empty),
                         style = MaterialTheme.typography.bodyLarge,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -268,11 +323,11 @@ fun BoardScreen(
             ) {
                 if (showGroups) {
                     heading("Pinned")
-                    cardItems(pinned, state.grid, canSwipe, archive, onOpen)
+                    cardItems(pinned, state.grid, searching, canSwipe, archive, onOpen)
                     heading("Others")
-                    cardItems(shown.filter { !it.note.isPinned }, state.grid, canSwipe, archive, onOpen)
+                    cardItems(shown.filter { !it.note.isPinned }, state.grid, searching, canSwipe, archive, onOpen)
                 } else {
-                    cardItems(shown, state.grid, canSwipe, archive, onOpen)
+                    cardItems(shown, state.grid, searching, canSwipe, archive, onOpen)
                 }
             }
         }
@@ -292,6 +347,46 @@ fun BoardScreen(
             dismissButton = { TextButton(onClick = { confirmEmpty = false }) { Text("Cancel") } },
         )
     }
+    if (editLabels) {
+        EditLabelsDialog(
+            labels = labels,
+            onCreate = { repository.createLabel(it) != null },
+            onRename = { id, name -> repository.renameLabel(id, name) != null },
+            onDelete = { id ->
+                if (view == BoardView.Label(id)) state.show(BoardView.Notes)
+                appScope.launch { repository.deleteLabel(id, deviceId) }
+            },
+            runAction = { action -> appScope.launch { action() } },
+            onDismiss = { editLabels = false },
+        )
+    }
+}
+
+const val SEARCH_FIELD_TAG = "search-field"
+const val INCLUDE_ARCHIVED_TAG = "include-archived"
+
+/** The search box and, beside it, the switch that brings archived notes into the results. */
+@Composable
+private fun SearchRow(query: String, onQuery: (String) -> Unit, includeArchived: Boolean, onIncludeArchived: (Boolean) -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        OutlinedTextField(
+            value = query,
+            onValueChange = onQuery,
+            placeholder = { Text("Search your notes") },
+            singleLine = true,
+            shape = RoundedCornerShape(24.dp),
+            modifier = Modifier.weight(1f).testTag(SEARCH_FIELD_TAG),
+        )
+        Text("Include archived", Modifier.padding(start = 8.dp, end = 4.dp), style = MaterialTheme.typography.labelMedium)
+        Switch(
+            checked = includeArchived,
+            onCheckedChange = onIncludeArchived,
+            modifier = Modifier.testTag(INCLUDE_ARCHIVED_TAG),
+        )
+    }
 }
 
 private fun LazyStaggeredGridScope.heading(text: String) {
@@ -309,6 +404,7 @@ private fun LazyStaggeredGridScope.heading(text: String) {
 private fun LazyStaggeredGridScope.cardItems(
     cards: List<BoardCard>,
     grid: Boolean,
+    markArchived: Boolean,
     canSwipe: (BoardCard) -> Boolean,
     onArchive: (BoardCard) -> Unit,
     onOpen: (BoardCard) -> Unit,
@@ -321,10 +417,10 @@ private fun LazyStaggeredGridScope.cardItems(
                 backgroundContent = {},
                 onDismiss = { onArchive(card) },
             ) {
-                NoteCard(card, grid, onClick = { onOpen(card) })
+                NoteCard(card, grid, onClick = { onOpen(card) }, markArchived = markArchived)
             }
         } else {
-            NoteCard(card, grid, onClick = { onOpen(card) })
+            NoteCard(card, grid, onClick = { onOpen(card) }, markArchived = markArchived)
         }
     }
 }

@@ -62,6 +62,32 @@ interface NoteDao {
 
     @Query("DELETE FROM checklist_ticks WHERE note_id = :noteId")
     suspend fun deleteTicks(noteId: String)
+
+    @Query("SELECT * FROM checklist_ticks WHERE note_id = :noteId AND item_id = :itemId")
+    suspend fun getTick(noteId: String, itemId: String): ChecklistTickEntity?
+
+    /**
+     * Search, as SQL `LIKE '%word%'` over each note's current title, body and checklist items.
+     * SQLite's LIKE ignores case. Old versions are never read: the join is on the current version only.
+     * Trashed notes never match. Archived notes match only when [includeArchived] is set.
+     * A [labelId] keeps the search inside that label.
+     * [itemsPattern] runs on the items' stored JSON, so a hit there may be a key or an id; the caller
+     * checks the item text before it shows the note.
+     */
+    @Query(
+        """
+        SELECT n.id FROM notes n
+        JOIN note_versions v ON v.id = n.current_version_id
+        WHERE n.trashed_at IS NULL
+          AND (:includeArchived OR n.is_archived = 0)
+          AND (:labelId IS NULL OR n.id IN (
+                SELECT note_id FROM note_labels WHERE label_id = :labelId AND is_removed = 0))
+          AND (v.title LIKE :pattern ESCAPE '\'
+               OR v.body LIKE :pattern ESCAPE '\'
+               OR v.checklist_items LIKE :itemsPattern ESCAPE '\')
+        """,
+    )
+    suspend fun searchNoteIds(pattern: String, itemsPattern: String, includeArchived: Boolean, labelId: String?): List<String>
 }
 
 @Dao
@@ -110,6 +136,18 @@ interface LabelDao {
 
     @Query("SELECT * FROM note_labels WHERE note_id = :noteId AND label_id = :labelId")
     suspend fun getNoteLabel(noteId: String, labelId: String): NoteLabelEntity?
+
+    @Query("SELECT * FROM note_labels WHERE note_id = :noteId")
+    suspend fun getNoteLabelsForNote(noteId: String): List<NoteLabelEntity>
+
+    @Query("SELECT * FROM note_labels WHERE label_id = :labelId")
+    suspend fun getNoteLabelsForLabel(labelId: String): List<NoteLabelEntity>
+
+    @Query("DELETE FROM note_labels WHERE label_id = :labelId")
+    suspend fun deleteNoteLabelsForLabel(labelId: String)
+
+    @Query("DELETE FROM labels WHERE id = :id")
+    suspend fun deleteLabel(id: String)
 }
 
 @Dao

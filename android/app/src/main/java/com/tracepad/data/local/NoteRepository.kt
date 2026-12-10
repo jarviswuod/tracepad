@@ -11,6 +11,8 @@ import com.tracepad.domain.HistoryEventType
 import com.tracepad.domain.NoteContent
 import com.tracepad.domain.NoteKind
 import com.tracepad.domain.OutboxStatus
+import com.tracepad.domain.SearchOptions
+import com.tracepad.domain.SearchableNote
 import com.tracepad.domain.TextContent
 import com.tracepad.domain.VersionDecision
 import com.tracepad.domain.daysLeftInTrash
@@ -19,11 +21,13 @@ import com.tracepad.domain.isTrashExpired
 import com.tracepad.domain.normalizeChecklistItems
 import com.tracepad.domain.normalizeField
 import com.tracepad.domain.orderBoard
+import com.tracepad.domain.searchNotes
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonPrimitive
 import java.time.Instant
@@ -319,14 +323,9 @@ class NoteRepository(
      */
     suspend fun listBoard(view: BoardView, sort: BoardSort): List<BoardCard> {
         val at = now()
-        val labels = db.labelDao().getAllLabels().associate { it.id to it.name }
-        val links = db.labelDao().getAllNoteLabels().filter { !it.isRemoved }
-        val chips = links
-            .mapNotNull { link -> labels[link.labelId]?.let { link.noteId to CardLabel(link.labelId, it) } }
-            .groupBy({ it.first }, { it.second })
-            .mapValues { (_, list) -> list.sortedWith(compareBy<CardLabel> { it.name.lowercase() }.thenBy { it.id }) }
+        val chips = chipsByNote()
         val labelNotes = (view as? BoardView.Label)?.let { label ->
-            links.filter { it.labelId == label.labelId }.map { it.noteId }.toSet()
+            chips.filterValues { list -> list.any { it.id == label.labelId } }.keys
         }
         val reminderNotes = if (view == BoardView.Reminders) db.reminderDao().getAll().map { it.noteId }.toSet() else null
 
@@ -352,6 +351,53 @@ class NoteRepository(
         }
     }
 
+    /**
+     * Search with SQL `LIKE '%word%'`, case ignored, over the current title, body and checklist items.
+     * Trash is left out. Archived notes count only when [includeArchived] is set, and are marked by the
+     * caller from `note.isArchived`. A [labelId] keeps the search inside that label; null covers every note.
+     * Cards come in board order, pinned first. A blank query matches nothing.
+     */
+    suspend fun searchBoard(query: String, includeArchived: Boolean, labelId: String?, sort: BoardSort): List<BoardCard> {
+        val word = query.trim()
+        if (word.isEmpty()) return emptyList()
+        val ids = notes.searchNoteIds(
+            pattern = likeContains(word),
+            itemsPattern = likeContains(jsonStringContent(word)),
+            includeArchived = includeArchived,
+            labelId = labelId,
+        )
+        val chips = chipsByNote()
+        val found = ids.mapNotNull { id -> getListedNote(id) }
+        // LIKE on the items' JSON can hit a key or an item id, so each hit is checked against the item text.
+        val searchable = found.map { listed ->
+            SearchableNote(
+                id = listed.note.id,
+                isArchived = listed.note.isArchived,
+                trashedAt = listed.note.trashedAt,
+                labelIds = chips[listed.note.id].orEmpty().map { it.id },
+                title = listed.version.title,
+                body = listed.version.body,
+                checklistItems = listed.version.checklistItems?.map { it.text },
+            )
+        }
+        val matched = searchNotes(searchable, SearchOptions(word, includeArchived, labelId)).map { it.id }.toSet()
+        val byId = found.filter { it.note.id in matched }.associateBy { it.note.id }
+        val ordered = orderBoard(byId.values.map { it.note }, sort) { BoardKey(it.id, it.isPinned, it.createdAt, it.updatedAt) }
+        return ordered.map { note ->
+            BoardCard(note = note, version = byId.getValue(note.id).version, daysLeft = null, labels = chips[note.id].orEmpty())
+        }
+    }
+
+    suspend fun getNote(noteId: String): NoteEntity? = notes.getNote(noteId)
+
+    /** Labels still on this note. A removed join stays in the database and is left out. */
+    suspend fun listActiveLabelIds(noteId: String): Set<String> =
+        db.labelDao().getNoteLabelsForNote(noteId).filter { !it.isRemoved }.map { it.labelId }.toSet()
+
+    /** Ids of the ticked items. A missing row means the item is unticked. */
+    suspend fun listTickedItemIds(noteId: String): Set<String> =
+        notes.getTicks(noteId).filter { it.ticked }.map { it.itemId }.toSet()
+
     /** True when this note still has rows the server has not accepted. */
     suspend fun noteHasPendingOutbox(noteId: String): Boolean =
         outbox.getAllPending().any { it.entityId == noteId || it.payload.noteId() == noteId }
@@ -362,6 +408,136 @@ class NoteRepository(
     suspend fun setArchived(noteId: String, archived: Boolean, deviceId: String): Boolean =
         changeNote(noteId, deviceId, if (archived) HistoryEventType.ARCHIVED else HistoryEventType.UNARCHIVED) {
             if (it.isArchived == archived) null else it.copy(isArchived = archived)
+        }
+
+    /** Pin or unpin. One history entry and one note outbox row. No version is cut. */
+    suspend fun setPinned(noteId: String, pinned: Boolean, deviceId: String): Boolean =
+        changeNote(noteId, deviceId, if (pinned) HistoryEventType.PINNED else HistoryEventType.UNPINNED) {
+            if (it.isPinned == pinned) null else it.copy(isPinned = pinned)
+        }
+
+    /**
+     * Change the card color and queue one note outbox row. Color is not a history event and cuts no version.
+     * The same color, or a missing note, is left alone.
+     */
+    suspend fun setColor(noteId: String, color: String?): Boolean = db.withTransaction {
+        val existing = notes.getNote(noteId) ?: return@withTransaction false
+        if (existing.color == color) return@withTransaction false
+        val note = existing.copy(color = color)
+        notes.upsertNote(note)
+        queue(EntityType.NOTE, noteId, ChangeOp.UPDATE, notePayload(note), now(), note.userId)
+        true
+    }
+
+    // ---- Labels ----
+
+    /**
+     * A new label for the side menu. Blank names and names already used (case ignored) are refused.
+     * No history entry: a label on its own is not a change to a note.
+     */
+    suspend fun createLabel(name: String, userId: String? = null): LabelEntity? {
+        val clean = cleanLabelName(name) ?: return null
+        return db.withTransaction {
+            if (labelNameTaken(userId, clean, exceptId = null)) return@withTransaction null
+            val label = LabelEntity(id = newId(), userId = userId, name = clean, updatedAt = now())
+            db.labelDao().upsertLabel(label)
+            queue(EntityType.LABEL, label.id, ChangeOp.CREATE, labelPayload(label), label.updatedAt, userId)
+            label
+        }
+    }
+
+    /**
+     * Every note carrying the label shows the new name. No history entry per note.
+     * Blank, missing and taken names are refused. The same name is left as it is.
+     */
+    suspend fun renameLabel(labelId: String, name: String): LabelEntity? {
+        val clean = cleanLabelName(name) ?: return null
+        return db.withTransaction {
+            val current = db.labelDao().getLabel(labelId) ?: return@withTransaction null
+            if (current.name == clean) return@withTransaction current
+            if (labelNameTaken(current.userId, clean, exceptId = current.id)) return@withTransaction null
+            val label = current.copy(name = clean, updatedAt = now())
+            db.labelDao().upsertLabel(label)
+            queue(EntityType.LABEL, label.id, ChangeOp.UPDATE, labelPayload(label), label.updatedAt, label.userId)
+            label
+        }
+    }
+
+    /**
+     * Delete the label and its join rows. Notes stay, and no version is cut. Each note that still had
+     * the label gets a label_removed entry. One label outbox row.
+     */
+    suspend fun deleteLabel(labelId: String, deviceId: String): Boolean = db.withTransaction {
+        val label = db.labelDao().getLabel(labelId) ?: return@withTransaction false
+        val at = now()
+        for (link in db.labelDao().getNoteLabelsForLabel(labelId)) {
+            if (!link.isRemoved) {
+                addHistory(link.noteId, deviceId, HistoryEventType.LABEL_REMOVED, labelEventPayload(labelId), at)
+            }
+        }
+        db.labelDao().deleteNoteLabelsForLabel(labelId)
+        db.labelDao().deleteLabel(labelId)
+        queue(EntityType.LABEL, labelId, ChangeOp.DELETE, labelKeyPayload(labelId), at, label.userId)
+        true
+    }
+
+    /**
+     * Put the label on the note. A removed join is reused, so a later remove can win. One history entry and
+     * one note_label outbox row whose entity id is the note. The note's version is not touched.
+     */
+    suspend fun addLabelToNote(noteId: String, labelId: String, deviceId: String): Boolean = db.withTransaction {
+        val note = notes.getNote(noteId) ?: return@withTransaction false
+        db.labelDao().getLabel(labelId) ?: return@withTransaction false
+        val existing = db.labelDao().getNoteLabel(noteId, labelId)
+        if (existing != null && !existing.isRemoved) return@withTransaction false
+        val at = now()
+        val link = NoteLabelEntity(noteId = noteId, labelId = labelId, isRemoved = false, updatedAt = at)
+        db.labelDao().upsertNoteLabel(link)
+        addHistory(noteId, deviceId, HistoryEventType.LABEL_ADDED, labelEventPayload(labelId), at)
+        queue(
+            EntityType.NOTE_LABEL, noteId, if (existing == null) ChangeOp.CREATE else ChangeOp.UPDATE,
+            noteLabelPayload(link), at, note.userId,
+        )
+        true
+    }
+
+    /** Take the label off the note. The join stays with is_removed set. One history entry and one outbox row. */
+    suspend fun removeLabelFromNote(noteId: String, labelId: String, deviceId: String): Boolean = db.withTransaction {
+        val note = notes.getNote(noteId) ?: return@withTransaction false
+        val existing = db.labelDao().getNoteLabel(noteId, labelId)
+        if (existing == null || existing.isRemoved) return@withTransaction false
+        val at = now()
+        val link = existing.copy(isRemoved = true, updatedAt = at)
+        db.labelDao().upsertNoteLabel(link)
+        addHistory(noteId, deviceId, HistoryEventType.LABEL_REMOVED, labelEventPayload(labelId), at)
+        queue(EntityType.NOTE_LABEL, noteId, ChangeOp.UPDATE, noteLabelPayload(link), at, note.userId)
+        true
+    }
+
+    // ---- Checklist ticks ----
+
+    /**
+     * Tick or untick one item. The tick lives on the note, so no version is cut. One tick row, one history
+     * entry and one tick outbox row whose entity id is the note. Already in that state, or a missing note,
+     * is left alone.
+     */
+    suspend fun setChecklistTick(noteId: String, itemId: String, ticked: Boolean, deviceId: String): Boolean =
+        db.withTransaction {
+            val note = notes.getNote(noteId) ?: return@withTransaction false
+            val existing = notes.getTick(noteId, itemId)
+            if (if (existing != null) existing.ticked == ticked else !ticked) return@withTransaction false
+            val at = now()
+            val tick = ChecklistTickEntity(noteId = noteId, itemId = itemId, ticked = ticked, updatedAt = at)
+            notes.upsertTick(tick)
+            addHistory(
+                noteId, deviceId, if (ticked) HistoryEventType.TICKED else HistoryEventType.UNTICKED,
+                tickEventPayload(itemId), at,
+            )
+            queue(
+                EntityType.TICK, noteId, if (existing == null) ChangeOp.CREATE else ChangeOp.UPDATE,
+                tickPayload(tick), at, note.userId,
+            )
+            true
         }
 
     /** Set `trashed_at`. Pin, archive, color and the current version stay as they are. */
@@ -407,13 +583,30 @@ class NoteRepository(
         val existing = notes.getNote(noteId) ?: return@withTransaction false
         val note = apply(existing) ?: return@withTransaction false
         notes.upsertNote(note)
-        db.historyDao().upsert(
-            HistoryEventEntity(
-                id = newId(), noteId = noteId, deviceId = deviceId, type = type, payload = null, occurredAt = at,
-            ),
-        )
+        addHistory(noteId, deviceId, type, payload = null, at = at)
         queue(EntityType.NOTE, noteId, ChangeOp.UPDATE, notePayload(note), at, note.userId)
         true
+    }
+
+    private suspend fun addHistory(noteId: String, deviceId: String, type: HistoryEventType, payload: JsonObject?, at: Instant) {
+        db.historyDao().upsert(
+            HistoryEventEntity(id = newId(), noteId = noteId, deviceId = deviceId, type = type, payload = payload, occurredAt = at),
+        )
+    }
+
+    /** Active labels on each note, by name, for the card chips. */
+    private suspend fun chipsByNote(): Map<String, List<CardLabel>> {
+        val labels = db.labelDao().getAllLabels().associate { it.id to it.name }
+        return db.labelDao().getAllNoteLabels()
+            .filter { !it.isRemoved }
+            .mapNotNull { link -> labels[link.labelId]?.let { link.noteId to CardLabel(link.labelId, it) } }
+            .groupBy({ it.first }, { it.second })
+            .mapValues { (_, list) -> list.sortedWith(compareBy<CardLabel> { it.name.lowercase() }.thenBy { it.id }) }
+    }
+
+    private suspend fun labelNameTaken(userId: String?, name: String, exceptId: String?): Boolean {
+        val key = name.lowercase()
+        return db.labelDao().getAllLabels().any { it.id != exceptId && it.userId == userId && it.name.lowercase() == key }
     }
 
     private suspend fun removeTrashed(at: Instant, include: (NoteEntity) -> Boolean): Int = db.withTransaction {
@@ -489,6 +682,16 @@ fun draftContent(draft: DraftEntity): NoteContent = when (draft.kind) {
     NoteKind.TEXT -> TextContent(title = draft.title, body = draft.body)
     NoteKind.CHECKLIST -> ChecklistContent(title = draft.title, items = draft.checklistItems.orEmpty())
 }
+
+/** A trimmed label name, or null when blank. */
+private fun cleanLabelName(name: String): String? = name.trim().ifEmpty { null }
+
+/** `%word%` for `LIKE … ESCAPE '\'`, with `\`, `%` and `_` in the word matched as themselves. */
+internal fun likeContains(word: String): String =
+    "%" + word.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
+
+/** The word as it is written inside a JSON string, so LIKE can find it in the stored checklist items. */
+internal fun jsonStringContent(word: String): String = JsonPrimitive(word).toString().let { it.substring(1, it.length - 1) }
 
 private fun JsonObject.noteId(): String? = get("note_id")?.jsonPrimitive?.contentOrNull
 

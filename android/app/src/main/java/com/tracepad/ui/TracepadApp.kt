@@ -98,6 +98,16 @@ fun TracepadApp(container: AppContainer) {
                         }
                         navController.popBackStack()
                     },
+                    onArchive = { editor ->
+                        // Archive or unarchive once the version cut on leaving is written, then go back.
+                        val archived = editor.isArchived
+                        val left = editor.leave()
+                        appScope.launch {
+                            left.join()
+                            repository.setArchived(noteId, !archived, device)
+                        }
+                        navController.popBackStack()
+                    },
                 )
             }
             composable<HistoryRoute> { entry ->

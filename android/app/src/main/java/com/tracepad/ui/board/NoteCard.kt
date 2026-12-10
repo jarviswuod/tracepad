@@ -31,9 +31,20 @@ internal fun cardColor(color: String?): Color? =
 
 fun daysLeftLabel(days: Int): String = if (days == 1) "1 day left" else "$days days left"
 
-/** A Keep card: title, a preview of the words, label chips, and the color. Trash cards show days left. */
+fun archivedMarkTag(noteId: String) = "archived-mark-$noteId"
+
+/**
+ * A Keep card: title, a preview of the words, label chips, and the color. Trash cards show days left.
+ * [markArchived] adds the "Archived" word, for archived notes brought in by search.
+ */
 @Composable
-fun NoteCard(card: BoardCard, grid: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
+fun NoteCard(
+    card: BoardCard,
+    grid: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    markArchived: Boolean = false,
+) {
     val title = card.version.title
     val body = displayedBody(card.version.kind, card.version.body, card.version.checklistItems)
     Card(
@@ -46,6 +57,10 @@ fun NoteCard(card: BoardCard, grid: Boolean, onClick: () -> Unit, modifier: Modi
         ),
     ) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            if (markArchived && card.note.isArchived) {
+                Text("Archived", modifier = Modifier.testTag(archivedMarkTag(card.note.id)),
+                    style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+            }
             if (title == null && body == null) {
                 Text("Untitled", style = MaterialTheme.typography.titleMedium)
             }

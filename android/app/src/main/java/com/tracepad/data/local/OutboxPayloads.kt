@@ -79,3 +79,41 @@ internal fun draftKeyPayload(noteId: String, deviceId: String): JsonObject = Jso
 
 /** A purge names the note. */
 internal fun purgePayload(noteId: String): JsonObject = JsonObject(mapOf("id" to JsonPrimitive(noteId)))
+
+/** TickPayload. */
+internal fun tickPayload(tick: ChecklistTickEntity): JsonObject = JsonObject(
+    mapOf(
+        "note_id" to JsonPrimitive(tick.noteId),
+        "item_id" to JsonPrimitive(tick.itemId),
+        "ticked" to JsonPrimitive(tick.ticked),
+        "updated_at" to time(tick.updatedAt),
+    ),
+)
+
+/** LabelPayload. */
+internal fun labelPayload(label: LabelEntity): JsonObject = JsonObject(
+    mapOf(
+        "id" to JsonPrimitive(label.id),
+        "name" to JsonPrimitive(label.name),
+        "updated_at" to time(label.updatedAt),
+    ),
+)
+
+/** A label delete names the label. */
+internal fun labelKeyPayload(labelId: String): JsonObject = JsonObject(mapOf("id" to JsonPrimitive(labelId)))
+
+/** NoteLabelPayload. */
+internal fun noteLabelPayload(link: NoteLabelEntity): JsonObject = JsonObject(
+    mapOf(
+        "note_id" to JsonPrimitive(link.noteId),
+        "label_id" to JsonPrimitive(link.labelId),
+        "is_removed" to JsonPrimitive(link.isRemoved),
+        "updated_at" to time(link.updatedAt),
+    ),
+)
+
+/** The payload of a label_added or label_removed history entry. */
+internal fun labelEventPayload(labelId: String): JsonObject = JsonObject(mapOf("label_id" to JsonPrimitive(labelId)))
+
+/** The payload of a ticked or unticked history entry. */
+internal fun tickEventPayload(itemId: String): JsonObject = JsonObject(mapOf("item_id" to JsonPrimitive(itemId)))
