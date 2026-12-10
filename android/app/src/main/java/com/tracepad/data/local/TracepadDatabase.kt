@@ -1,6 +1,8 @@
 package com.tracepad.data.local
 
+import android.content.Context
 import androidx.room.Database
+import androidx.room.Room
 import androidx.room.RoomDatabase
 import androidx.room.TypeConverters
 
@@ -34,4 +36,12 @@ abstract class TracepadDatabase : RoomDatabase() {
     abstract fun reminderDao(): ReminderDao
     abstract fun outboxDao(): OutboxDao
     abstract fun localSyncStateDao(): LocalSyncStateDao
+
+    companion object {
+        const val FILE_NAME = "tracepad.db"
+
+        /** The app's database file. Open it once per process. */
+        fun open(context: Context): TracepadDatabase =
+            Room.databaseBuilder(context.applicationContext, TracepadDatabase::class.java, FILE_NAME).build()
+    }
 }

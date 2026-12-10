@@ -1,23 +1,122 @@
 package com.tracepad.ui
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
+import androidx.navigation.toRoute
+import com.tracepad.AppContainer
+import com.tracepad.data.local.BoardView
 import com.tracepad.ui.board.BoardScreen
+import com.tracepad.ui.board.TrashedNoteScreen
+import com.tracepad.ui.board.UndoTrash
+import com.tracepad.ui.board.rememberBoardUiState
+import com.tracepad.ui.editor.EditorScreen
+import com.tracepad.ui.history.HistoryScreen
+import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
+import java.util.UUID
 
-/** Routes. Editor, history, conflicts and auth join as their tasks are built. */
+/** Routes. Conflicts and auth join as their tasks are built. */
 @Serializable
 object BoardRoute
 
+/** A note in the editor. A new note gets its id from the device before it opens. */
+@Serializable
+data class EditorRoute(val noteId: String)
+
+@Serializable
+data class HistoryRoute(val noteId: String)
+
+@Serializable
+data class TrashedNoteRoute(val noteId: String)
+
 @Composable
-fun TracepadApp() {
+fun TracepadApp(container: AppContainer) {
     MaterialTheme {
+        var deviceId by remember { mutableStateOf<String?>(null) }
+        LaunchedEffect(container) { deviceId = container.awaitStartup() }
+        val device = deviceId ?: return@MaterialTheme Box(Modifier.fillMaxSize())
+
+        val repository = container.repository
+        val appScope = container.appScope
         val navController = rememberNavController()
+        val boardState = rememberBoardUiState()
+        var undo by remember { mutableStateOf<UndoTrash?>(null) }
+
         NavHost(navController = navController, startDestination = BoardRoute) {
-            composable<BoardRoute> { BoardScreen() }
+            composable<BoardRoute> {
+                BoardScreen(
+                    repository = repository,
+                    appScope = appScope,
+                    deviceId = device,
+                    state = boardState,
+                    undo = undo,
+                    onUndoHandled = { undo = null },
+                    onCreate = { navController.navigate(EditorRoute(UUID.randomUUID().toString())) },
+                    onOpen = { card ->
+                        val route: Any = if (boardState.view == BoardView.Trash) {
+                            TrashedNoteRoute(card.note.id)
+                        } else {
+                            EditorRoute(card.note.id)
+                        }
+                        navController.navigate(route)
+                    },
+                )
+            }
+            composable<EditorRoute> { entry ->
+                val noteId = entry.toRoute<EditorRoute>().noteId
+                EditorScreen(
+                    repository = repository,
+                    appScope = appScope,
+                    deviceId = device,
+                    noteId = noteId,
+                    draftDebounceMs = container.draftDebounceMs,
+                    onLeft = { navController.popBackStack() },
+                    onHistory = { editor ->
+                        // History opens once the version cut on leaving is written, so it shows that version.
+                        val left = editor.leave()
+                        appScope.launch {
+                            left.join()
+                            navController.navigate(HistoryRoute(noteId)) { popUpTo<EditorRoute> { inclusive = true } }
+                        }
+                    },
+                    onTrash = { editor ->
+                        val left = editor.leave()
+                        appScope.launch {
+                            left.join()
+                            if (repository.moveToTrash(noteId, device)) undo = UndoTrash(noteId)
+                        }
+                        navController.popBackStack()
+                    },
+                )
+            }
+            composable<HistoryRoute> { entry ->
+                HistoryScreen(
+                    repository = repository,
+                    deviceId = device,
+                    noteId = entry.toRoute<HistoryRoute>().noteId,
+                    onBack = { navController.popBackStack() },
+                )
+            }
+            composable<TrashedNoteRoute> { entry ->
+                TrashedNoteScreen(
+                    repository = repository,
+                    appScope = appScope,
+                    deviceId = device,
+                    noteId = entry.toRoute<TrashedNoteRoute>().noteId,
+                    onDone = { navController.popBackStack() },
+                )
+            }
         }
     }
 }
