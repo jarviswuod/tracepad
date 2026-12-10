@@ -1,5 +1,7 @@
 package com.tracepad.domain
 
+import java.time.Instant
+
 // Allowed values from docs/Tracepad-Schema.md. `value` is the text stored and sent,
 // so it matches the CHECK constraints on the server and the web app's types.
 
@@ -55,4 +57,15 @@ data class ChecklistItem(
     val id: String,
     val text: String,
     val position: Double,
+)
+
+/** Two edits built on the same parent. Both versions are kept; a pick only moves the note's pointer. */
+data class Conflict(
+    val id: String,
+    val noteId: String,
+    val mergedVersionId: String,
+    val conflictingVersionId: String,
+    val detectedAt: Instant,
+    val resolvedAt: Instant?,
+    val chosenVersionId: String?,
 )
