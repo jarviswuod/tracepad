@@ -95,7 +95,7 @@ Use Chrome. DevTools (F12) → **Application → IndexedDB** shows the stored da
 | 2.15 | Delete the account (it asks for the password). Then run `docker compose exec` on the Postgres service with `psql` (credentials in `docker-compose.yml`): `select email, deleted_at from users;` | You're logged out in both browsers. The row is still there with `deleted_at` filled in                                                                                                                  | Soft delete (§5, §16).                                    |
 | 2.16 | `./tests/run-all.sh`                                                                                                                                                                            | `== web ==`, `== server ==`, then `All tests passed.` The server tests include the 30-day purge and 60-day tombstones                                                                                   | The suite passes, including the purge rules (§16).        |
 
-**Signed off by:** **\_\_\_\_** **Date:** **\_\_\_\_**
+**Signed off by:** **Jarviswuod** **Date:** **Dec 10 2026 13:27**
 
 ---
 
