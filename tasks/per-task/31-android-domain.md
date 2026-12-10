@@ -17,6 +17,7 @@ Don't change the web code. Always write tests for the feature you're building, b
 ```
 
 **Done when:**
+
 - Every web domain test has a Kotlin twin, and both pass.
 - The Kotlin tests pass against every fixture in `contract/fixtures/`.
 - `./tests/run-all.sh` exits 0.

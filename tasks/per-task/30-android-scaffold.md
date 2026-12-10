@@ -19,6 +19,7 @@ Always write tests for the feature you're building, before or alongside the code
 ```
 
 **Done when:**
+
 - `cd android && ./gradlew test` passes, including a Room in-memory test that inserts and reads every entity.
 - The app builds and launches on the emulator.
 - `./tests/run-all.sh` exits 0.

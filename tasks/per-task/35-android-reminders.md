@@ -20,6 +20,7 @@ Always write tests for the feature you're building, before or alongside the code
 ```
 
 **Done when:**
+
 - Unit tests for alarm scheduling (with a fake AlarmManager): set, change, cancel, trash pause, re-arm on boot.
 - An emulator test: a reminder a few seconds ahead fires with the app closed.
 - `./tests/run-all.sh` exits 0.

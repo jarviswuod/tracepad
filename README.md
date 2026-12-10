@@ -2,7 +2,7 @@
 
 Tracepad is an offline-first notes app in the style of Google Keep that keeps every version of every note. You can write without an account and without a connection: every change is stored on the device first, and older versions stay available in a history you can browse and compare.
 
-**Status:** the web app works fully offline. The server creates the database schema on startup and has the account endpoints (register, login, refresh, logout, password reset, delete account) and the sync endpoints (`POST /sync/push` and `GET /sync/pull`). The web app has register, login, forgot-password, reset-password and delete-account screens. The Android app is planned but not started; its folder holds only a placeholder. See [Roadmap](#roadmap).
+**Status:** the web app works fully offline. The server creates the database schema on startup and has the account endpoints (register, login, refresh, logout, password reset, delete account) and the sync endpoints (`POST /sync/push` and `GET /sync/pull`). The web app has register, login, forgot-password, reset-password and delete-account screens. The Android app has its scaffold: a Room database for the device tables, a Retrofit client generated from the API contract, and an empty board. See [Roadmap](#roadmap).
 
 - Product behavior: [docs/Tracepad-Full-Flow.md](docs/Tracepad-Full-Flow.md)
 - Data model: [docs/Tracepad-Schema.md](docs/Tracepad-Schema.md)
@@ -122,6 +122,14 @@ Import `contract/postman/Tracepad.postman_collection.json` into Postman to send 
 
 To run the server outside Docker against the Compose Postgres: `cd server && ./mvnw spring-boot:run`. Settings are in `server/src/main/resources/application.yaml`. Override them with `SPRING_DATASOURCE_URL`, `SPRING_DATASOURCE_USERNAME`, `SPRING_DATASOURCE_PASSWORD`, `SPRING_MAIL_HOST` and `SPRING_MAIL_PORT`. `TRACEPAD_JWT_SECRET` (at least 32 characters) is required: the server will not start without it. `docker-compose.yml` sets a local-only value. `TRACEPAD_WEB_URL` (default `http://localhost:5173`) is where the web app runs, and the reset link in the email points there. `TRACEPAD_MAIL_FROM` sets the sender. `TRACEPAD_COOKIE_SECURE=false` drops the cookie's `Secure` flag for plain-http hosts other than localhost, and `TRACEPAD_CORS_ORIGINS` lists the web origins allowed to call the server (default `http://localhost:5173,http://localhost:4173`). `TRACEPAD_PURGE_CRON` sets when the daily purge job runs, in UTC (default `0 0 3 * * *`; `-` turns it off). `TRACEPAD_VAPID_PUBLIC_KEY` and `TRACEPAD_VAPID_PRIVATE_KEY` are the Web Push keys; make a pair with `npx web-push generate-vapid-keys`, and export both before `docker compose up` (Compose passes them through). Without them the server sends no pushes and the push endpoints answer 503 `push_unavailable`; reminders still fire while a tab is open. `TRACEPAD_VAPID_SUBJECT` is the contact the push services see (default `mailto:admin@tracepad.local`), and `TRACEPAD_PUSH_CRON` sets how often the reminder job looks (default `*/15 * * * * *`; `-` turns it off).
 
+### Android
+Needs the Android SDK (Android Studio installs it). Gradle comes from the wrapper and runs on Java 17 or newer.
+Open `android/` in Android Studio and run the `app` configuration on an emulator, or from the command line:
+```bash
+cd android
+./gradlew installDebug   # with an emulator running
+```
+The app opens on an empty board. The first build downloads the Android 37.1 platform if it is missing.
 ## Testing
 
 Run the whole suite from the repository root:
@@ -130,7 +138,7 @@ Run the whole suite from the repository root:
 ./tests/run-all.sh
 ```
 
-The script first checks the repository skeleton (`tests/repo-skeleton.sh`). Then it runs every part that has a test runner and stops at the first failure. Today that is the web app, then the server. The web app runs these in order:
+The script first checks the repository skeleton (`tests/repo-skeleton.sh`). Then it runs every part that has a test runner and stops at the first failure. Today that is the web app, then the server, then the Android app. The web app runs these in order:
 
 ```bash
 cd web
@@ -145,7 +153,7 @@ npm run e2e
 
 - **Server tests** run with `cd server && ./mvnw verify`, which needs Docker running. `AuthApiTest` covers register, login, the rate limit, refresh and logout. `PasswordResetApiTest` and `AccountApiTest` cover the reset email and link and the account soft delete. `PushApiTest` and `PushFixtureTest` cover `/sync/push`: duplicate-safe pushes, the 100-row limit, ownership, "later wins" and the shared `push.json` fixture. `ConflictRulesTest`, `ConflictApiTest` and `ConflictFixtureTest` cover conflicts: detection by receive order, three devices, no conflict for pin, labels or ticks, the badge following more edits, the later pick winning, an edit after a trash, and the shared `conflict.json` fixture. `PullApiTest` and `PullFixtureTest` cover `/sync/pull`: bookmarks, paging, purge rows, "bookmark too old", `sync_state`, other users' rows and the shared `pull.json` fixture. `PurgeJobTest` moves a test clock to check the purge job: 29 days kept, 31 days purged with a tombstone, tombstones gone after 60 days, the purge row in a pull, and delete forever on the same path. `ReminderPushJobTest` covers the backup push with a test clock and a recording sender: the due query, `push_sent_at` set once, trashed and dismissed reminders skipped, a moved time pushed again, gone subscriptions removed, and the two push endpoints. `VapidPushSenderTest` sends a real encrypted, VAPID-signed push to a local stand-in push service, and `PushUnavailableTest` checks a server with no keys. `MigrationTest` starts the whole app against a Testcontainers Postgres 16 and checks that the migration created every schema table and the main indexes. `server/src/test/resources/docker-java.properties` pins Docker API version 1.44, because Docker 29 rejects the older version that Testcontainers sends by default.
 
-`android/` has no `gradlew`, so `run-all.sh` skips it. See [tests/README.md](tests/README.md).
+- **Android tests** run with `cd android && ./gradlew test`, on the JVM with Robolectric. `TracepadDatabaseTest` writes and reads every Room entity in an in-memory database. `ExportedSchemaTest` checks that `android/app/schemas/` holds every device table with the schema's column names. `ContractFixturesTest` plays every exchange in `contract/fixtures/` through the generated Retrofit API. `MainActivityTest` opens the app on the empty board. Emulator tests (`./gradlew connectedAndroidTest`) are not part of `run-all.sh`; see [tests/README.md](tests/README.md).
 
 ## Architecture
 
@@ -198,6 +206,18 @@ While signed out there is no sync, and notes, labels, reminders and outbox rows 
 
 `vite-plugin-pwa` in `injectManifest` mode builds `web/src/sw/sw.ts` with Workbox. The worker precaches the built shell and answers every navigation with `index.html`, so all routes open offline. Registration (`web/src/sw/register.ts`) only happens in production builds. A new worker waits until the user clicks "Update ready, reload". It is never activated behind the user's back.
 
+### Android app
+```text
+android/app/src/main/java/com/tracepad/
+  MainActivity.kt   starts Compose
+  domain/           allowed values (note kind, history type, entity type, op, outbox status) and ChecklistItem
+  data/local/       Room: one entity per device table, DAOs, converters, TracepadDatabase
+  data/remote/      Retrofit API and models, generated into app/build from contract/openapi.yaml on every build
+  sync/             SyncWorker (WorkManager), not built yet
+  reminders/        AlarmManager, not built yet
+  ui/               Compose Navigation host and the board screen
+```
+Room table and column names match [docs/Tracepad-Schema.md](docs/Tracepad-Schema.md). Ids are UUID text, times are epoch milliseconds, and `jsonb` columns are JSON text. There are no foreign keys, because pulled rows can arrive before the rows they point to. Each database version's schema is exported to `android/app/schemas/` for Room migrations. Library versions are in `android/gradle/libs.versions.toml`.
 ## Design decisions
 
 - **Offline-first, not offline-tolerant.** The local database is the source of truth for the UI. There is no fetch layer, and no screen waits on the network. Sync runs in the background, outside the typing path, and never applies a pulled row for the note open in the editor.
@@ -231,7 +251,12 @@ server/
   src/main/java/com/tracepad/   TracepadApplication, plus empty packages from §17
   src/main/resources/           application.yaml, db/migration/V1__init.sql
   src/test/java/com/tracepad/   MigrationTest
-android/             placeholder (.gitkeep)
+android/
+  settings.gradle.kts
+  gradle/libs.versions.toml   every library version
+  app/build.gradle.kts        Compose, Room, Retrofit, WorkManager, DataStore, and the OpenAPI generator
+  app/schemas/                exported Room schemas
+  app/src/                    main, test (JVM and Robolectric), androidTest (emulator)
 web/
   package.json
   vite.config.ts     Vite, Vitest, and the PWA plugin
@@ -260,6 +285,6 @@ Nothing in this section exists in the repository yet, and none of it runs from t
 - **Server (phase 2).** The scaffold and the V1 schema migration are in place (see [Server](#server)). Everything below still needs to be built on top of it.
 - **API contract.** `contract/openapi.yaml` and shared push, pull, and conflict fixtures for all three parts to test against.
 - **Accounts and sync.** Push and pull endpoints, a web sync loop that drains the existing outbox, guest notes joining an account, conflict detection and resolution, draft sync between devices, and the server purge job.
-- **Android (phase 3).** Kotlin, Jetpack Compose, and Room, opened in Android Studio. It will have the same domain rules, tested against the shared fixtures, plus WorkManager sync and exact alarms.
+- **Android (phase 3).** The scaffold is in place (see [Android app](#android-app)). Still to build: the domain rules, tested against the shared fixtures; the board, editor, history and trash screens; WorkManager sync; and exact alarms.
 
 Version 2 features are described in section 18 of the flow document and wait until version 1 is done.
