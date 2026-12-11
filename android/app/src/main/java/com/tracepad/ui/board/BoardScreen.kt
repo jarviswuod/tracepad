@@ -15,6 +15,7 @@ import androidx.compose.foundation.lazy.staggeredgrid.LazyVerticalStaggeredGrid
 import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridCells
 import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridItemSpan
 import androidx.compose.foundation.lazy.staggeredgrid.items
+import androidx.compose.foundation.lazy.staggeredgrid.rememberLazyStaggeredGridState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DrawerValue
@@ -38,6 +39,7 @@ import androidx.compose.material3.SwipeToDismissBox
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.rememberDrawerState
 import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
@@ -52,6 +54,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.selected
@@ -88,6 +91,7 @@ const val UNDO_SNACKBAR_MS = 5_000L
 /**
  * Which list the board shows, its sort, grid or list, and the search. Kept across screens and rotation.
  * Search follows the page: choosing another view clears the box and turns the archived switch off.
+ * On Notes, [searchOpen] says whether the search screen covers the board.
  */
 class BoardUiState(
     view: BoardView,
@@ -95,6 +99,7 @@ class BoardUiState(
     grid: Boolean,
     query: String = "",
     includeArchived: Boolean = false,
+    searchOpen: Boolean = false,
 ) {
     var view by mutableStateOf(view)
         private set
@@ -102,10 +107,24 @@ class BoardUiState(
     var grid by mutableStateOf(grid)
     var query by mutableStateOf(query)
     var includeArchived by mutableStateOf(includeArchived)
+    var searchOpen by mutableStateOf(searchOpen)
+        private set
 
     fun show(next: BoardView) {
         if (next == view) return
         view = next
+        query = ""
+        includeArchived = false
+        searchOpen = false
+    }
+
+    fun openSearch() {
+        searchOpen = true
+    }
+
+    /** Closing the search screen clears the words and turns the archived switch off. */
+    fun closeSearch() {
+        searchOpen = false
         query = ""
         includeArchived = false
     }
@@ -130,11 +149,11 @@ class BoardUiState(
         }
 
         val Saver = listSaver<BoardUiState, Any>(
-            save = { listOf(key(it.view), it.sort.name, it.grid, it.query, it.includeArchived) },
+            save = { listOf(key(it.view), it.sort.name, it.grid, it.query, it.includeArchived, it.searchOpen) },
             restore = {
                 BoardUiState(
                     view(it[0] as String), BoardSort.valueOf(it[1] as String), it[2] as Boolean,
-                    it[3] as String, it[4] as Boolean,
+                    it[3] as String, it[4] as Boolean, it[5] as Boolean,
                 )
             },
         )
@@ -175,7 +194,8 @@ fun BoardScreen(
 ) {
     val view = state.view
     val sort = state.sort
-    val searchable = view == BoardView.Notes || view is BoardView.Label
+    // Notes searches on its own screen; a label page still searches in the row under its top bar.
+    val searchable = view is BoardView.Label
     val query = state.query
     val includeArchived = state.includeArchived
     val searching = searchable && query.isNotBlank()
@@ -196,7 +216,12 @@ fun BoardScreen(
     val snackbar = remember { SnackbarHostState() }
     var confirmEmpty by remember { mutableStateOf(false) }
     var sortMenu by remember { mutableStateOf(false) }
+    var sortSheet by remember { mutableStateOf(false) }
     var editLabels by remember { mutableStateOf(EditLabels.Closed) }
+    // Hoisted so the board keeps its place while the search screen covers it.
+    val gridState = rememberLazyStaggeredGridState()
+    val homeBar = TopAppBarDefaults.enterAlwaysScrollBehavior()
+    LaunchedEffect(view) { homeBar.state.heightOffset = 0f }
 
     LaunchedEffect(undo) {
         val trashed = undo ?: return@LaunchedEffect
@@ -214,7 +239,10 @@ fun BoardScreen(
         uiScope.launch { drawer.close() }
     }
 
-    ModalNavigationDrawer(
+    val onNotes = view == BoardView.Notes
+    if (onNotes && state.searchOpen) {
+        SearchScreen(repository, appScope, deviceId, state, snackbar, onOpen)
+    } else ModalNavigationDrawer(
         drawerState = drawer,
         scrimColor = DRAWER_SCRIM,
         drawerContent = {
@@ -231,9 +259,19 @@ fun BoardScreen(
         },
     ) {
         Scaffold(
-            modifier = Modifier.testTag(BOARD_TAG),
+            modifier = Modifier.testTag(BOARD_TAG)
+                .then(if (onNotes) Modifier.nestedScroll(homeBar.nestedScrollConnection) else Modifier),
             topBar = {
-                Column {
+                if (onNotes) {
+                    HomeTopBar(
+                        scrollBehavior = homeBar,
+                        grid = state.grid,
+                        onMenu = { uiScope.launch { drawer.open() } },
+                        onSearch = state::openSearch,
+                        onToggleGrid = { state.grid = !state.grid },
+                        onSort = { sortSheet = true },
+                    )
+                } else Column {
                     TopAppBar(
                         title = { Text(viewTitle(view, labels, stringResource(R.string.app_name))) },
                         navigationIcon = {
@@ -311,6 +349,7 @@ fun BoardScreen(
             LazyVerticalStaggeredGrid(
                 columns = StaggeredGridCells.Fixed(if (state.grid) 2 else 1),
                 modifier = Modifier.fillMaxSize().padding(padding).testTag(BOARD_GRID_TAG),
+                state = gridState,
                 contentPadding = PaddingValues(8.dp),
                 verticalItemSpacing = 8.dp,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -327,6 +366,9 @@ fun BoardScreen(
         }
     }
 
+    if (sortSheet) {
+        SortSheet(sort = sort, onSort = { state.sort = it }, onDismiss = { sortSheet = false })
+    }
     if (confirmEmpty) {
         AlertDialog(
             onDismissRequest = { confirmEmpty = false },
@@ -396,7 +438,7 @@ private fun LazyStaggeredGridScope.heading(text: String) {
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
-private fun LazyStaggeredGridScope.cardItems(
+internal fun LazyStaggeredGridScope.cardItems(
     cards: List<BoardCard>,
     grid: Boolean,
     markArchived: Boolean,

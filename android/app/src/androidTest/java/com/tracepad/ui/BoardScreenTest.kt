@@ -1,17 +1,33 @@
 package com.tracepad.ui
 
+import androidx.compose.ui.test.assertHeightIsEqualTo
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotSelected
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.getBoundsInRoot
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isDisplayed
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeDown
 import androidx.compose.ui.test.swipeRight
+import androidx.compose.ui.test.swipeUp
+import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.tracepad.data.local.LabelEntity
 import com.tracepad.data.local.NoteLabelEntity
+import com.tracepad.ui.board.BOARD_GRID_TAG
+import com.tracepad.ui.board.BOARD_TAG
+import com.tracepad.ui.board.HOME_SEARCH_BAR_TAG
+import com.tracepad.ui.board.SEARCH_FIELD_TAG
+import com.tracepad.ui.board.SORT_SHEET_TAG
 import com.tracepad.ui.board.noteCardTag
 import com.tracepad.ui.editor.EDITOR_TAG
 import kotlinx.coroutines.runBlocking
@@ -43,6 +59,46 @@ class BoardScreenTest {
     }
 
     @Test
+    fun notesHasKeepsSearchBarAndNoTitle() {
+        // A body keeps the card taller than the 48dp touch minimum, which would otherwise center it lower.
+        app.note("a", "Alpha", "First line\nSecond line")
+        app.start(compose)
+        compose.waitForTag(noteCardTag("a"))
+        val bar = compose.onNodeWithTag(HOME_SEARCH_BAR_TAG)
+        bar.assertIsDisplayed().assertHeightIsEqualTo(56.dp)
+        compose.onNode(hasText("Search your notes") and hasAnyAncestor(hasTestTag(HOME_SEARCH_BAR_TAG)), useUnmergedTree = true)
+            .assertIsDisplayed()
+        val inBar = hasAnyAncestor(hasTestTag(HOME_SEARCH_BAR_TAG))
+        compose.onNode(hasContentDescription("List view") and inBar).assertIsDisplayed()
+        compose.onNode(hasContentDescription("Sort") and inBar).assertIsDisplayed()
+        compose.onNode(hasContentDescription("Main menu") and inBar).assertDoesNotExist()
+        compose.onNodeWithContentDescription("Main menu").assertIsDisplayed()
+        compose.onNode(hasText("Tracepad") and hasAnyAncestor(hasTestTag(BOARD_TAG))).assertDoesNotExist()
+        compose.onNodeWithText("Include archived").assertDoesNotExist()
+        compose.onNodeWithTag(SEARCH_FIELD_TAG).assertDoesNotExist()
+        // The board starts 8dp below the bar.
+        val barBottom = bar.getBoundsInRoot().bottom
+        val cardTop = compose.onNodeWithTag(noteCardTag("a")).getBoundsInRoot().top
+        assertEquals(8f, (cardTop - barBottom).value, 0.5f)
+    }
+
+    @Test
+    fun scrollingDownHidesTheBarAndAnyScrollUpBringsItBack() {
+        repeat(30) { app.note("n$it", "Note $it", "line\n".repeat(6)) }
+        app.start(compose)
+        compose.waitForTag(noteCardTag("n29"))
+        val bar = compose.onNodeWithTag(HOME_SEARCH_BAR_TAG)
+        val grid = compose.onNodeWithTag(BOARD_GRID_TAG)
+        grid.performTouchInput { swipeUp(startY = bottom - 20f, endY = top + 20f, durationMillis = 400) }
+        compose.waitUntil(5_000) { !bar.isDisplayed() }
+        // A short, slow scroll up, far from the top of the board, brings the whole row back.
+        grid.performTouchInput { swipeDown(startY = centerY, endY = centerY + 300f, durationMillis = 800) }
+        compose.waitUntil(5_000) { bar.isDisplayed() }
+        compose.onNodeWithContentDescription("Main menu").assertIsDisplayed()
+        assertTrue(compose.onAllNodesWithTagCount(noteCardTag("n29")) == 0 || !compose.onNodeWithTag(noteCardTag("n29")).isDisplayed())
+    }
+
+    @Test
     fun pinnedFirstBothSortsAndGridOrList() {
         app.note("a", "Alpha")
         app.note("b", "Bravo")
@@ -61,7 +117,26 @@ class BoardScreenTest {
         compose.onNodeWithText("OTHERS").assertIsDisplayed()
         assertEquals(listOf("b", "a", "c"), compose.cardOrder())
 
+        // Sort opens Keep's sheet with the current sort checked; choosing one closes it.
         compose.onNodeWithContentDescription("Sort").performClick()
+        compose.waitForTag(SORT_SHEET_TAG)
+        compose.onNodeWithText("Sort by").assertIsDisplayed()
+        compose.onNodeWithText("Recently edited").assertIsSelected()
+        compose.onNodeWithText("Newest created").assertIsNotSelected()
+        compose.onNodeWithText("Newest created").assertHeightIsEqualTo(56.dp)
+        compose.onNodeWithText("Newest created").performClick()
+        compose.waitUntil(5_000) { compose.onAllNodesWithTagCount(SORT_SHEET_TAG) == 0 }
+        // Pinned stays first.
+        compose.waitUntil { compose.cardOrder() == listOf("b", "c", "a") }
+        compose.onNodeWithContentDescription("Sort").performClick()
+        compose.waitForTag(SORT_SHEET_TAG)
+        compose.onNodeWithText("Newest created").assertIsSelected()
+        compose.onNodeWithText("Recently edited").assertIsNotSelected()
+        compose.onNodeWithText("Recently edited").performClick()
+        compose.waitUntil(5_000) { compose.onAllNodesWithTagCount(SORT_SHEET_TAG) == 0 }
+        compose.waitUntil { compose.cardOrder() == listOf("b", "a", "c") }
+        compose.onNodeWithContentDescription("Sort").performClick()
+        compose.waitForTag(SORT_SHEET_TAG)
         compose.onNodeWithText("Newest created").performClick()
         compose.waitUntil { compose.cardOrder() == listOf("b", "c", "a") }
 

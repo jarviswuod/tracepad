@@ -11,6 +11,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.tracepad.ui.board.BOARD_TAG
+import com.tracepad.ui.board.HOME_SEARCH_BAR_TAG
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -25,7 +26,10 @@ class MainActivityTest {
         // The board shows once startup cleanup has run.
         compose.waitUntil(10_000) { compose.onAllNodesWithTag(BOARD_TAG).fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithTag(BOARD_TAG).assertIsDisplayed()
-        compose.onNode(hasText("Tracepad") and hasAnyAncestor(hasTestTag(BOARD_TAG))).assertIsDisplayed()
+        // Notes has Keep's search bar in place of a title.
+        compose.onNode(hasText("Tracepad") and hasAnyAncestor(hasTestTag(BOARD_TAG))).assertDoesNotExist()
+        compose.onNodeWithTag(HOME_SEARCH_BAR_TAG).assertIsDisplayed()
+        compose.onNodeWithText("Search your notes").assertIsDisplayed()
         compose.onNodeWithText("Take a note").assertIsDisplayed()
         compose.onNodeWithContentDescription("Create note").assertIsDisplayed()
         compose.onNodeWithContentDescription("Main menu").assertIsDisplayed()
