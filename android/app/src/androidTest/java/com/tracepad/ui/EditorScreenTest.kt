@@ -45,6 +45,7 @@ class EditorScreenTest {
     fun createTypeSeeTheDotLeaveAndEdit() {
         app.start(compose)
         compose.onNodeWithContentDescription("Create note").performClick()
+        compose.onNodeWithText("Text").performClick()
         compose.waitForTag(EDITOR_TITLE_TAG)
 
         compose.onNodeWithTag(EDITOR_TITLE_TAG).performTextInput("Groceries")
@@ -79,6 +80,7 @@ class EditorScreenTest {
     fun anEmptyNewNoteIsThrownAway() {
         app.start(compose)
         compose.onNodeWithContentDescription("Create note").performClick()
+        compose.onNodeWithText("Text").performClick()
         compose.waitForTag(EDITOR_TAG)
         compose.onNodeWithContentDescription("Back").performClick()
         compose.waitForTag(com.tracepad.ui.board.BOARD_TAG)
@@ -149,6 +151,7 @@ class EditorScreenTest {
     fun typingLandsEveryKeystrokeInOrderWhileDraftsSave() {
         app.start(compose)
         compose.onNodeWithContentDescription("Create note").performClick()
+        compose.onNodeWithText("Text").performClick()
         compose.waitForTag(EDITOR_BODY_TAG)
         val words = listOf("one ", "two ", "three ", "four ", "five")
         for (word in words) {

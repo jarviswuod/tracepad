@@ -30,6 +30,7 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -37,6 +38,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
@@ -44,6 +47,7 @@ import androidx.compose.ui.input.key.isCtrlPressed
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -74,6 +78,7 @@ fun checklistTickTag(itemId: String) = "checklist-tick-$itemId"
  * The full editor. Leaving (back, or the arrow) cuts one version if the text changed.
  * A draft is saved 5 seconds after the last keystroke, and right away when the app goes to the background.
  * Pin, color, labels and ticks change the note without a version. Archive leaves the note, like trash.
+ * A new note opens with the cursor in its body, or in its first item when [startAsChecklist] is set.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -87,11 +92,24 @@ fun EditorScreen(
     onHistory: (EditorController) -> Unit,
     onTrash: (EditorController) -> Unit,
     onArchive: (EditorController) -> Unit,
+    startAsChecklist: Boolean = false,
 ) {
     val opened by produceState<OpenedNote?>(null, noteId) { value = repository.openNote(noteId, deviceId) }
     val loaded = opened ?: return Box(Modifier.fillMaxSize())
     val controller = remember(noteId) {
-        EditorController(repository, appScope, noteId, deviceId, loaded, draftDebounceMs)
+        EditorController(repository, appScope, noteId, deviceId, loaded, draftDebounceMs, startAsChecklist = startAsChecklist)
+    }
+    // A new note: the body, or a new checklist's first item, takes the cursor and the keyboard comes up.
+    val startFocus = remember(controller) { FocusRequester() }
+    val focusItemId = remember(controller) {
+        if (controller.opensBlank && controller.isChecklist) controller.shownItems.firstOrNull()?.id else null
+    }
+    val keyboard = LocalSoftwareKeyboardController.current
+    LaunchedEffect(controller) {
+        if (controller.opensBlank) {
+            startFocus.requestFocus()
+            keyboard?.show()
+        }
     }
     val labels by produceState(emptyList<LabelEntity>()) {
         repository.boardChanges().collect { value = repository.listLabels() }
@@ -212,7 +230,7 @@ fun EditorScreen(
                 style = MaterialTheme.typography.titleLarge,
             )
             if (controller.isChecklist) {
-                Checklist(controller)
+                Checklist(controller, focusItemId, startFocus)
             } else {
                 NoteField(
                     value = controller.body,
@@ -220,6 +238,7 @@ fun EditorScreen(
                     placeholder = "Note",
                     tag = EDITOR_BODY_TAG,
                     style = MaterialTheme.typography.bodyLarge,
+                    focusRequester = startFocus.takeIf { controller.opensBlank && focusItemId == null },
                 )
             }
             val chips = labels.filter { it.id in controller.labelIds }
@@ -260,7 +279,7 @@ fun EditorScreen(
 
 /** Items with a tick box. Ticked items are struck through and sit at the bottom. */
 @Composable
-private fun Checklist(controller: EditorController) {
+private fun Checklist(controller: EditorController, focusItemId: String?, focus: FocusRequester) {
     val shown = controller.shownItems
     val ticked = controller.ticked
     shown.forEach { item ->
@@ -272,6 +291,7 @@ private fun Checklist(controller: EditorController) {
             onUp = { controller.moveItem(item.id, -1) },
             onDown = { controller.moveItem(item.id, 1) },
             onRemove = { controller.removeItem(item.id) },
+            focusRequester = focus.takeIf { item.id == focusItemId },
         )
     }
     TextButton(onClick = { controller.addItem() }, modifier = Modifier.padding(horizontal = 8.dp)) {
@@ -289,6 +309,7 @@ private fun ChecklistRow(
     onUp: () -> Unit,
     onDown: () -> Unit,
     onRemove: () -> Unit,
+    focusRequester: FocusRequester?,
 ) {
     val name = item.text.ifEmpty { "item" }
     Row(Modifier.fillMaxWidth().padding(start = 4.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -306,6 +327,7 @@ private fun ChecklistRow(
                 style = MaterialTheme.typography.bodyLarge.let {
                     if (done) it.copy(textDecoration = TextDecoration.LineThrough) else it
                 },
+                focusRequester = focusRequester,
             )
         }
         IconButton(onClick = onUp) { Icon(TracepadIcons.ArrowUp, contentDescription = "Move $name up") }
@@ -315,11 +337,18 @@ private fun ChecklistRow(
 }
 
 @Composable
-private fun NoteField(value: String, onValueChange: (String) -> Unit, placeholder: String, tag: String, style: TextStyle) {
+private fun NoteField(
+    value: String,
+    onValueChange: (String) -> Unit,
+    placeholder: String,
+    tag: String,
+    style: TextStyle,
+    focusRequester: FocusRequester? = null,
+) {
     TextField(
         value = value,
         onValueChange = onValueChange,
-        modifier = Modifier.fillMaxWidth().testTag(tag),
+        modifier = Modifier.fillMaxWidth().testTag(tag).let { if (focusRequester != null) it.focusRequester(focusRequester) else it },
         placeholder = { Text(placeholder) },
         textStyle = style,
         colors = TextFieldDefaults.colors(

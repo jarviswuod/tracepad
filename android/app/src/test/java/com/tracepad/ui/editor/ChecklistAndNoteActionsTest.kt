@@ -11,7 +11,9 @@ import com.tracepad.domain.NoteKind
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -168,6 +170,94 @@ class ChecklistAndNoteActionsTest {
             db.historyDao().getForNote("n1").map { it.type }.toSet(),
         )
         assertEquals(4, db.historyDao().getForNote("n1").size)
+    }
+
+    private suspend fun newChecklist(noteId: String) = EditorController(
+        repo, scope, noteId, device, repo.openNote(noteId, device),
+        newItemId = { "item-${++itemIds}" }, startAsChecklist = true,
+    )
+
+    private suspend fun assertNothingWritten(noteId: String) {
+        assertNull(db.noteDao().getNote(noteId))
+        assertNull(db.noteDao().getDraft(noteId, device))
+        assertTrue(versions(noteId).isEmpty())
+        assertTrue(db.outboxDao().getAllPending().isEmpty())
+    }
+
+    @Test
+    fun aNoteStartedAsAChecklistHasOneEmptyItemAndWritesNothing() = scope.runTest {
+        val editor = newChecklist("n1")
+        advanceUntilIdle()
+        assertTrue(editor.isChecklist)
+        assertTrue(editor.opensBlank)
+        assertEquals(listOf(""), editor.items.map { it.text })
+        assertEquals(SavingDotState.SAVED, editor.dotState)
+        assertNothingWritten("n1")
+    }
+
+    @Test
+    fun leavingAnEmptyNewChecklistMakesNoNote() = scope.runTest {
+        val editor = newChecklist("n1")
+        editor.leave()
+        advanceUntilIdle()
+        assertNothingWritten("n1")
+    }
+
+    @Test
+    fun anItemTypedThenClearedLeavesNoDraftAndNoNote() = scope.runTest {
+        val editor = newChecklist("n1")
+        val item = editor.items.single().id
+        editor.updateItem(item, "Milk")
+        editor.updateItem(item, "")
+        advanceUntilIdle()
+        assertNull(db.noteDao().getDraft("n1", device))
+        editor.leave()
+        advanceUntilIdle()
+        assertNothingWritten("n1")
+    }
+
+    @Test
+    fun typingAnItemSavesADraftThenLeavingCutsTheFirstChecklistVersion() = scope.runTest {
+        val editor = newChecklist("n1")
+        editor.updateItem(editor.items.single().id, "Milk")
+        advanceTimeBy(DRAFT_DEBOUNCE_MS - 1)
+        runCurrent()
+        assertNull("no draft within 5 seconds of the keystroke", db.noteDao().getDraft("n1", device))
+        advanceTimeBy(2)
+        advanceUntilIdle()
+        val draft = db.noteDao().getDraft("n1", device)!!
+        assertEquals(NoteKind.CHECKLIST, draft.kind)
+        assertEquals(listOf("Milk"), draft.checklistItems!!.map { it.text })
+        assertTrue("a draft is not a version", versions("n1").isEmpty())
+        assertNull(db.noteDao().getNote("n1"))
+
+        editor.leave()
+        advanceUntilIdle()
+        val version = versions("n1").single()
+        assertEquals(NoteKind.CHECKLIST, version.kind)
+        assertNull(version.parentVersionId)
+        assertNull(version.body)
+        assertEquals(listOf("Milk"), version.checklistItems!!.map { it.text })
+        assertEquals(version.id, db.noteDao().getNote("n1")!!.currentVersionId)
+        assertNull(db.noteDao().getDraft("n1", device))
+        // The note row and its first version are queued together, as for any new note.
+        val versionRows = db.outboxDao().getAllPending().filter { it.entityType == EntityType.VERSION }
+        assertEquals(listOf(version.id), versionRows.map { it.entityId })
+        assertEquals(1, db.outboxDao().getAllPending().count { it.entityType == EntityType.NOTE && it.entityId == "n1" })
+    }
+
+    @Test
+    fun ctrlSOnANewChecklistCutsItsFirstVersionAndStaysOpen() = scope.runTest {
+        val editor = newChecklist("n1")
+        editor.updateTitle("Shop")
+        editor.saveNow()
+        advanceUntilIdle()
+        val version = versions("n1").single()
+        assertEquals(NoteKind.CHECKLIST, version.kind)
+        assertEquals("Shop", version.title)
+        assertNull(version.parentVersionId)
+        assertTrue(editor.exists)
+        assertTrue(editor.isChecklist)
     }
 
     @Test

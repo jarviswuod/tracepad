@@ -29,9 +29,12 @@ import java.util.UUID
 @Serializable
 object BoardRoute
 
-/** A note in the editor. A new note gets its id from the device before it opens. */
+/**
+ * A note in the editor. A new note gets its id from the device before it opens. [checklist] starts a new
+ * note as a checklist, from the create menu's "List".
+ */
 @Serializable
-data class EditorRoute(val noteId: String)
+data class EditorRoute(val noteId: String, val checklist: Boolean = false)
 
 @Serializable
 data class HistoryRoute(val noteId: String)
@@ -61,7 +64,9 @@ fun TracepadApp(container: AppContainer) {
                     state = boardState,
                     undo = undo,
                     onUndoHandled = { undo = null },
-                    onCreate = { navController.navigate(EditorRoute(UUID.randomUUID().toString())) },
+                    onCreate = { checklist ->
+                        navController.navigate(EditorRoute(UUID.randomUUID().toString(), checklist = checklist))
+                    },
                     onOpen = { card ->
                         val route: Any = if (boardState.view == BoardView.Trash) {
                             TrashedNoteRoute(card.note.id)
@@ -73,12 +78,14 @@ fun TracepadApp(container: AppContainer) {
                 )
             }
             composable<EditorRoute> { entry ->
-                val noteId = entry.toRoute<EditorRoute>().noteId
+                val route = entry.toRoute<EditorRoute>()
+                val noteId = route.noteId
                 EditorScreen(
                     repository = repository,
                     appScope = appScope,
                     deviceId = device,
                     noteId = noteId,
+                    startAsChecklist = route.checklist,
                     draftDebounceMs = container.draftDebounceMs,
                     onLeft = { navController.popBackStack() },
                     onHistory = { editor ->

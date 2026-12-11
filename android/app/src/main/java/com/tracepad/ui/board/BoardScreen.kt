@@ -18,7 +18,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DrawerValue
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -185,7 +184,7 @@ fun BoardScreen(
     state: BoardUiState,
     undo: UndoTrash?,
     onUndoHandled: () -> Unit,
-    onCreate: () -> Unit,
+    onCreate: (checklist: Boolean) -> Unit,
     onOpen: (BoardCard) -> Unit,
 ) {
     val view = state.view
@@ -249,74 +248,74 @@ fun BoardScreen(
             )
         },
     ) {
-        Scaffold(
-            modifier = Modifier.testTag(BOARD_TAG)
-                .nestedScroll(if (onNotes) homeBar.nestedScrollConnection else pageBar.nestedScrollConnection),
-            topBar = {
-                if (onNotes) {
-                    HomeTopBar(
-                        scrollBehavior = homeBar,
-                        grid = state.grid,
-                        onMenu = { uiScope.launch { drawer.open() } },
-                        onSearch = state::openSearch,
-                        onToggleGrid = { state.grid = !state.grid },
-                        onSort = { sortSheet = true },
-                    )
-                } else {
-                    PageTopBar(
-                        title = viewTitle(view, labels, stringResource(R.string.app_name)),
-                        scrollBehavior = pageBar,
-                        grid = state.grid,
-                        onMenu = { uiScope.launch { drawer.open() } },
-                        onToggleGrid = { state.grid = !state.grid },
-                        onSort = { sortSheet = true },
-                        onSearch = if (view is BoardView.Label) state::openSearch else null,
-                        onEmptyTrash = if (view == BoardView.Trash) ({ confirmEmpty = true }) else null,
-                        canEmptyTrash = !cards.isNullOrEmpty(),
-                    )
+        // The create menu sits over the whole page, so a tap anywhere outside it closes it.
+        val showCreate = view != BoardView.Archive && view != BoardView.Trash
+        Box(Modifier.fillMaxSize()) {
+            Scaffold(
+                modifier = Modifier.testTag(BOARD_TAG)
+                    .nestedScroll(if (onNotes) homeBar.nestedScrollConnection else pageBar.nestedScrollConnection),
+                topBar = {
+                    if (onNotes) {
+                        HomeTopBar(
+                            scrollBehavior = homeBar,
+                            grid = state.grid,
+                            onMenu = { uiScope.launch { drawer.open() } },
+                            onSearch = state::openSearch,
+                            onToggleGrid = { state.grid = !state.grid },
+                            onSort = { sortSheet = true },
+                        )
+                    } else {
+                        PageTopBar(
+                            title = viewTitle(view, labels, stringResource(R.string.app_name)),
+                            scrollBehavior = pageBar,
+                            grid = state.grid,
+                            onMenu = { uiScope.launch { drawer.open() } },
+                            onToggleGrid = { state.grid = !state.grid },
+                            onSort = { sortSheet = true },
+                            onSearch = if (view is BoardView.Label) state::openSearch else null,
+                            onEmptyTrash = if (view == BoardView.Trash) ({ confirmEmpty = true }) else null,
+                            canEmptyTrash = !cards.isNullOrEmpty(),
+                        )
+                    }
+                },
+                snackbarHost = {
+                    SnackbarHost(snackbar, Modifier.padding(bottom = if (showCreate) CREATE_BUTTON_CLEARANCE else 0.dp))
+                },
+            ) { padding ->
+                val shown = cards ?: return@Scaffold Box(Modifier.padding(padding))
+                if (shown.isEmpty()) {
+                    EmptyBoard(view, Modifier.padding(padding))
+                    return@Scaffold
                 }
-            },
-            floatingActionButton = {
-                if (view != BoardView.Archive && view != BoardView.Trash) {
-                    FloatingActionButton(onClick = onCreate) {
-                        Icon(TracepadIcons.Add, contentDescription = "Create note")
+                val inTrash = view == BoardView.Trash
+                val pinned = shown.filter { it.note.isPinned }
+                // The trash hides the pin, so it shows no Pinned and Others sections.
+                val showGroups = !inTrash && pinned.isNotEmpty()
+                val canSwipe = { card: BoardCard -> !inTrash && !card.note.isArchived }
+                val archive = { card: BoardCard ->
+                    appScope.launch { repository.setArchived(card.note.id, true, deviceId) }
+                    Unit
+                }
+                LazyVerticalStaggeredGrid(
+                    columns = StaggeredGridCells.Fixed(if (state.grid) 2 else 1),
+                    modifier = Modifier.fillMaxSize().padding(padding).testTag(BOARD_GRID_TAG),
+                    state = gridState,
+                    // 96dp under the last card keeps it clear of the create button.
+                    contentPadding = PaddingValues(start = 8.dp, top = 8.dp, end = 8.dp, bottom = 96.dp),
+                    verticalItemSpacing = 8.dp,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    if (showGroups) {
+                        heading("Pinned")
+                        cardItems(pinned, state.grid, false, canSwipe, archive, onOpen)
+                        heading("Others")
+                        cardItems(shown.filter { !it.note.isPinned }, state.grid, false, canSwipe, archive, onOpen)
+                    } else {
+                        cardItems(shown, state.grid, false, canSwipe, archive, onOpen)
                     }
                 }
-            },
-            snackbarHost = { SnackbarHost(snackbar) },
-        ) { padding ->
-            val shown = cards ?: return@Scaffold Box(Modifier.padding(padding))
-            if (shown.isEmpty()) {
-                EmptyBoard(view, Modifier.padding(padding))
-                return@Scaffold
             }
-            val inTrash = view == BoardView.Trash
-            val pinned = shown.filter { it.note.isPinned }
-            // The trash hides the pin, so it shows no Pinned and Others sections.
-            val showGroups = !inTrash && pinned.isNotEmpty()
-            val canSwipe = { card: BoardCard -> !inTrash && !card.note.isArchived }
-            val archive = { card: BoardCard ->
-                appScope.launch { repository.setArchived(card.note.id, true, deviceId) }
-                Unit
-            }
-            LazyVerticalStaggeredGrid(
-                columns = StaggeredGridCells.Fixed(if (state.grid) 2 else 1),
-                modifier = Modifier.fillMaxSize().padding(padding).testTag(BOARD_GRID_TAG),
-                state = gridState,
-                // 96dp under the last card keeps it clear of the create button.
-                contentPadding = PaddingValues(start = 8.dp, top = 8.dp, end = 8.dp, bottom = 96.dp),
-                verticalItemSpacing = 8.dp,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                if (showGroups) {
-                    heading("Pinned")
-                    cardItems(pinned, state.grid, false, canSwipe, archive, onOpen)
-                    heading("Others")
-                    cardItems(shown.filter { !it.note.isPinned }, state.grid, false, canSwipe, archive, onOpen)
-                } else {
-                    cardItems(shown, state.grid, false, canSwipe, archive, onOpen)
-                }
-            }
+            if (showCreate) CreateMenu(onCreate)
         }
     }
 

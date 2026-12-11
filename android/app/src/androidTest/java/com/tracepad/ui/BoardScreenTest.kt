@@ -55,6 +55,7 @@ class BoardScreenTest {
         compose.onNodeWithText("Take a note").assertIsDisplayed()
         compose.onNodeWithContentDescription("Create note").assertIsDisplayed()
         compose.onNodeWithContentDescription("Create note").performClick()
+        compose.onNodeWithText("Text").performClick()
         compose.waitForTag(EDITOR_TAG)
     }
 

@@ -41,6 +41,7 @@ class ChecklistScreenTest {
     fun makeAChecklistTickAnItemAndSeeItInHistory() {
         app.start(compose)
         compose.onNodeWithContentDescription("Create note").performClick()
+        compose.onNodeWithText("Text").performClick()
         compose.waitForTag(EDITOR_TITLE_TAG)
         compose.onNodeWithTag(EDITOR_TITLE_TAG).performTextInput("Shop")
         compose.onNodeWithTag(EDITOR_BODY_TAG).performTextInput("Milk\nEggs")
@@ -79,6 +80,7 @@ class ChecklistScreenTest {
     fun hidingCheckboxesTurnsItemsBackIntoLines() {
         app.start(compose)
         compose.onNodeWithContentDescription("Create note").performClick()
+        compose.onNodeWithText("Text").performClick()
         compose.waitForTag(EDITOR_TITLE_TAG)
         compose.onNodeWithTag(EDITOR_BODY_TAG).performTextInput("One\nTwo")
         compose.onNodeWithContentDescription("More options").performClick()

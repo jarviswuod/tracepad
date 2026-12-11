@@ -45,6 +45,7 @@ fun savingDotState(hasUnsavedKeystrokes: Boolean, hasPendingOutbox: Boolean): Sa
  * Checklist item edits are text edits: they cut a version on leaving. Turning the note into a checklist,
  * or back, cuts a version right away. Ticks, pin, color and labels cut none; a note that has never been
  * saved gets its first version before one of them is written, since they belong to a note row.
+ * A new note can start as a checklist; its first version is cut the same way as a text note's.
  */
 class EditorController(
     private val repository: NoteRepository,
@@ -54,10 +55,21 @@ class EditorController(
     opened: OpenedNote,
     private val debounceMs: Long = DRAFT_DEBOUNCE_MS,
     private val newItemId: () -> String = { UUID.randomUUID().toString() },
+    startAsChecklist: Boolean = false,
 ) {
     private var openedVersionId: String? = opened.base?.id
-    private var openedContent: NoteContent = opened.base?.let(::versionContent) ?: TextContent(null, null)
+
+    /**
+     * What a new note starts as: empty text, or, from the create menu's "List", a checklist with one empty
+     * item. Only in memory: it writes nothing and cuts no version, so an untouched one is still thrown away.
+     */
+    private val blank: NoteContent =
+        if (startAsChecklist) ChecklistContent(null, listOf(ChecklistItem(newItemId(), "", 0.0))) else TextContent(null, null)
+    private var openedContent: NoteContent = opened.base?.let(::versionContent) ?: blank
     private val start: NoteContent = opened.draft?.let(::draftContent) ?: openedContent
+
+    /** True for a new note with no draft, which opens with the cursor in its body or first item. */
+    val opensBlank: Boolean = opened.base == null && opened.draft == null
 
     var title by mutableStateOf(start.title.orEmpty())
         private set
