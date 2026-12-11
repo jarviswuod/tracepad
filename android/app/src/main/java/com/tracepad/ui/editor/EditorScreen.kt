@@ -363,7 +363,7 @@ private fun EditorBottomBar(dot: SavingDotState, onAdd: () -> Unit, onColor: () 
 }
 
 @Composable
-private fun BarButton(icon: ImageVector, name: String, shape: Shape, onClick: () -> Unit, width: Dp = 40.dp) {
+internal fun BarButton(icon: ImageVector, name: String, shape: Shape, onClick: () -> Unit, width: Dp = 40.dp) {
     FilledIconButton(
         onClick = onClick,
         modifier = Modifier.size(width = width, height = 40.dp),
@@ -395,7 +395,7 @@ private fun LabelChip(name: String, onClick: () -> Unit) {
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun EditorSheet(
+internal fun EditorSheet(
     color: Color,
     tag: String,
     onDismiss: () -> Unit,
@@ -425,7 +425,7 @@ private fun EditorSheet(
 }
 
 @Composable
-private fun SheetRow(icon: ImageVector, text: String, onClick: () -> Unit) {
+internal fun SheetRow(icon: ImageVector, text: String, onClick: () -> Unit) {
     Row(
         Modifier
             .fillMaxWidth()

@@ -131,7 +131,8 @@ class EditorScreenTest {
         compose.onNodeWithTag(noteCardTag("n1")).performClick()
         compose.waitForTag(TRASHED_NOTE_TAG)
         compose.onNodeWithText("Old list").assertIsDisplayed()
-        compose.onNodeWithContentDescription("Restore").performClick()
+        compose.onNodeWithContentDescription("More options").performClick()
+        compose.onNodeWithText("Restore").performClick()
         compose.waitUntil { compose.onAllNodesWithTagCount(noteCardTag("n1")) == 0 && compose.onAllNodesWithTagCount(TRASHED_NOTE_TAG) == 0 }
         assertNull(runBlocking { app.db.noteDao().getNote("n1")!!.trashedAt })
 
@@ -140,9 +141,10 @@ class EditorScreenTest {
         compose.waitForTag(noteCardTag("n1"))
         compose.onNodeWithTag(noteCardTag("n1")).performClick()
         compose.waitForTag(TRASHED_NOTE_TAG)
-        compose.onNodeWithContentDescription("Delete forever").performClick()
-        compose.onNodeWithText("Delete forever?").assertIsDisplayed()
+        compose.onNodeWithContentDescription("More options").performClick()
         compose.onNodeWithText("Delete forever").performClick()
+        compose.waitUntil { runCatching { compose.onNodeWithText("Delete this note forever?").assertExists() }.isSuccess }
+        compose.onNodeWithText("Delete").performClick()
         compose.waitUntil { runBlocking { app.db.noteDao().getNote("n1") } == null }
         assertEquals(emptyList<Any>(), versions("n1"))
         compose.waitUntil { compose.cardOrder().isEmpty() }
