@@ -50,11 +50,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
@@ -74,6 +75,7 @@ import com.tracepad.domain.BoardSort
 import com.tracepad.ui.TracepadIcons
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
+import kotlin.math.abs
 import kotlinx.coroutines.withTimeoutOrNull
 
 const val BOARD_TAG = "board"
@@ -301,7 +303,8 @@ fun BoardScreen(
                 columns = StaggeredGridCells.Fixed(if (state.grid) 2 else 1),
                 modifier = Modifier.fillMaxSize().padding(padding).testTag(BOARD_GRID_TAG),
                 state = gridState,
-                contentPadding = PaddingValues(8.dp),
+                // 96dp under the last card keeps it clear of the create button.
+                contentPadding = PaddingValues(start = 8.dp, top = 8.dp, end = 8.dp, bottom = 96.dp),
                 verticalItemSpacing = 8.dp,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
@@ -380,16 +383,27 @@ private fun EmptyBoard(view: BoardView, modifier: Modifier) {
     }
 }
 
+private val HEADING_COLOR = Color(0xFF5F6368)
+
+/**
+ * Keep's "PINNED" and "OTHERS": 16dp from the screen's start, 12dp above and 8dp below. The grid's 8dp
+ * edge and 8dp item spacing supply part of that, so the heading adds only the rest.
+ */
 private fun LazyStaggeredGridScope.heading(text: String) {
     item(key = "heading-$text", span = StaggeredGridItemSpan.FullLine) {
-        Text(
-            text.uppercase(),
-            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-            style = MaterialTheme.typography.labelSmall,
-            fontWeight = FontWeight.Medium,
-        )
+        Box(Modifier.padding(start = 8.dp, top = 4.dp)) {
+            Text(
+                text.uppercase(),
+                modifier = Modifier.testTag(headingTag(text)),
+                style = MaterialTheme.typography.labelSmall,
+                letterSpacing = 0.8.sp,
+                color = HEADING_COLOR,
+            )
+        }
     }
 }
+
+fun headingTag(text: String) = "board-heading-${text.lowercase()}"
 
 @OptIn(ExperimentalMaterial3Api::class)
 internal fun LazyStaggeredGridScope.cardItems(
@@ -403,18 +417,29 @@ internal fun LazyStaggeredGridScope.cardItems(
     items(cards, key = { it.note.id }) { card ->
         if (canSwipe(card)) {
             val swipe = rememberSwipeToDismissBoxState()
+            // Nothing shows behind the card; it fades as it moves away.
             SwipeToDismissBox(
                 state = swipe,
                 backgroundContent = {},
                 onDismiss = { onArchive(card) },
             ) {
-                NoteCard(card, grid, onClick = { onOpen(card) }, markArchived = markArchived)
+                NoteCard(
+                    card, grid, onClick = { onOpen(card) }, markArchived = markArchived,
+                    modifier = Modifier.graphicsLayer {
+                        val moved = runCatching { swipe.requireOffset() }.getOrDefault(0f)
+                        alpha = swipeAlpha(moved, size.width)
+                    },
+                )
             }
         } else {
             NoteCard(card, grid, onClick = { onOpen(card) }, markArchived = markArchived)
         }
     }
 }
+
+/** A swiped card's opacity: fully shown at rest, gone once it has moved its own width. */
+internal fun swipeAlpha(offset: Float, width: Float): Float =
+    if (width <= 0f) 1f else (1f - abs(offset) / width).coerceIn(0f, 1f)
 
 /** Whether Edit labels is showing, and whether it opened from "Create new label" with its field focused. */
 private enum class EditLabels { Closed, Open, CreateNew }

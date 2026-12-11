@@ -203,7 +203,8 @@ class LabelFlowsScreenTest {
 
         // Archived notes stay in the label view; trashed and removed ones don't.
         compose.waitUntil(5_000) { compose.cardOrder().toSet() == setOf("tagged", "archived") }
-        compose.onNode(hasTestTag(noteCardTag("tagged")) and hasText("alpha") and hasText("Work") and hasText("Zed"))
+        // A card shows two chips by name, then "+N" for the rest.
+        compose.onNode(hasTestTag(noteCardTag("tagged")) and hasText("alpha") and hasText("Work") and hasText("+1"))
             .assertExists()
 
         // Taking the label off a note in the label view drops it from the view.

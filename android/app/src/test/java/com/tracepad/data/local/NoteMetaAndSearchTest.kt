@@ -346,6 +346,22 @@ class NoteMetaAndSearchTest {
     }
 
     @Test
+    fun boardAndSearchCardsCarryEachChecklistsTickedItemIds() = runTest {
+        create("list", ChecklistContent("Shop", listOf(item("a", "Milk", 0), item("b", "Eggs", 1), item("c", "Tea", 2))))
+        create("other", ChecklistContent("Shop too", listOf(item("x", "Bread", 0))))
+        createText("text", "Shop notes", "Milk")
+        repo.setChecklistTick("list", "a", true, device)
+        repo.setChecklistTick("list", "c", true, device)
+        tick()
+        repo.setChecklistTick("list", "c", false, device)
+        val expected = mapOf("list" to setOf("a"), "other" to emptySet(), "text" to emptySet<String>())
+        val board = repo.listBoard(BoardView.Notes, BoardSort.CREATED)
+        assertEquals(expected, board.associate { it.note.id to it.tickedItemIds })
+        val found = repo.searchBoard("shop", false, null, BoardSort.CREATED)
+        assertEquals(expected, found.associate { it.note.id to it.tickedItemIds })
+    }
+
+    @Test
     fun aTickWritesNothingWhenItsOutboxRowFails() = runTest {
         create("n1", ChecklistContent("Shop", listOf(item("a", "Milk", 0))))
         blockOutboxId(offset = 2)

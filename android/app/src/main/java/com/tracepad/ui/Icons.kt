@@ -99,6 +99,11 @@ object TracepadIcons {
         "M320-440v-287L217-624l-57-56 200-200 200 200-57 56-103-103v287h-80ZM600-80 400-280l57-56 103 103v-287h80v287l103-103 57 56L600-80Z",
     )
     val Check = icon("check", "M382-240 154-468l57-57 171 171 367-367 57 57-424 424Z")
+    /** Material Symbols' check_box_outline_blank: an unticked item on a checklist card. */
+    val CheckBoxOutline = icon(
+        "checkBoxOutline",
+        "M180-120q-24 0-42-18t-18-42v-600q0-24 18-42t42-18h600q24 0 42 18t18 42v600q0 24-18 42t-42 18H180Zm0-60h600v-600H180v600Z",
+    )
 
     private fun icon(name: String, pathData: String): ImageVector =
         ImageVector.Builder(

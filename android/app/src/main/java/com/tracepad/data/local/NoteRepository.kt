@@ -77,6 +77,8 @@ data class BoardCard(
     val daysLeft: Int?,
     /** Active labels on this note, by name. */
     val labels: List<CardLabel>,
+    /** Ids of the ticked checklist items. Empty for a text note. */
+    val tickedItemIds: Set<String>,
 )
 
 /**
@@ -347,6 +349,7 @@ class NoteRepository(
                 version = version,
                 daysLeft = if (view == BoardView.Trash) note.trashedAt?.let { daysLeftInTrash(it, at) } else null,
                 labels = chips[note.id].orEmpty(),
+                tickedItemIds = cardTicks(note.id, version),
             )
         }
     }
@@ -384,7 +387,14 @@ class NoteRepository(
         val byId = found.filter { it.note.id in matched }.associateBy { it.note.id }
         val ordered = orderBoard(byId.values.map { it.note }, sort) { BoardKey(it.id, it.isPinned, it.createdAt, it.updatedAt) }
         return ordered.map { note ->
-            BoardCard(note = note, version = byId.getValue(note.id).version, daysLeft = null, labels = chips[note.id].orEmpty())
+            val version = byId.getValue(note.id).version
+            BoardCard(
+                note = note,
+                version = version,
+                daysLeft = null,
+                labels = chips[note.id].orEmpty(),
+                tickedItemIds = cardTicks(note.id, version),
+            )
         }
     }
 
@@ -595,6 +605,10 @@ class NoteRepository(
     }
 
     /** Active labels on each note, by name, for the card chips. */
+    /** A checklist card's ticked item ids; a text note has none. */
+    private suspend fun cardTicks(noteId: String, version: NoteVersionEntity): Set<String> =
+        if (version.kind == NoteKind.CHECKLIST) listTickedItemIds(noteId) else emptySet()
+
     private suspend fun chipsByNote(): Map<String, List<CardLabel>> {
         val labels = db.labelDao().getAllLabels().associate { it.id to it.name }
         return db.labelDao().getAllNoteLabels()
