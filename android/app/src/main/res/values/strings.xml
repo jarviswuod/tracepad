@@ -2,4 +2,8 @@
 <resources>
     <string name="app_name">Tracepad</string>
     <string name="board_empty">Take a note</string>
+    <string name="board_empty_reminders">Notes with upcoming reminders appear here</string>
+    <string name="board_empty_label">No notes with this label yet</string>
+    <string name="board_empty_archive">Your archived notes appear here</string>
+    <string name="board_empty_trash">No notes in Trash</string>
 </resources>

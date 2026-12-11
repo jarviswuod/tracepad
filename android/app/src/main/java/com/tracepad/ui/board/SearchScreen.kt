@@ -47,6 +47,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import com.tracepad.data.local.BoardCard
+import com.tracepad.data.local.BoardView
 import com.tracepad.data.local.NoteRepository
 import com.tracepad.ui.TracepadIcons
 import kotlinx.coroutines.CoroutineScope
@@ -55,7 +56,7 @@ import kotlinx.coroutines.launch
 const val SEARCH_SCREEN_TAG = "search-screen"
 
 /**
- * Keep's search screen, opened from the Notes search bar. It covers the board in white. Results use
+ * Keep's search screen, opened from the Notes search bar or a label page's Search icon. It covers the board in white. Results use
  * the board's grid or list setting, with no Pinned or Others headings. The words and the archived
  * switch live in [state], so they survive rotation and opening a note. Back closes it and clears both.
  */
@@ -72,12 +73,14 @@ internal fun SearchScreen(
     val query = state.query
     val includeArchived = state.includeArchived
     val sort = state.sort
-    val results by produceState<List<BoardCard>?>(null, query, includeArchived, sort) {
+    // On a label page the search stays inside that label (section 12); from Notes it covers everything.
+    val labelId = (state.view as? BoardView.Label)?.labelId
+    val results by produceState<List<BoardCard>?>(null, query, includeArchived, sort, labelId) {
         if (query.isBlank()) {
             value = emptyList()
             return@produceState
         }
-        repository.boardChanges().collect { value = repository.searchBoard(query, includeArchived, null, sort) }
+        repository.boardChanges().collect { value = repository.searchBoard(query, includeArchived, labelId, sort) }
     }
     val focus = remember { FocusRequester() }
     val keyboard = LocalSoftwareKeyboardController.current

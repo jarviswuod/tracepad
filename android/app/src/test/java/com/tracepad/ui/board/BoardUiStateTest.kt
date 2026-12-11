@@ -46,4 +46,17 @@ class BoardUiStateTest {
         assertEquals(BoardSort.CREATED, restored.sort)
         assertFalse(restored.grid)
     }
+
+    @Test
+    fun closingALabelPagesSearchReturnsToThatLabel() {
+        val state = BoardUiState(BoardView.Label("L1"), BoardSort.EDITED, grid = true).apply {
+            openSearch()
+            query = "apple"
+        }
+        assertTrue(state.searchOpen)
+        state.closeSearch()
+        assertFalse(state.searchOpen)
+        assertEquals("", state.query)
+        assertEquals(BoardView.Label("L1"), state.view)
+    }
 }

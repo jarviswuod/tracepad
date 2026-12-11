@@ -16,17 +16,26 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.layout.Box
 import androidx.compose.material3.BottomSheetDefaults
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.TopAppBarScrollBehavior
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -36,6 +45,7 @@ import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.tracepad.domain.BoardSort
 import com.tracepad.ui.TracepadIcons
@@ -45,6 +55,8 @@ import kotlin.math.roundToInt
 const val HOME_SEARCH_BAR_TAG = "home-search-bar"
 const val SORT_SHEET_TAG = "sort-sheet"
 const val SEARCH_HINT = "Search your notes"
+const val PAGE_TOP_BAR_TAG = "page-top-bar"
+const val PAGE_TITLE_TAG = "page-title"
 
 /** 8dp above the bar plus the bar itself: how far the row slides up when the board scrolls down. */
 private val HOME_ROW_HEIGHT = 64.dp
@@ -116,6 +128,91 @@ internal fun HomeTopBar(
             layout(row.width, row.height + offset) { row.place(0, offset) }
         }
     }
+}
+
+/**
+ * Keep's plain top bar for Reminders, a label, Archive and Trash: 64dp, white and flat, turning
+ * #F1F3F4 once the board scrolls under it ([scrollBehavior] is a pinned behavior). The menu button,
+ * the page name, then Search (only when [onSearch] is set), the grid or list toggle and Sort.
+ * [onEmptyTrash] adds Trash's ⋮ menu; its one item shows only when [canEmptyTrash].
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun PageTopBar(
+    title: String,
+    scrollBehavior: TopAppBarScrollBehavior,
+    grid: Boolean,
+    onMenu: () -> Unit,
+    onToggleGrid: () -> Unit,
+    onSort: () -> Unit,
+    onSearch: (() -> Unit)? = null,
+    onEmptyTrash: (() -> Unit)? = null,
+    canEmptyTrash: Boolean = false,
+) {
+    val colors = MaterialTheme.colorScheme
+    val tint = colors.onSurfaceVariant
+    TopAppBar(
+        title = {
+            Text(
+                title,
+                modifier = Modifier.testTag(PAGE_TITLE_TAG),
+                style = MaterialTheme.typography.titleLarge,
+                color = colors.onSurface,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        },
+        modifier = Modifier.testTag(PAGE_TOP_BAR_TAG),
+        navigationIcon = {
+            IconButton(onClick = onMenu) {
+                Icon(TracepadIcons.Menu, contentDescription = "Main menu", tint = tint)
+            }
+        },
+        actions = {
+            if (onSearch != null) {
+                IconButton(onClick = onSearch) {
+                    Icon(TracepadIcons.Search, contentDescription = "Search", tint = tint)
+                }
+            }
+            IconButton(onClick = onToggleGrid) {
+                if (grid) {
+                    Icon(TracepadIcons.List, contentDescription = "List view", tint = tint)
+                } else {
+                    Icon(TracepadIcons.Grid, contentDescription = "Grid view", tint = tint)
+                }
+            }
+            IconButton(onClick = onSort) {
+                Icon(TracepadIcons.SwapVert, contentDescription = "Sort", tint = tint)
+            }
+            if (onEmptyTrash != null) {
+                var menu by remember { mutableStateOf(false) }
+                Box {
+                    // An empty trash has nothing to offer, so the menu doesn't open as an empty box.
+                    IconButton(onClick = { menu = canEmptyTrash }) {
+                        Icon(TracepadIcons.More, contentDescription = "More options", tint = tint)
+                    }
+                    DropdownMenu(
+                        expanded = menu && canEmptyTrash,
+                        onDismissRequest = { menu = false },
+                        containerColor = colors.surface,
+                    ) {
+                        DropdownMenuItem(
+                            text = { Text("Empty trash", style = MaterialTheme.typography.bodyLarge) },
+                            onClick = {
+                                menu = false
+                                onEmptyTrash()
+                            },
+                        )
+                    }
+                }
+            }
+        },
+        colors = TopAppBarDefaults.topAppBarColors(
+            containerColor = colors.surface,
+            scrolledContainerColor = colors.surfaceContainer,
+        ),
+        scrollBehavior = scrollBehavior,
+    )
 }
 
 /** Keep's Sort sheet. Choosing a sort applies it and closes the sheet. Pinned notes stay on top in both. */

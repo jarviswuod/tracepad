@@ -116,10 +116,14 @@ class SearchScreenTest {
         compose.waitForTag(BOARD_TAG)
         results(setOf("pie", "pear", "list"))
 
-        // A label view starts with an empty box, and its search stays inside the label.
+        // A label view opens search from its Search icon, starts with an empty box, and stays inside the label.
         compose.onNodeWithContentDescription("Main menu").performClick()
         compose.onNodeWithTag("drawer-label-$labelId").performClick()
         results(setOf("list", "archived"))
+        compose.onNodeWithTag(SEARCH_FIELD_TAG).assertDoesNotExist()
+        compose.onNodeWithContentDescription("Search").performClick()
+        compose.waitForTag(SEARCH_SCREEN_TAG)
+        assertEquals("", fieldText())
         compose.onNodeWithTag(SEARCH_FIELD_TAG).performTextInput("apple")
         results(setOf("list"))
         compose.onNodeWithTag(INCLUDE_ARCHIVED_TAG).performClick()

@@ -3,10 +3,8 @@ package com.tracepad.ui.board
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Switch
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -19,8 +17,6 @@ import androidx.compose.foundation.lazy.staggeredgrid.rememberLazyStaggeredGridS
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DrawerValue
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.HorizontalDivider
@@ -38,7 +34,6 @@ import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.SwipeToDismissBox
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.rememberDrawerState
 import androidx.compose.material3.rememberSwipeToDismissBoxState
@@ -57,8 +52,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.selected
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
@@ -70,6 +63,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.DrawerState
 import androidx.compose.material3.NavigationDrawerItemDefaults
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import com.tracepad.R
 import com.tracepad.data.local.BoardCard
@@ -91,7 +85,7 @@ const val UNDO_SNACKBAR_MS = 5_000L
 /**
  * Which list the board shows, its sort, grid or list, and the search. Kept across screens and rotation.
  * Search follows the page: choosing another view clears the box and turns the archived switch off.
- * On Notes, [searchOpen] says whether the search screen covers the board.
+ * On Notes and label pages, [searchOpen] says whether the search screen covers the board.
  */
 class BoardUiState(
     view: BoardView,
@@ -194,19 +188,8 @@ fun BoardScreen(
 ) {
     val view = state.view
     val sort = state.sort
-    // Notes searches on its own screen; a label page still searches in the row under its top bar.
-    val searchable = view is BoardView.Label
-    val query = state.query
-    val includeArchived = state.includeArchived
-    val searching = searchable && query.isNotBlank()
-    val cards by produceState<List<BoardCard>?>(null, view, sort, searching, query, includeArchived) {
-        repository.boardChanges().collect {
-            value = if (searching) {
-                repository.searchBoard(query, includeArchived, (view as? BoardView.Label)?.labelId, sort)
-            } else {
-                repository.listBoard(view, sort)
-            }
-        }
+    val cards by produceState<List<BoardCard>?>(null, view, sort) {
+        repository.boardChanges().collect { value = repository.listBoard(view, sort) }
     }
     val labels by produceState(emptyList<LabelEntity>()) {
         repository.boardChanges().collect { value = repository.listLabels() }
@@ -215,13 +198,17 @@ fun BoardScreen(
     val uiScope = rememberCoroutineScope()
     val snackbar = remember { SnackbarHostState() }
     var confirmEmpty by remember { mutableStateOf(false) }
-    var sortMenu by remember { mutableStateOf(false) }
     var sortSheet by remember { mutableStateOf(false) }
     var editLabels by remember { mutableStateOf(EditLabels.Closed) }
     // Hoisted so the board keeps its place while the search screen covers it.
     val gridState = rememberLazyStaggeredGridState()
     val homeBar = TopAppBarDefaults.enterAlwaysScrollBehavior()
-    LaunchedEffect(view) { homeBar.state.heightOffset = 0f }
+    // The other pages' bar stays put and only changes color once the board is under it.
+    val pageBar = TopAppBarDefaults.pinnedScrollBehavior()
+    LaunchedEffect(view) {
+        homeBar.state.heightOffset = 0f
+        pageBar.state.contentOffset = 0f
+    }
 
     LaunchedEffect(undo) {
         val trashed = undo ?: return@LaunchedEffect
@@ -240,7 +227,9 @@ fun BoardScreen(
     }
 
     val onNotes = view == BoardView.Notes
-    if (onNotes && state.searchOpen) {
+    // Notes and label pages search on their own screen; a label page's search stays inside the label.
+    val searchable = onNotes || view is BoardView.Label
+    if (searchable && state.searchOpen) {
         SearchScreen(repository, appScope, deviceId, state, snackbar, onOpen)
     } else ModalNavigationDrawer(
         drawerState = drawer,
@@ -260,7 +249,7 @@ fun BoardScreen(
     ) {
         Scaffold(
             modifier = Modifier.testTag(BOARD_TAG)
-                .then(if (onNotes) Modifier.nestedScroll(homeBar.nestedScrollConnection) else Modifier),
+                .nestedScroll(if (onNotes) homeBar.nestedScrollConnection else pageBar.nestedScrollConnection),
             topBar = {
                 if (onNotes) {
                     HomeTopBar(
@@ -271,50 +260,18 @@ fun BoardScreen(
                         onToggleGrid = { state.grid = !state.grid },
                         onSort = { sortSheet = true },
                     )
-                } else Column {
-                    TopAppBar(
-                        title = { Text(viewTitle(view, labels, stringResource(R.string.app_name))) },
-                        navigationIcon = {
-                            IconButton(onClick = { uiScope.launch { drawer.open() } }) {
-                                Icon(TracepadIcons.Menu, contentDescription = "Main menu")
-                            }
-                        },
-                        actions = {
-                            if (view == BoardView.Trash && !cards.isNullOrEmpty()) {
-                                TextButton(onClick = { confirmEmpty = true }) { Text("Empty trash") }
-                            }
-                            IconButton(onClick = { state.grid = !state.grid }) {
-                                if (state.grid) {
-                                    Icon(TracepadIcons.List, contentDescription = "List view")
-                                } else {
-                                    Icon(TracepadIcons.Grid, contentDescription = "Grid view")
-                                }
-                            }
-                            Box {
-                                IconButton(onClick = { sortMenu = true }) {
-                                    Icon(TracepadIcons.More, contentDescription = "Sort")
-                                }
-                                DropdownMenu(expanded = sortMenu, onDismissRequest = { sortMenu = false }) {
-                                    SortItem("Recently edited", sort == BoardSort.EDITED) {
-                                        state.sort = BoardSort.EDITED
-                                        sortMenu = false
-                                    }
-                                    SortItem("Newest created", sort == BoardSort.CREATED) {
-                                        state.sort = BoardSort.CREATED
-                                        sortMenu = false
-                                    }
-                                }
-                            }
-                        },
+                } else {
+                    PageTopBar(
+                        title = viewTitle(view, labels, stringResource(R.string.app_name)),
+                        scrollBehavior = pageBar,
+                        grid = state.grid,
+                        onMenu = { uiScope.launch { drawer.open() } },
+                        onToggleGrid = { state.grid = !state.grid },
+                        onSort = { sortSheet = true },
+                        onSearch = if (view is BoardView.Label) state::openSearch else null,
+                        onEmptyTrash = if (view == BoardView.Trash) ({ confirmEmpty = true }) else null,
+                        canEmptyTrash = !cards.isNullOrEmpty(),
                     )
-                    if (searchable) {
-                        SearchRow(
-                            query = query,
-                            onQuery = { state.query = it },
-                            includeArchived = includeArchived,
-                            onIncludeArchived = { state.includeArchived = it },
-                        )
-                    }
                 }
             },
             floatingActionButton = {
@@ -328,13 +285,7 @@ fun BoardScreen(
         ) { padding ->
             val shown = cards ?: return@Scaffold Box(Modifier.padding(padding))
             if (shown.isEmpty()) {
-                Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) {
-                    Text(
-                        text = if (searching) "No notes match" else stringResource(R.string.board_empty),
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
+                EmptyBoard(view, Modifier.padding(padding))
                 return@Scaffold
             }
             val inTrash = view == BoardView.Trash
@@ -356,11 +307,11 @@ fun BoardScreen(
             ) {
                 if (showGroups) {
                     heading("Pinned")
-                    cardItems(pinned, state.grid, searching, canSwipe, archive, onOpen)
+                    cardItems(pinned, state.grid, false, canSwipe, archive, onOpen)
                     heading("Others")
-                    cardItems(shown.filter { !it.note.isPinned }, state.grid, searching, canSwipe, archive, onOpen)
+                    cardItems(shown.filter { !it.note.isPinned }, state.grid, false, canSwipe, archive, onOpen)
                 } else {
-                    cardItems(shown, state.grid, searching, canSwipe, archive, onOpen)
+                    cardItems(shown, state.grid, false, canSwipe, archive, onOpen)
                 }
             }
         }
@@ -372,8 +323,7 @@ fun BoardScreen(
     if (confirmEmpty) {
         AlertDialog(
             onDismissRequest = { confirmEmpty = false },
-            title = { Text("Empty trash?") },
-            text = { Text("Every note in the trash will be removed.") },
+            text = { Text("All notes in Trash will be permanently deleted.", style = MaterialTheme.typography.bodyLarge) },
             confirmButton = {
                 TextButton(onClick = {
                     confirmEmpty = false
@@ -399,30 +349,34 @@ fun BoardScreen(
     }
 }
 
+const val BOARD_EMPTY_TAG = "board-empty"
 const val SEARCH_FIELD_TAG = "search-field"
 const val INCLUDE_ARCHIVED_TAG = "include-archived"
 
-/** The search box and, beside it, the switch that brings archived notes into the results. */
+private val EMPTY_ICON_TINT = Color(0xFFDADCE0)
+
+/** Keep's empty page: a large grey outline icon and one line saying what would show here. */
 @Composable
-private fun SearchRow(query: String, onQuery: (String) -> Unit, includeArchived: Boolean, onIncludeArchived: (Boolean) -> Unit) {
-    Row(
-        Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        OutlinedTextField(
-            value = query,
-            onValueChange = onQuery,
-            placeholder = { Text("Search your notes") },
-            singleLine = true,
-            shape = RoundedCornerShape(24.dp),
-            modifier = Modifier.weight(1f).testTag(SEARCH_FIELD_TAG),
-        )
-        Text("Include archived", Modifier.padding(start = 8.dp, end = 4.dp), style = MaterialTheme.typography.labelMedium)
-        Switch(
-            checked = includeArchived,
-            onCheckedChange = onIncludeArchived,
-            modifier = Modifier.testTag(INCLUDE_ARCHIVED_TAG),
-        )
+private fun EmptyBoard(view: BoardView, modifier: Modifier) {
+    val (icon, text) = when (view) {
+        BoardView.Notes -> TracepadIcons.Notes to R.string.board_empty
+        BoardView.Reminders -> TracepadIcons.Remind to R.string.board_empty_reminders
+        is BoardView.Label -> TracepadIcons.Label to R.string.board_empty_label
+        BoardView.Archive -> TracepadIcons.Archive to R.string.board_empty_archive
+        BoardView.Trash -> TracepadIcons.Delete to R.string.board_empty_trash
+    }
+    Box(modifier.fillMaxSize().testTag(BOARD_EMPTY_TAG), contentAlignment = Alignment.Center) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Icon(icon, contentDescription = null, modifier = Modifier.size(120.dp), tint = EMPTY_ICON_TINT)
+            Spacer(Modifier.height(16.dp))
+            Text(
+                stringResource(text),
+                modifier = Modifier.padding(horizontal = 16.dp),
+                style = MaterialTheme.typography.bodyLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center,
+            )
+        }
     }
 }
 
@@ -549,14 +503,5 @@ private fun DrawerEntry(label: String, tag: String, icon: ImageVector, selected:
             unselectedIconColor = colors.onSurfaceVariant,
             unselectedTextColor = colors.onSurface,
         ),
-    )
-}
-
-@Composable
-private fun SortItem(label: String, selected: Boolean, onClick: () -> Unit) {
-    DropdownMenuItem(
-        text = { Text(label, fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal) },
-        onClick = onClick,
-        modifier = Modifier.semantics { this.selected = selected },
     )
 }

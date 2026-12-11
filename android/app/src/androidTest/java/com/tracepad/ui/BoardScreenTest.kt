@@ -176,7 +176,7 @@ class BoardScreenTest {
         compose.onNodeWithContentDescription("Main menu").performClick()
         compose.onNodeWithTag("drawer-trash").performClick()
         compose.waitUntil { compose.cardOrder().isEmpty() }
-        compose.onNodeWithText("Take a note").assertIsDisplayed()
+        compose.onNodeWithText("No notes in Trash").assertIsDisplayed()
 
         compose.onNodeWithContentDescription("Main menu").performClick()
         compose.onNodeWithTag("drawer-notes").performClick()
