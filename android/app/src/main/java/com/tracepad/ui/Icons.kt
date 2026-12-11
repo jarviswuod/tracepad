@@ -113,6 +113,11 @@ object TracepadIcons {
 
     /** A "T": the create menu's "Text". */
     val TextNote = icon("textNote", "M450-160v-580H240v-60h480v60H510v580h-60Z")
+    /** Material Symbols' add_box: the editor's "Add". */
+    val AddBox = icon(
+        "addBox",
+        "M450-290h60v-160h160v-60H510v-160h-60v160H290v60h160v160ZM180-120q-24 0-42-18t-18-42v-600q0-24 18-42t42-18h600q24 0 42 18t18 42v600q0 24-18 42t-42 18H180Zm0-60h600v-600H180v600Z",
+    )
 
     private fun icon(name: String, pathData: String): ImageVector =
         ImageVector.Builder(

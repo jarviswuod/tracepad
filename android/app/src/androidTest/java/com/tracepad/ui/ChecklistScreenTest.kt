@@ -46,7 +46,7 @@ class ChecklistScreenTest {
         compose.onNodeWithTag(EDITOR_TITLE_TAG).performTextInput("Shop")
         compose.onNodeWithTag(EDITOR_BODY_TAG).performTextInput("Milk\nEggs")
 
-        compose.onNodeWithContentDescription("More options").performClick()
+        compose.onNodeWithContentDescription("Add").performClick()
         compose.onNodeWithText("Show checkboxes").performClick()
         compose.waitUntil { runCatching { onlyNoteId() }.isSuccess }
         val noteId = onlyNoteId()
@@ -65,7 +65,8 @@ class ChecklistScreenTest {
         val eggsY = compose.onNodeWithTag(checklistItemTag(eggs.id)).fetchSemanticsNode().positionInRoot.y
         assert(milkY > eggsY) { "the ticked item sits below the unticked one" }
 
-        compose.onNodeWithContentDescription("Version history").performClick()
+        compose.onNodeWithContentDescription("More options").performClick()
+        compose.onNodeWithText("Version history").performClick()
         compose.waitUntil { compose.onAllNodes(hasText("Ticked")).fetchSemanticsNodes().isNotEmpty() }
         // Leaving for history cut the item edit as a second version; the tick made none.
         assertEquals(2, versions(noteId).size)
@@ -83,10 +84,10 @@ class ChecklistScreenTest {
         compose.onNodeWithText("Text").performClick()
         compose.waitForTag(EDITOR_TITLE_TAG)
         compose.onNodeWithTag(EDITOR_BODY_TAG).performTextInput("One\nTwo")
-        compose.onNodeWithContentDescription("More options").performClick()
+        compose.onNodeWithContentDescription("Add").performClick()
         compose.onNodeWithText("Show checkboxes").performClick()
         compose.waitUntil { runCatching { versions(onlyNoteId()).size == 1 }.getOrDefault(false) }
-        compose.onNodeWithContentDescription("More options").performClick()
+        compose.onNodeWithContentDescription("Add").performClick()
         compose.onNodeWithText("Hide checkboxes").performClick()
         val noteId = onlyNoteId()
         compose.waitUntil { versions(noteId).size == 2 }

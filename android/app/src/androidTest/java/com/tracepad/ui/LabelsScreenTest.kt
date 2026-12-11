@@ -104,8 +104,7 @@ class LabelsScreenTest {
         compose.waitForTag(EDITOR_TITLE_TAG)
         compose.onNodeWithContentDescription("Pin note").performClick()
         compose.waitUntil { exists(androidx.compose.ui.test.hasContentDescription("Unpin note")) }
-        compose.onNodeWithContentDescription("More options").performClick()
-        compose.onNodeWithText("Color").performClick()
+        compose.onNodeWithContentDescription("Color").performClick()
         compose.onNodeWithContentDescription("Red").performClick()
         compose.waitUntil { runBlocking { app.db.noteDao().getNote("a")!!.color } == "#f28b82" }
         compose.onNodeWithText("Done").performClick()

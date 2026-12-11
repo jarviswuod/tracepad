@@ -41,7 +41,8 @@ class HistoryScreenTest {
         compose.waitForTag(noteCardTag(noteId))
         compose.onNodeWithTag(noteCardTag(noteId)).performClick()
         compose.waitForTag(EDITOR_TAG)
-        compose.onNodeWithContentDescription("Version history").performClick()
+        compose.onNodeWithContentDescription("More options").performClick()
+        compose.onNodeWithText("Version history").performClick()
         compose.waitForTag(HISTORY_TAG)
     }
 

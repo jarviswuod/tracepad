@@ -286,7 +286,8 @@ class EditorController(
         if (result is CommitResult.Cut) {
             openedVersionId = result.versionId
             openedContent = content
-            if (note == null) note = repository.getNote(noteId)
+            // Read again on every cut, so the More sheet's "Edited" time is the new version's.
+            note = repository.getNote(noteId)
         }
         settle(content)
         if (!left && snapshot() != content) typed()

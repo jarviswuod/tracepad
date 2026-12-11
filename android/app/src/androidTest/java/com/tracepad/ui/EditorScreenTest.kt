@@ -110,7 +110,8 @@ class EditorScreenTest {
         // Trash from the editor, then Undo.
         compose.onNodeWithTag(noteCardTag("n1")).performClick()
         compose.waitForTag(EDITOR_TAG)
-        compose.onNodeWithContentDescription("Move to trash").performClick()
+        compose.onNodeWithContentDescription("More options").performClick()
+        compose.onNodeWithText("Delete").performClick()
         compose.waitUntil { runCatching { compose.onNodeWithText("Undo").assertExists() }.isSuccess }
         compose.onNodeWithText("Note moved to trash").assertIsDisplayed()
         compose.onNodeWithText("Undo").performClick()
@@ -120,7 +121,8 @@ class EditorScreenTest {
         // Trash again; it shows in Trash with 30 days left, opens read-only, and restores.
         compose.onNodeWithTag(noteCardTag("n1")).performClick()
         compose.waitForTag(EDITOR_TAG)
-        compose.onNodeWithContentDescription("Move to trash").performClick()
+        compose.onNodeWithContentDescription("More options").performClick()
+        compose.onNodeWithText("Delete").performClick()
         compose.waitUntil { compose.onAllNodesWithTagCount(noteCardTag("n1")) == 0 }
         compose.onNodeWithContentDescription("Main menu").performClick()
         compose.onNodeWithTag("drawer-trash").performClick()
