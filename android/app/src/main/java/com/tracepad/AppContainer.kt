@@ -13,6 +13,7 @@ import com.tracepad.data.remote.KeystoreTokenCipher
 import com.tracepad.data.remote.RemoteApis
 import com.tracepad.data.remote.SessionTokens
 import com.tracepad.data.remote.TokenStore
+import com.tracepad.reminders.ReminderScheduler
 import com.tracepad.sync.OpenNote
 import com.tracepad.sync.SyncEngine
 import com.tracepad.sync.SyncScheduler
@@ -23,6 +24,7 @@ import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.launch
@@ -83,6 +85,8 @@ class AppContainer(
     val appScope: CoroutineScope,
     val draftDebounceMs: Long = DRAFT_DEBOUNCE_MS,
     val sync: SyncServices? = null,
+    /** AlarmManager reminders. Absent in screen tests, which set no alarms. */
+    val reminders: ReminderScheduler? = null,
 ) {
     /**
      * Startup cleanup runs once per process, before the board shows: expired trash goes, then leftover
@@ -96,6 +100,14 @@ class AppContainer(
     }
 
     init {
+        // Alarms follow Room: a set, change or remove here, a reminder pulled from another device, a trash or a
+        // restore. The first run in a process arms every reminder. Not cancelled midway, so a late notice is
+        // never recorded without being shown.
+        reminders?.let { scheduler ->
+            appScope.launch {
+                repository.reminderChanges().conflate().collect { runCatching { scheduler.sync() } }
+            }
+        }
         sync?.let { services ->
             // Sync soon after each save. The waiting count changes at once.
             appScope.launch {

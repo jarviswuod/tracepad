@@ -27,6 +27,9 @@ import com.tracepad.domain.editedAfterTrash
 import com.tracepad.domain.openConflict
 import com.tracepad.domain.parentsOf
 import com.tracepad.domain.pointerAfterPick
+import com.tracepad.domain.refusalForFireAt
+import com.tracepad.domain.reminderHasFired
+import com.tracepad.domain.reminderIsPaused
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -125,6 +128,27 @@ data class OpenedNote(
 data class NoteHistory(
     val versions: List<NoteVersionEntity>,
     val events: List<HistoryEventEntity>,
+)
+
+sealed interface SetReminderResult {
+    /** [changed] is false when the note already had this time. */
+    data class Saved(val changed: Boolean) : SetReminderResult
+
+    /** "Pick a future time." Nothing was written. */
+    data object PastTime : SetReminderResult
+
+    /** The note has no row yet, or is gone. */
+    data object NoNote : SetReminderResult
+}
+
+/** One reminder with what the alarms need: whether it is paused, and the note's title for the notification. */
+data class ReminderWatch(
+    val noteId: String,
+    val fireAt: Instant,
+    val lastFiredAt: Instant?,
+    /** The note is trashed or missing. */
+    val paused: Boolean,
+    val title: String?,
 )
 
 /** The tables the board reads. A write to any of them refreshes the board. */
@@ -669,6 +693,86 @@ class NoteRepository(
             )
             true
         }
+
+    // ---- Reminders ----
+
+    /** Emits once at start and after any write to reminders or notes, since trashing a note pauses its reminder. */
+    fun reminderChanges(): Flow<Unit> = db.invalidationTracker.createFlow("reminders", "notes").map { }
+
+    suspend fun getReminder(noteId: String): ReminderEntity? = db.reminderDao().get(noteId)
+
+    /**
+     * Set the note's one reminder, or move it. A past time is refused before any write; the same time is left
+     * as it is. A change writes the reminder, one history entry and one outbox row. No version is cut.
+     * `repeat_interval` stays empty: repeating reminders are version 2.
+     */
+    suspend fun setReminder(noteId: String, fireAt: Instant, deviceId: String): SetReminderResult {
+        val at = now()
+        val due = fireAt.truncatedTo(ChronoUnit.MILLIS)
+        if (refusalForFireAt(due, at) != null) return SetReminderResult.PastTime
+        return db.withTransaction {
+            val note = notes.getNote(noteId) ?: return@withTransaction SetReminderResult.NoNote
+            val existing = db.reminderDao().get(noteId)
+            if (existing != null && existing.fireAt == due) return@withTransaction SetReminderResult.Saved(changed = false)
+            val reminder = ReminderEntity(
+                noteId = noteId, userId = note.userId, fireAt = due, repeatInterval = null,
+                lastFiredAt = null, dismissedAt = null, pushSentAt = null, updatedAt = at,
+            )
+            db.reminderDao().upsert(reminder)
+            addHistory(
+                noteId, deviceId,
+                if (existing == null) HistoryEventType.REMINDER_SET else HistoryEventType.REMINDER_CHANGED,
+                reminderEventPayload(due), at,
+            )
+            queue(
+                EntityType.REMINDER, noteId, if (existing == null) ChangeOp.CREATE else ChangeOp.UPDATE,
+                reminderPayload(reminder), at, note.userId,
+            )
+            SetReminderResult.Saved(changed = true)
+        }
+    }
+
+    /** Remove the note's reminder: one history entry and one outbox row. A note with none is left alone. */
+    suspend fun removeReminder(noteId: String, deviceId: String): Boolean = db.withTransaction {
+        val note = notes.getNote(noteId) ?: return@withTransaction false
+        val existing = db.reminderDao().get(noteId) ?: return@withTransaction false
+        val at = now()
+        db.reminderDao().delete(noteId)
+        addHistory(noteId, deviceId, HistoryEventType.REMINDER_REMOVED, reminderEventPayload(existing.fireAt), at)
+        queue(EntityType.REMINDER, noteId, ChangeOp.DELETE, reminderKeyPayload(noteId), at, note.userId)
+        true
+    }
+
+    /** Every reminder, soonest first, with its pause state and the note's current title. */
+    suspend fun listReminderWatches(): List<ReminderWatch> =
+        db.reminderDao().getAll().sortedWith(compareBy<ReminderEntity> { it.fireAt }.thenBy { it.noteId }).map { reminder ->
+            val note = notes.getNote(reminder.noteId)
+            ReminderWatch(
+                noteId = reminder.noteId,
+                fireAt = reminder.fireAt,
+                lastFiredAt = reminder.lastFiredAt,
+                paused = reminderIsPaused(note != null, note?.trashedAt),
+                title = note?.currentVersionId?.let { notes.getVersion(it) }?.title,
+            )
+        }
+
+    /**
+     * Record that this fire time was delivered, so it is not shown again here or on the next boot. Only one
+     * caller wins, so an alarm and a late check can never both show it. No history entry: firing is not a set,
+     * change or remove. One outbox row, because the reminder row changed. A different fire time, or one already
+     * delivered, is left alone. An alarm that runs early is recorded at the fire time, so it still counts.
+     */
+    suspend fun markReminderFired(noteId: String, fireAt: Instant): Boolean = db.withTransaction {
+        val existing = db.reminderDao().get(noteId) ?: return@withTransaction false
+        if (existing.fireAt != fireAt || reminderHasFired(existing.fireAt, existing.lastFiredAt)) {
+            return@withTransaction false
+        }
+        val at = now()
+        val reminder = existing.copy(lastFiredAt = if (at >= fireAt) at else fireAt, updatedAt = at)
+        db.reminderDao().upsert(reminder)
+        queue(EntityType.REMINDER, noteId, ChangeOp.UPDATE, reminderPayload(reminder), at, reminder.userId)
+        true
+    }
 
     /** Set `trashed_at`. Pin, archive, color and the current version stay as they are. */
     suspend fun moveToTrash(noteId: String, deviceId: String): Boolean {

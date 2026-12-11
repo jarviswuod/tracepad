@@ -94,6 +94,8 @@ import com.tracepad.domain.NoteKind
 import com.tracepad.domain.draftHeading
 import com.tracepad.domain.draftPresence
 import com.tracepad.domain.normalizeChecklistItems
+import com.tracepad.reminders.canScheduleExactAlarms
+import com.tracepad.reminders.exactAlarmSettingsIntent
 import com.tracepad.sync.OpenNote
 import kotlinx.coroutines.delay
 import com.tracepad.domain.ChecklistItem
@@ -182,6 +184,9 @@ fun EditorScreen(
     var addSheet by remember { mutableStateOf(false) }
     var moreSheet by remember { mutableStateOf(false) }
     var colorSheet by remember { mutableStateOf(false) }
+    var reminderSheet by remember { mutableStateOf(false) }
+    var exactAlarmAsk by remember { mutableStateOf(false) }
+    val context = LocalContext.current
     // Label note covers the editor without leaving it, so the controller and its draft stay alive.
     var labelScreen by remember { mutableStateOf(false) }
     // Hoisted so the note keeps its place while Label note covers it.
@@ -226,8 +231,10 @@ fun EditorScreen(
         EditorTopBar(
             pinned = controller.note?.isPinned == true,
             archived = controller.isArchived,
+            hasReminder = controller.reminder != null,
             onBack = leave,
             onPin = { controller.togglePin() },
+            onRemind = { reminderSheet = true },
             onArchive = { onArchive(controller) },
         )
         Column(
@@ -311,6 +318,26 @@ fun EditorScreen(
             }
         }
     }
+    if (reminderSheet) {
+        ReminderSheet(
+            color = background,
+            reminder = controller.reminder,
+            onSave = { controller.setReminder(it) },
+            // Without Alarms & reminders the alarm may be late, so Tracepad asks for it.
+            onSaved = { if (!canScheduleExactAlarms(context)) exactAlarmAsk = true },
+            onRemove = { controller.removeReminder() },
+            onDismiss = { reminderSheet = false },
+        )
+    }
+    if (exactAlarmAsk) {
+        ExactAlarmDialog(
+            onAllow = {
+                exactAlarmAsk = false
+                exactAlarmSettingsIntent(context)?.let { runCatching { context.startActivity(it) } }
+            },
+            onDismiss = { exactAlarmAsk = false },
+        )
+    }
     if (colorSheet) {
         // The sheet takes the note's color as it changes, and stays open after a pick.
         EditorSheet(background, EDITOR_COLOR_SHEET_TAG, bottomSpace = 24.dp, onDismiss = { colorSheet = false }) {
@@ -373,13 +400,15 @@ private val BUTTON_FILL = Color.Black.copy(alpha = 0.06f)
 /** Black at 8%: the fill of a label chip. */
 private val CHIP_FILL = Color.Black.copy(alpha = 0.08f)
 
-/** Back on the left; Pin and Archive on the right. Task 35 adds the reminder bell between them. */
+/** Back on the left; Pin, the reminder bell and Archive on the right. */
 @Composable
 private fun EditorTopBar(
     pinned: Boolean,
     archived: Boolean,
+    hasReminder: Boolean,
     onBack: () -> Unit,
     onPin: () -> Unit,
+    onRemind: () -> Unit,
     onArchive: () -> Unit,
 ) {
     Row(
@@ -405,6 +434,13 @@ private fun EditorTopBar(
             name = if (pinned) "Unpin note" else "Pin note",
             shape = RoundedCornerShape(12.dp),
             onClick = onPin,
+        )
+        Spacer(Modifier.width(8.dp))
+        BarButton(
+            icon = TracepadIcons.Remind,
+            name = if (hasReminder) "Change reminder" else "Remind me",
+            shape = RoundedCornerShape(12.dp),
+            onClick = onRemind,
         )
         Spacer(Modifier.width(8.dp))
         BarButton(

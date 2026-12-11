@@ -130,3 +130,21 @@ internal fun labelEventPayload(labelId: String): JsonObject = JsonObject(mapOf("
 
 /** The payload of a ticked or unticked history entry. */
 internal fun tickEventPayload(itemId: String): JsonObject = JsonObject(mapOf("item_id" to JsonPrimitive(itemId)))
+
+/** ReminderPayload. `push_sent_at` is the server's and is not sent. */
+internal fun reminderPayload(reminder: ReminderEntity): JsonObject = JsonObject(
+    mapOf(
+        "note_id" to JsonPrimitive(reminder.noteId),
+        "fire_at" to time(reminder.fireAt),
+        "repeat_interval" to text(reminder.repeatInterval),
+        "last_fired_at" to time(reminder.lastFiredAt),
+        "dismissed_at" to time(reminder.dismissedAt),
+        "updated_at" to time(reminder.updatedAt),
+    ),
+)
+
+/** A reminder delete names the note. */
+internal fun reminderKeyPayload(noteId: String): JsonObject = JsonObject(mapOf("note_id" to JsonPrimitive(noteId)))
+
+/** The payload of a reminder_set, reminder_changed or reminder_removed history entry. */
+internal fun reminderEventPayload(fireAt: Instant): JsonObject = JsonObject(mapOf("fire_at" to time(fireAt)))

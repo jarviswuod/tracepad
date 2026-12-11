@@ -6,6 +6,7 @@ import androidx.compose.runtime.setValue
 import com.tracepad.data.local.CommitResult
 import com.tracepad.data.local.NoteRepository
 import com.tracepad.data.local.OpenedNote
+import com.tracepad.data.local.ReminderEntity
 import com.tracepad.data.local.draftContent
 import com.tracepad.data.local.versionContent
 import com.tracepad.domain.ChecklistContent
@@ -16,6 +17,7 @@ import com.tracepad.domain.checklistDisplayOrder
 import com.tracepad.domain.checklistItemsToBody
 import com.tracepad.domain.isUnchangedContent
 import com.tracepad.domain.normalizeChecklistItems
+import com.tracepad.domain.refusalForFireAt
 import com.tracepad.domain.textToChecklistItems
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -23,6 +25,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import java.time.Instant
 import java.util.UUID
 
 /** A draft is saved this long after the last keystroke, as on the web. */
@@ -43,7 +46,7 @@ fun savingDotState(hasUnsavedKeystrokes: Boolean, hasPendingOutbox: Boolean): Sa
  * when they start. [scope] outlives the screen, so the version cut on leaving is always written.
  *
  * Checklist item edits are text edits: they cut a version on leaving. Turning the note into a checklist,
- * or back, cuts a version right away. Ticks, pin, color and labels cut none; a note that has never been
+ * or back, cuts a version right away. Ticks, pin, color, labels and reminders cut none; a note that has never been
  * saved gets its first version before one of them is written, since they belong to a note row.
  * A new note can start as a checklist; its first version is cut the same way as a text note's.
  */
@@ -91,6 +94,10 @@ class EditorController(
     var labelIds by mutableStateOf(emptySet<String>())
         private set
 
+    /** The note's one reminder, or null. */
+    var reminder by mutableStateOf<ReminderEntity?>(null)
+        private set
+
     var hasUnsavedKeystrokes by mutableStateOf(false)
         private set
     var hasPendingOutbox by mutableStateOf(false)
@@ -113,6 +120,7 @@ class EditorController(
             hasPendingOutbox = repository.noteHasPendingOutbox(noteId)
             ticked = repository.listTickedItemIds(noteId)
             labelIds = repository.listActiveLabelIds(noteId)
+            reminder = repository.getReminder(noteId)
         }
     }
 
@@ -233,6 +241,24 @@ class EditorController(
     /** Make a label and put it on this note. A blank or taken name does nothing. */
     fun createLabel(name: String): Job = withNote {
         repository.createLabel(name)?.let { repository.addLabelToNote(noteId, it.id, deviceId) }
+    }
+
+    /**
+     * Set or move the reminder. A time that is not after [now] is refused at once with "Pick a future time." and
+     * nothing is written. No version is cut; a note never saved gets its first version first.
+     */
+    fun setReminder(fireAt: Instant, now: Instant = Instant.now()): String? {
+        refusalForFireAt(fireAt, now)?.let { return it }
+        withNote {
+            repository.setReminder(noteId, fireAt, deviceId)
+            reminder = repository.getReminder(noteId)
+        }
+        return null
+    }
+
+    fun removeReminder(): Job = withNote {
+        repository.removeReminder(noteId, deviceId)
+        reminder = repository.getReminder(noteId)
     }
 
     /** Ctrl+S: a version now. The editor stays open. */

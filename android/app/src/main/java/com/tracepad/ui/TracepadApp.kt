@@ -13,6 +13,7 @@ import androidx.compose.ui.Modifier
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
+import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.toRoute
 import com.tracepad.AppContainer
 import com.tracepad.data.local.BoardView
@@ -69,8 +70,12 @@ data class TrashedNoteRoute(val noteId: String)
 @Serializable
 data class EditLabelsRoute(val focusNew: Boolean)
 
+/**
+ * [openNoteId] is the note of a tapped reminder. It opens in the editor, or read-only if it is in the trash, and
+ * [onOpenNoteHandled] clears it.
+ */
 @Composable
-fun TracepadApp(container: AppContainer) {
+fun TracepadApp(container: AppContainer, openNoteId: String? = null, onOpenNoteHandled: () -> Unit = {}) {
     TracepadTheme {
         var deviceId by remember { mutableStateOf<String?>(null) }
         LaunchedEffect(container) { deviceId = container.awaitStartup() }
@@ -250,6 +255,18 @@ fun TracepadApp(container: AppContainer) {
                     onDone = { navController.popBackStack() },
                 )
             }
+        }
+
+        LaunchedEffect(openNoteId) {
+            val noteId = openNoteId ?: return@LaunchedEffect
+            onOpenNoteHandled()
+            val note = repository.getNote(noteId) ?: return@LaunchedEffect
+            val current = navController.currentBackStackEntry
+            // Already open in the editor: leave it as it is.
+            if (current?.destination?.hasRoute<EditorRoute>() == true && current.toRoute<EditorRoute>().noteId == noteId) {
+                return@LaunchedEffect
+            }
+            navController.navigate(if (note.trashedAt != null) TrashedNoteRoute(noteId) else EditorRoute(noteId))
         }
     }
 }
