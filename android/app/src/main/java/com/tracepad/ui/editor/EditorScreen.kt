@@ -3,6 +3,7 @@ package com.tracepad.ui.editor
 import android.text.format.DateFormat
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -15,6 +16,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
@@ -24,14 +26,15 @@ import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.BottomSheetDefaults
-import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledIconButton
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
@@ -39,14 +42,12 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.TextField
-import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -54,8 +55,12 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.SolidColor
@@ -73,6 +78,8 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -463,85 +470,217 @@ private fun NoteTextField(
     )
 }
 
-/** Items with a tick box. Ticked items are struck through and sit at the bottom. */
+/** Where the cursor goes next: an item, at the start of its text or at the end. */
+private data class ItemFocus(val itemId: String, val atEnd: Boolean)
+
+/**
+ * Keep's checklist. Unticked items, then "List item", then the ticked ones under a divider and a
+ * "N ticked items" line that folds them away. Enter splits an item at the cursor; Backspace on an empty
+ * item removes it. Only the focused row shows its arrows and X. Folding is screen state only.
+ */
 @Composable
 private fun Checklist(controller: EditorController, focusItemId: String?, focus: FocusRequester) {
-    val shown = controller.shownItems
     val ticked = controller.ticked
-    shown.forEach { item ->
-        ChecklistRow(
-            item = item,
-            done = item.id in ticked,
-            onTick = { controller.setTicked(item.id, it) },
-            onText = { controller.updateItem(item.id, it) },
-            onUp = { controller.moveItem(item.id, -1) },
-            onDown = { controller.moveItem(item.id, 1) },
-            onRemove = { controller.removeItem(item.id) },
-            focusRequester = focus.takeIf { item.id == focusItemId },
-        )
+    val (done, open) = controller.shownItems.partition { it.id in ticked }
+    var focusedId by remember { mutableStateOf<String?>(null) }
+    var moveFocus by remember { mutableStateOf<ItemFocus?>(null) }
+    var tickedShown by remember { mutableStateOf(true) }
+    val row: @Composable (ChecklistItem) -> Unit = { item ->
+        key(item.id) {
+            ChecklistRow(
+                item = item,
+                done = item.id in ticked,
+                focused = focusedId == item.id,
+                focusRequest = moveFocus?.takeIf { it.itemId == item.id },
+                onFocusRequestDone = { moveFocus = null },
+                onFocusChanged = { has ->
+                    if (has) focusedId = item.id else if (focusedId == item.id) focusedId = null
+                },
+                onTick = { controller.setTicked(item.id, it) },
+                onText = { controller.updateItem(item.id, it) },
+                onEnter = { cursor -> controller.splitItem(item.id, cursor)?.let { moveFocus = ItemFocus(it, atEnd = false) } },
+                onBackspace = {
+                    controller.removeEmptyItem(item.id)?.also { moveFocus = ItemFocus(it, atEnd = true) } != null
+                },
+                onUp = { controller.moveItem(item.id, -1) },
+                onDown = { controller.moveItem(item.id, 1) },
+                onRemove = { controller.removeItem(item.id) },
+                startFocus = focus.takeIf { item.id == focusItemId },
+            )
+        }
     }
-    TextButton(onClick = { controller.addItem() }, modifier = Modifier.padding(horizontal = 8.dp)) {
-        Icon(TracepadIcons.Add, contentDescription = null)
-        Text("List item", Modifier.padding(start = 8.dp))
+    open.forEach { row(it) }
+    AddItemRow(onClick = { controller.addItem()?.let { moveFocus = ItemFocus(it, atEnd = false) } })
+    if (done.isNotEmpty()) {
+        HorizontalDivider(
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+            thickness = 1.dp,
+            color = MaterialTheme.colorScheme.outlineVariant,
+        )
+        TickedHeader(count = done.size, shown = tickedShown, onClick = { tickedShown = !tickedShown })
+        if (tickedShown) done.forEach { row(it) }
     }
 }
 
+/** A 24dp plus lined up with the checkboxes, then "List item". Adds an item at the end of the unticked ones. */
+@Composable
+private fun AddItemRow(onClick: () -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .height(48.dp)
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(start = 16.dp, end = 16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(TracepadIcons.Add, contentDescription = null, modifier = Modifier.size(24.dp), tint = colors.onSurfaceVariant)
+        Spacer(Modifier.width(8.dp))
+        Text("List item", style = MaterialTheme.typography.bodyLarge, color = colors.onSurfaceVariant)
+    }
+}
+
+/** "1 ticked item" or "N ticked items", with a chevron that points down while they show. */
+@Composable
+private fun TickedHeader(count: Int, shown: Boolean, onClick: () -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .height(48.dp)
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(start = 16.dp, end = 16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(
+            TracepadIcons.ExpandMore,
+            contentDescription = null,
+            modifier = Modifier.size(24.dp).rotate(if (shown) 0f else -90f),
+            tint = colors.onSurfaceVariant,
+        )
+        Spacer(Modifier.width(8.dp))
+        Text(
+            if (count == 1) "1 ticked item" else "$count ticked items",
+            style = MaterialTheme.typography.bodyMedium,
+            color = colors.onSurfaceVariant,
+        )
+    }
+}
+
+/**
+ * One item: at least 48dp, a 24dp checkbox 16dp from the start, 8dp, then the wrapping text. The arrows and
+ * X show only while the text has focus. The checkbox and the buttons sit on the first line of the text.
+ */
 @Composable
 private fun ChecklistRow(
     item: ChecklistItem,
     done: Boolean,
+    focused: Boolean,
+    focusRequest: ItemFocus?,
+    onFocusRequestDone: () -> Unit,
+    onFocusChanged: (Boolean) -> Unit,
     onTick: (Boolean) -> Unit,
     onText: (String) -> Unit,
+    onEnter: (cursor: Int) -> Unit,
+    onBackspace: () -> Boolean,
     onUp: () -> Unit,
     onDown: () -> Unit,
     onRemove: () -> Unit,
-    focusRequester: FocusRequester?,
+    startFocus: FocusRequester?,
 ) {
+    val colors = MaterialTheme.colorScheme
     val name = item.text.ifEmpty { "item" }
-    Row(Modifier.fillMaxWidth().padding(start = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-        Checkbox(
-            checked = done,
-            onCheckedChange = onTick,
-            modifier = Modifier.testTag(checklistTickTag(item.id)).semantics { contentDescription = "Tick $name" },
-        )
-        Box(Modifier.weight(1f)) {
-            NoteField(
-                value = item.text,
-                onValueChange = onText,
-                placeholder = "List item",
-                tag = checklistItemTag(item.id),
-                style = MaterialTheme.typography.bodyLarge.let {
-                    if (done) it.copy(textDecoration = TextDecoration.LineThrough) else it
-                },
-                focusRequester = focusRequester,
-            )
+    val ownFocus = remember { FocusRequester() }
+    val requester = startFocus ?: ownFocus
+    // The field keeps the cursor; the controller's text wins when it changes from outside (a split).
+    var field by remember { mutableStateOf(TextFieldValue(item.text)) }
+    val value = if (field.text == item.text) field else field.copy(text = item.text)
+    LaunchedEffect(focusRequest) {
+        if (focusRequest != null) {
+            field = TextFieldValue(item.text, TextRange(if (focusRequest.atEnd) item.text.length else 0))
+            requester.requestFocus()
+            onFocusRequestDone()
         }
-        IconButton(onClick = onUp) { Icon(TracepadIcons.ArrowUp, contentDescription = "Move $name up") }
-        IconButton(onClick = onDown) { Icon(TracepadIcons.ArrowDown, contentDescription = "Move $name down") }
-        IconButton(onClick = onRemove) { Icon(TracepadIcons.Close, contentDescription = "Remove $name") }
+    }
+    val style = MaterialTheme.typography.bodyLarge.let {
+        if (done) it.copy(color = colors.onSurfaceVariant, textDecoration = TextDecoration.LineThrough) else it.copy(color = colors.onSurface)
+    }
+    Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(start = 8.dp, end = 4.dp)) {
+        ChecklistBox(done, name, onTick, Modifier.padding(top = 4.dp).testTag(checklistTickTag(item.id)))
+        BasicTextField(
+            value = value,
+            onValueChange = { next ->
+                val newline = next.text.indexOf('\n')
+                if (newline < 0) {
+                    field = next
+                    onText(next.text)
+                } else {
+                    val text = next.text.replace("\n", "")
+                    field = TextFieldValue(text.substring(0, newline), TextRange(newline))
+                    onText(text)
+                    onEnter(newline)
+                }
+            },
+            modifier = Modifier
+                .weight(1f)
+                .padding(vertical = 12.dp)
+                .testTag(checklistItemTag(item.id))
+                .focusRequester(requester)
+                .onFocusChanged { onFocusChanged(it.isFocused) }
+                .onPreviewKeyEvent { event ->
+                    event.type == KeyEventType.KeyDown && event.key == Key.Backspace &&
+                        value.text.isEmpty() && value.selection.start == 0 && onBackspace()
+                },
+            textStyle = style,
+            cursorBrush = SolidColor(colors.primary),
+        )
+        if (focused) {
+            RowButton(TracepadIcons.ArrowUp, "Move $name up", onUp)
+            RowButton(TracepadIcons.ArrowDown, "Move $name down", onDown)
+            RowButton(TracepadIcons.Close, "Remove $name", onRemove)
+        }
     }
 }
 
+/** A 40dp touch area around a 24dp box: outlined in #5F6368, or filled with a white check once ticked. */
 @Composable
-private fun NoteField(
-    value: String,
-    onValueChange: (String) -> Unit,
-    placeholder: String,
-    tag: String,
-    style: TextStyle,
-    focusRequester: FocusRequester? = null,
-) {
-    TextField(
-        value = value,
-        onValueChange = onValueChange,
-        modifier = Modifier.fillMaxWidth().testTag(tag).let { if (focusRequester != null) it.focusRequester(focusRequester) else it },
-        placeholder = { Text(placeholder) },
-        textStyle = style,
-        colors = TextFieldDefaults.colors(
-            focusedContainerColor = Color.Transparent,
-            unfocusedContainerColor = Color.Transparent,
-            focusedIndicatorColor = Color.Transparent,
-            unfocusedIndicatorColor = Color.Transparent,
-        ),
-    )
+private fun ChecklistBox(done: Boolean, name: String, onTick: (Boolean) -> Unit, modifier: Modifier) {
+    val grey = MaterialTheme.colorScheme.onSurfaceVariant
+    Box(
+        modifier
+            .size(40.dp)
+            .clip(CircleShape)
+            .toggleable(value = done, role = Role.Checkbox, onValueChange = onTick)
+            .focusProperties { canFocus = false }
+            .semantics { contentDescription = "Tick $name" },
+        contentAlignment = Alignment.Center,
+    ) {
+        // Material's 24dp checkbox: an 18dp square with 2dp corners.
+        Box(
+            Modifier
+                .size(18.dp)
+                .let {
+                    if (done) it.background(grey, RoundedCornerShape(2.dp)) else it.border(2.dp, grey, RoundedCornerShape(2.dp))
+                },
+            contentAlignment = Alignment.Center,
+        ) {
+            if (done) Icon(TracepadIcons.Check, contentDescription = null, modifier = Modifier.size(16.dp), tint = Color.White)
+        }
+    }
+}
+
+/** An item's arrow or X: a 24dp icon in #5F6368 in a 40dp target. It never takes the focus from the text. */
+@Composable
+private fun RowButton(icon: ImageVector, name: String, onClick: () -> Unit) {
+    Box(
+        Modifier
+            .padding(top = 4.dp)
+            .size(40.dp)
+            .clip(CircleShape)
+            .clickable(role = Role.Button, onClick = onClick)
+            .focusProperties { canFocus = false },
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(icon, contentDescription = name, modifier = Modifier.size(24.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
 }

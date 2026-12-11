@@ -143,9 +143,40 @@ class EditorController(
         return item.id
     }
 
+    /**
+     * Enter in an item: the text after [cursor] becomes a new item right after it, in position order.
+     * Returns the new item's id, for the focus.
+     */
+    fun splitItem(itemId: String, cursor: Int): String? {
+        if (left || !isChecklist) return null
+        val ordered = items.toMutableList()
+        val index = ordered.indexOfFirst { it.id == itemId }
+        if (index < 0) return null
+        val current = ordered[index]
+        val at = cursor.coerceIn(0, current.text.length)
+        val next = ChecklistItem(id = newItemId(), text = current.text.substring(at), position = 0.0)
+        ordered[index] = current.copy(text = current.text.substring(0, at))
+        ordered.add(index + 1, next)
+        setItems(ordered.mapIndexed { position, item -> item.copy(position = position.toDouble()) })
+        return next.id
+    }
+
     fun removeItem(itemId: String) {
         if (left || !isChecklist || checklistItems.none { it.id == itemId }) return
         setItems(checklistItems.filter { it.id != itemId })
+    }
+
+    /**
+     * Backspace at the start of an empty item: remove it and return the id of the item shown above it, for
+     * the focus. A non-empty item, or the first one shown, is left alone and gives null.
+     */
+    fun removeEmptyItem(itemId: String): String? {
+        if (left || !isChecklist) return null
+        val shown = shownItems
+        val index = shown.indexOfFirst { it.id == itemId }
+        if (index <= 0 || shown[index].text.isNotEmpty()) return null
+        removeItem(itemId)
+        return shown[index - 1].id
     }
 
     /** Swap the item with its neighbor among the unticked items, or among the ticked ones. */

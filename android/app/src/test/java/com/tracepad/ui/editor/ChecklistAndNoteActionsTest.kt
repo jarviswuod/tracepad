@@ -102,6 +102,73 @@ class ChecklistAndNoteActionsTest {
         assertEquals(listOf("Bread", "Oat milk"), versions("n1").first().checklistItems!!.map { it.text })
     }
 
+    /** A saved checklist of [lines], opened in a fresh editor. */
+    private suspend fun TestScope.savedChecklist(vararg lines: String): EditorController {
+        val first = editor("n1")
+        first.updateBody(lines.joinToString("\n"))
+        first.convert()
+        advanceUntilIdle()
+        return editor("n1")
+    }
+
+    @Test
+    fun enterSplitsAnItemAtTheCursorAndLeavingCutsOneVersion() = scope.runTest {
+        val editor = savedChecklist("Milk", "Eggs bread", "Jam")
+        val before = versions("n1").size
+        val eggs = editor.items[1]
+        val bread = editor.splitItem(eggs.id, 4)!!
+        assertEquals(listOf("Milk", "Eggs", " bread", "Jam"), editor.items.map { it.text })
+        assertEquals(bread, editor.items[2].id)
+        // Enter at the end makes an empty item right after.
+        val empty = editor.splitItem(editor.items.last().id, 3)!!
+        assertEquals(listOf("Milk", "Eggs", " bread", "Jam", ""), editor.items.map { it.text })
+        assertEquals(empty, editor.items.last().id)
+        // Enter at the start pushes the whole text down and leaves an empty item above.
+        editor.splitItem(editor.items.first().id, 0)
+        assertEquals(listOf("", "Milk", "Eggs", " bread", "Jam", ""), editor.items.map { it.text })
+        advanceUntilIdle()
+        assertEquals("only a draft so far", before, versions("n1").size)
+        editor.leave()
+        advanceUntilIdle()
+        assertEquals(before + 1, versions("n1").size)
+        assertEquals(
+            listOf("", "Milk", "Eggs", " bread", "Jam", ""),
+            versions("n1").first().checklistItems!!.sortedBy { it.position }.map { it.text },
+        )
+    }
+
+    @Test
+    fun backspaceOnAnEmptyItemRemovesItKeepsTheOrderAndFocusesTheOneAbove() = scope.runTest {
+        val editor = savedChecklist("Milk", "Eggs", "Jam")
+        val before = versions("n1").size
+        val (milk, eggs, jam) = editor.items
+        val blank = editor.splitItem(eggs.id, 4)!!
+        assertEquals("a non-empty item stays", null, editor.removeEmptyItem(jam.id))
+        assertEquals(eggs.id, editor.removeEmptyItem(blank))
+        assertEquals(listOf(milk.id, eggs.id, jam.id), editor.items.map { it.id })
+        // On the first item it does nothing.
+        editor.updateItem(milk.id, "")
+        assertEquals(null, editor.removeEmptyItem(milk.id))
+        assertEquals(listOf("", "Eggs", "Jam"), editor.items.map { it.text })
+        advanceUntilIdle()
+        assertEquals(before, versions("n1").size)
+        editor.leave()
+        advanceUntilIdle()
+        assertEquals(before + 1, versions("n1").size)
+        assertEquals(listOf("", "Eggs", "Jam"), versions("n1").first().checklistItems!!.sortedBy { it.position }.map { it.text })
+    }
+
+    @Test
+    fun backspaceOnTheFirstTickedItemFocusesTheLastUntickedOne() = scope.runTest {
+        val editor = savedChecklist("Milk", "", "Jam")
+        val (milk, empty, _) = editor.items
+        editor.setTicked(empty.id, true)
+        advanceUntilIdle()
+        val jam = editor.items[2]
+        assertEquals(jam.id, editor.removeEmptyItem(empty.id))
+        assertEquals(listOf(milk.id, jam.id), editor.shownItems.map { it.id })
+    }
+
     @Test
     fun tickingMovesTheItemDownAndAddsHistoryButNoVersion() = scope.runTest {
         val editor = editor("n1")
