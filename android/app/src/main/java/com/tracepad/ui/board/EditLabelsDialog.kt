@@ -11,6 +11,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -18,6 +19,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
 import com.tracepad.data.local.LabelEntity
 import com.tracepad.ui.TracepadIcons
@@ -29,10 +33,12 @@ fun renameLabelFieldTag(labelId: String) = "rename-label-$labelId"
 /**
  * Keep's "Edit labels": create on top, rename in place, delete after a confirmation.
  * Each callback returns false when the name was refused (blank or already used).
+ * [focusNewLabel] focuses the "Create new label" field and raises the keyboard when it opens.
  */
 @Composable
 fun EditLabelsDialog(
     labels: List<LabelEntity>,
+    focusNewLabel: Boolean = false,
     onCreate: suspend (String) -> Boolean,
     onRename: suspend (String, String) -> Boolean,
     onDelete: (String) -> Unit,
@@ -42,6 +48,8 @@ fun EditLabelsDialog(
     var newName by remember { mutableStateOf("") }
     var error by remember { mutableStateOf<String?>(null) }
     var deleting by remember { mutableStateOf<LabelEntity?>(null) }
+    val newLabelFocus = remember { FocusRequester() }
+    val keyboard = LocalSoftwareKeyboardController.current
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("Edit labels") },
@@ -56,8 +64,14 @@ fun EditLabelsDialog(
                         },
                         placeholder = { Text("Create new label") },
                         singleLine = true,
-                        modifier = Modifier.weight(1f).testTag(NEW_LABEL_FIELD_TAG),
+                        modifier = Modifier.weight(1f).focusRequester(newLabelFocus).testTag(NEW_LABEL_FIELD_TAG),
                     )
+                    if (focusNewLabel) {
+                        LaunchedEffect(Unit) {
+                            newLabelFocus.requestFocus()
+                            keyboard?.show()
+                        }
+                    }
                     TextButton(onClick = {
                         val name = newName
                         runAction {

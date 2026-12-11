@@ -59,6 +59,15 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.DrawerState
+import androidx.compose.material3.NavigationDrawerItemDefaults
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.style.TextOverflow
 import com.tracepad.R
 import com.tracepad.data.local.BoardCard
 import com.tracepad.data.local.BoardView
@@ -187,7 +196,7 @@ fun BoardScreen(
     val snackbar = remember { SnackbarHostState() }
     var confirmEmpty by remember { mutableStateOf(false) }
     var sortMenu by remember { mutableStateOf(false) }
-    var editLabels by remember { mutableStateOf(false) }
+    var editLabels by remember { mutableStateOf(EditLabels.Closed) }
 
     LaunchedEffect(undo) {
         val trashed = undo ?: return@LaunchedEffect
@@ -207,33 +216,18 @@ fun BoardScreen(
 
     ModalNavigationDrawer(
         drawerState = drawer,
+        scrimColor = DRAWER_SCRIM,
         drawerContent = {
-            ModalDrawerSheet {
-                Text(
-                    stringResource(R.string.app_name),
-                    modifier = Modifier.padding(horizontal = 28.dp, vertical = 16.dp),
-                    style = MaterialTheme.typography.titleLarge,
-                )
-                DrawerEntry("Notes", "notes", TracepadIcons.Notes, view == BoardView.Notes) { select(BoardView.Notes) }
-                DrawerEntry("Reminders", "reminders", TracepadIcons.Remind, view == BoardView.Reminders) { select(BoardView.Reminders) }
-                HorizontalDivider()
-                Text(
-                    "Labels",
-                    modifier = Modifier.padding(horizontal = 28.dp, vertical = 12.dp).testTag("drawer-labels"),
-                    style = MaterialTheme.typography.labelLarge,
-                )
-                labels.forEach { label ->
-                    val labelView = BoardView.Label(label.id)
-                    DrawerEntry(label.name, "label-${label.id}", TracepadIcons.Label, view == labelView) { select(labelView) }
-                }
-                DrawerEntry("Edit labels", "edit-labels", TracepadIcons.Edit, false) {
-                    editLabels = true
+            SideMenu(
+                drawer = drawer,
+                view = view,
+                labels = labels,
+                onSelect = ::select,
+                onEditLabels = { focusNewLabel ->
+                    editLabels = if (focusNewLabel) EditLabels.CreateNew else EditLabels.Open
                     uiScope.launch { drawer.close() }
-                }
-                HorizontalDivider()
-                DrawerEntry("Archive", "archive", TracepadIcons.Archive, view == BoardView.Archive) { select(BoardView.Archive) }
-                DrawerEntry("Trash", "trash", TracepadIcons.Delete, view == BoardView.Trash) { select(BoardView.Trash) }
-            }
+                },
+            )
         },
     ) {
         Scaffold(
@@ -347,9 +341,10 @@ fun BoardScreen(
             dismissButton = { TextButton(onClick = { confirmEmpty = false }) { Text("Cancel") } },
         )
     }
-    if (editLabels) {
+    if (editLabels != EditLabels.Closed) {
         EditLabelsDialog(
             labels = labels,
+            focusNewLabel = editLabels == EditLabels.CreateNew,
             onCreate = { repository.createLabel(it) != null },
             onRename = { id, name -> repository.renameLabel(id, name) != null },
             onDelete = { id ->
@@ -357,7 +352,7 @@ fun BoardScreen(
                 appScope.launch { repository.deleteLabel(id, deviceId) }
             },
             runAction = { action -> appScope.launch { action() } },
-            onDismiss = { editLabels = false },
+            onDismiss = { editLabels = EditLabels.Closed },
         )
     }
 }
@@ -425,14 +420,93 @@ private fun LazyStaggeredGridScope.cardItems(
     }
 }
 
+/** Whether Edit labels is showing, and whether it opened from "Create new label" with its field focused. */
+private enum class EditLabels { Closed, Open, CreateNew }
+
+private val DRAWER_SCRIM = Color.Black.copy(alpha = 0.32f)
+
+/**
+ * Keep's side menu: the app name, Notes and Reminders, the Labels group, then Archive and Trash.
+ * The whole list scrolls, so Archive and Trash stay reachable with many labels. Back closes it.
+ */
+@Composable
+private fun SideMenu(
+    drawer: DrawerState,
+    view: BoardView,
+    labels: List<LabelEntity>,
+    onSelect: (BoardView) -> Unit,
+    onEditLabels: (focusNewLabel: Boolean) -> Unit,
+) {
+    val colors = MaterialTheme.colorScheme
+    ModalDrawerSheet(drawerState = drawer, drawerContainerColor = colors.surface) {
+        Column(Modifier.verticalScroll(rememberScrollState()).padding(bottom = 8.dp)) {
+            Text(
+                stringResource(R.string.app_name),
+                modifier = Modifier.padding(start = 28.dp, end = 28.dp, top = 20.dp, bottom = 20.dp),
+                style = MaterialTheme.typography.titleLarge,
+                color = colors.onSurfaceVariant,
+            )
+            DrawerEntry("Notes", "notes", TracepadIcons.Notes, view == BoardView.Notes) { onSelect(BoardView.Notes) }
+            DrawerEntry("Reminders", "reminders", TracepadIcons.Remind, view == BoardView.Reminders) {
+                onSelect(BoardView.Reminders)
+            }
+            DrawerDivider()
+            Row(
+                Modifier.fillMaxWidth().height(48.dp).padding(start = 28.dp, end = 16.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    "Labels",
+                    modifier = Modifier.weight(1f).testTag("drawer-labels"),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = colors.onSurfaceVariant,
+                )
+                TextButton(onClick = { onEditLabels(false) }, modifier = Modifier.testTag("drawer-edit-labels")) {
+                    Text("Edit", style = MaterialTheme.typography.labelLarge, color = colors.onSurface)
+                }
+            }
+            labels.forEach { label ->
+                val labelView = BoardView.Label(label.id)
+                DrawerEntry(label.name, "label-${label.id}", TracepadIcons.Label, view == labelView) { onSelect(labelView) }
+            }
+            DrawerEntry("Create new label", "create-label", TracepadIcons.Add, false) { onEditLabels(true) }
+            DrawerDivider()
+            DrawerEntry("Archive", "archive", TracepadIcons.Archive, view == BoardView.Archive) { onSelect(BoardView.Archive) }
+            DrawerEntry("Trash", "trash", TracepadIcons.Delete, view == BoardView.Trash) { onSelect(BoardView.Trash) }
+        }
+    }
+}
+
+@Composable
+private fun DrawerDivider() {
+    HorizontalDivider(
+        modifier = Modifier.padding(horizontal = 28.dp, vertical = 8.dp),
+        thickness = 1.dp,
+        color = MaterialTheme.colorScheme.outlineVariant,
+    )
+}
+
+/** A 56dp pill: Keep's yellow fill when selected, otherwise no fill and a grey icon. */
 @Composable
 private fun DrawerEntry(label: String, tag: String, icon: ImageVector, selected: Boolean, onClick: () -> Unit) {
+    val colors = MaterialTheme.colorScheme
     NavigationDrawerItem(
-        label = { Text(label) },
-        icon = { Icon(icon, contentDescription = null) },
+        label = {
+            Text(label, style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        },
+        icon = { Icon(icon, contentDescription = null, modifier = Modifier.size(24.dp)) },
         selected = selected,
         onClick = onClick,
-        modifier = Modifier.padding(horizontal = 12.dp).testTag("drawer-$tag"),
+        modifier = Modifier.padding(horizontal = 12.dp).height(56.dp).testTag("drawer-$tag"),
+        shape = CircleShape,
+        colors = NavigationDrawerItemDefaults.colors(
+            selectedContainerColor = colors.secondaryContainer,
+            unselectedContainerColor = Color.Transparent,
+            selectedIconColor = colors.onSecondaryContainer,
+            selectedTextColor = colors.onSecondaryContainer,
+            unselectedIconColor = colors.onSurfaceVariant,
+            unselectedTextColor = colors.onSurface,
+        ),
     )
 }
 
