@@ -25,12 +25,32 @@ import com.tracepad.ui.board.rememberBoardUiState
 import com.tracepad.ui.editor.EditorScreen
 import com.tracepad.ui.history.HistoryScreen
 import kotlinx.coroutines.launch
+import androidx.compose.runtime.collectAsState
+import com.tracepad.data.remote.AuthStatus
+import com.tracepad.sync.SyncTrigger
+import com.tracepad.sync.syncStatus
+import com.tracepad.ui.auth.AccountButton
+import com.tracepad.ui.auth.AccountSheet
+import com.tracepad.ui.auth.LoginScreen
+import com.tracepad.ui.auth.RegisterScreen
+import com.tracepad.ui.auth.SyncStatusIcon
+import com.tracepad.ui.conflicts.ConflictScreen
 import kotlinx.serialization.Serializable
 import java.util.UUID
 
-/** Routes. Conflicts and auth join as their tasks are built. */
+/** Routes. */
 @Serializable
 object BoardRoute
+
+@Serializable
+object LoginRoute
+
+@Serializable
+object RegisterRoute
+
+/** The compare screen for a note's open conflict. */
+@Serializable
+data class ConflictRoute(val noteId: String)
 
 /**
  * A note in the editor. A new note gets its id from the device before it opens. [checklist] starts a new
@@ -61,6 +81,8 @@ fun TracepadApp(container: AppContainer) {
         val navController = rememberNavController()
         val boardState = rememberBoardUiState()
         var undo by remember { mutableStateOf<UndoTrash?>(null) }
+        val sync = container.sync
+        var accountSheet by remember { mutableStateOf(false) }
 
         NavHost(navController = navController, startDestination = BoardRoute) {
             composable<BoardRoute> {
@@ -83,6 +105,74 @@ fun TracepadApp(container: AppContainer) {
                         navController.navigate(route)
                     },
                     onEditLabels = { focusNew -> navController.navigate(EditLabelsRoute(focusNew)) },
+                    onConflict = { noteId -> navController.navigate(ConflictRoute(noteId)) },
+                    accountActions = {
+                        if (sync != null) {
+                            val status by sync.auth.status.collectAsState()
+                            val state by sync.engine.state.collectAsState()
+                            // A guest has no sync, so no sync icon.
+                            if (status != AuthStatus.GUEST) SyncStatusIcon(syncStatus(state))
+                            AccountButton(onClick = { accountSheet = true })
+                        }
+                    },
+                )
+                if (sync != null && accountSheet) {
+                    val status by sync.auth.status.collectAsState()
+                    val email by sync.auth.email.collectAsState()
+                    val state by sync.engine.state.collectAsState()
+                    AccountSheet(
+                        status = status,
+                        email = email,
+                        sync = syncStatus(state),
+                        countUnsynced = { sync.store.countPending() },
+                        onLogin = { navController.navigate(LoginRoute) },
+                        onRegister = { navController.navigate(RegisterRoute) },
+                        onSyncNow = { sync.scheduler.request(SyncTrigger.ONLINE) },
+                        onLogout = {
+                            appScope.launch {
+                                sync.scheduler.cancel()
+                                sync.auth.logout()
+                                sync.engine.refreshWaiting()
+                            }
+                        },
+                        onDismiss = { accountSheet = false },
+                    )
+                }
+            }
+            composable<LoginRoute> {
+                if (sync != null) {
+                    val status by sync.auth.status.collectAsState()
+                    LoginScreen(
+                        auth = sync.auth,
+                        expired = status == AuthStatus.EXPIRED,
+                        onDone = { navController.popBackStack(BoardRoute, inclusive = false) },
+                        onRegister = {
+                            navController.navigate(RegisterRoute) { popUpTo<LoginRoute> { inclusive = true } }
+                        },
+                        onBack = { navController.popBackStack() },
+                    )
+                }
+            }
+            composable<RegisterRoute> {
+                if (sync != null) {
+                    val state by sync.engine.state.collectAsState()
+                    RegisterScreen(
+                        auth = sync.auth,
+                        online = state.online,
+                        onDone = { navController.popBackStack(BoardRoute, inclusive = false) },
+                        onLogin = {
+                            navController.navigate(LoginRoute) { popUpTo<RegisterRoute> { inclusive = true } }
+                        },
+                        onBack = { navController.popBackStack() },
+                    )
+                }
+            }
+            composable<ConflictRoute> { entry ->
+                ConflictScreen(
+                    repository = repository,
+                    deviceId = device,
+                    noteId = entry.toRoute<ConflictRoute>().noteId,
+                    onDone = { navController.popBackStack() },
                 )
             }
             composable<EditorRoute> { entry ->
@@ -95,6 +185,7 @@ fun TracepadApp(container: AppContainer) {
                     noteId = noteId,
                     startAsChecklist = route.checklist,
                     draftDebounceMs = container.draftDebounceMs,
+                    openNote = sync?.openNote,
                     onLeft = { navController.popBackStack() },
                     onHistory = { editor ->
                         // History opens once the version cut on leaving is written, so it shows that version.

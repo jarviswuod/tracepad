@@ -9,9 +9,11 @@ import kotlinx.coroutines.SupervisorJob
 
 class TracepadApplication : Application() {
     val container: AppContainer by lazy {
+        val repository = NoteRepository(TracepadDatabase.open(this))
         AppContainer(
-            repository = NoteRepository(TracepadDatabase.open(this)),
+            repository = repository,
             appScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate),
+            sync = SyncServices.create(this, repository, BuildConfig.API_URL),
         )
     }
 }

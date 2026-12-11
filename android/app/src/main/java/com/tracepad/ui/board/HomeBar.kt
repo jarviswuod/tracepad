@@ -75,6 +75,8 @@ internal fun HomeTopBar(
     onSearch: () -> Unit,
     onToggleGrid: () -> Unit,
     onSort: () -> Unit,
+    /** The sync icon and the account button, after Sort. */
+    trailing: @Composable () -> Unit = {},
 ) {
     val colors = MaterialTheme.colorScheme
     val bar = scrollBehavior.state
@@ -117,6 +119,7 @@ internal fun HomeTopBar(
                         IconButton(onClick = onSort) {
                             Icon(TracepadIcons.SwapVert, contentDescription = "Sort", tint = colors.onSurfaceVariant)
                         }
+                        trailing()
                         Spacer(Modifier.width(4.dp))
                     }
                 }

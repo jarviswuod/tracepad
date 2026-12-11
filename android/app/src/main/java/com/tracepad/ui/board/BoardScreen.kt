@@ -187,6 +187,10 @@ fun BoardScreen(
     onCreate: (checklist: Boolean) -> Unit,
     onOpen: (BoardCard) -> Unit,
     onEditLabels: (focusNew: Boolean) -> Unit,
+    /** Opens the compare screen for a note with a conflict badge. */
+    onConflict: (noteId: String) -> Unit = {},
+    /** The sync icon and the account button, at the end of the Notes search bar. */
+    accountActions: @Composable () -> Unit = {},
 ) {
     val view = state.view
     val sort = state.sort
@@ -266,6 +270,7 @@ fun BoardScreen(
                             onSearch = state::openSearch,
                             onToggleGrid = { state.grid = !state.grid },
                             onSort = { sortSheet = true },
+                            trailing = accountActions,
                         )
                     } else {
                         PageTopBar(
@@ -299,6 +304,14 @@ fun BoardScreen(
                     appScope.launch { repository.setArchived(card.note.id, true, deviceId) }
                     Unit
                 }
+                val extras = CardExtras(
+                    localDeviceId = deviceId,
+                    onConflict = { card -> onConflict(card.note.id) },
+                    onRestore = { card ->
+                        appScope.launch { repository.restoreFromTrash(card.note.id, deviceId) }
+                        Unit
+                    },
+                )
                 LazyVerticalStaggeredGrid(
                     columns = StaggeredGridCells.Fixed(if (state.grid) 2 else 1),
                     modifier = Modifier.fillMaxSize().padding(padding).testTag(BOARD_GRID_TAG),
@@ -310,11 +323,11 @@ fun BoardScreen(
                 ) {
                     if (showGroups) {
                         heading("Pinned")
-                        cardItems(pinned, state.grid, false, canSwipe, archive, onOpen)
+                        cardItems(pinned, state.grid, false, canSwipe, archive, onOpen, extras)
                         heading("Others")
-                        cardItems(shown.filter { !it.note.isPinned }, state.grid, false, canSwipe, archive, onOpen)
+                        cardItems(shown.filter { !it.note.isPinned }, state.grid, false, canSwipe, archive, onOpen, extras)
                     } else {
-                        cardItems(shown, state.grid, false, canSwipe, archive, onOpen)
+                        cardItems(shown, state.grid, false, canSwipe, archive, onOpen, extras)
                     }
                 }
             }
@@ -401,8 +414,14 @@ internal fun LazyStaggeredGridScope.cardItems(
     canSwipe: (BoardCard) -> Boolean,
     onArchive: (BoardCard) -> Unit,
     onOpen: (BoardCard) -> Unit,
+    extras: CardExtras? = null,
 ) {
     items(cards, key = { it.note.id }) { card ->
+        val onConflict = extras?.let { { it.onConflict(card) } }
+        val trashEdited = extras?.let { e ->
+            card.editedAfterTrashBy?.let { editedAfterTrashText(it, card.editedAfterTrashByName, e.localDeviceId) }
+        }
+        val onRestore = extras?.let { { it.onRestore(card) } }
         if (canSwipe(card)) {
             val swipe = rememberSwipeToDismissBoxState()
             // Nothing shows behind the card; it fades as it moves away.
@@ -413,6 +432,7 @@ internal fun LazyStaggeredGridScope.cardItems(
             ) {
                 NoteCard(
                     card, grid, onClick = { onOpen(card) }, markArchived = markArchived,
+                    onConflict = onConflict, trashEdited = trashEdited, onRestore = onRestore,
                     modifier = Modifier.graphicsLayer {
                         val moved = runCatching { swipe.requireOffset() }.getOrDefault(0f)
                         alpha = swipeAlpha(moved, size.width)
@@ -420,10 +440,20 @@ internal fun LazyStaggeredGridScope.cardItems(
                 )
             }
         } else {
-            NoteCard(card, grid, onClick = { onOpen(card) }, markArchived = markArchived)
+            NoteCard(
+                card, grid, onClick = { onOpen(card) }, markArchived = markArchived,
+                onConflict = onConflict, trashEdited = trashEdited, onRestore = onRestore,
+            )
         }
     }
 }
+
+/** What a board card offers besides opening: the conflict badge and the trash card's Restore?. */
+internal class CardExtras(
+    val localDeviceId: String,
+    val onConflict: (BoardCard) -> Unit,
+    val onRestore: (BoardCard) -> Unit,
+)
 
 /** A swiped card's opacity: fully shown at rest, gone once it has moved its own width. */
 internal fun swipeAlpha(offset: Float, width: Float): Float =

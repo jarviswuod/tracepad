@@ -22,7 +22,16 @@ import com.tracepad.domain.normalizeChecklistItems
 import com.tracepad.domain.normalizeField
 import com.tracepad.domain.orderBoard
 import com.tracepad.domain.searchNotes
+import com.tracepad.domain.VersionLink
+import com.tracepad.domain.editedAfterTrash
+import com.tracepad.domain.openConflict
+import com.tracepad.domain.parentsOf
+import com.tracepad.domain.pointerAfterPick
+import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -79,6 +88,28 @@ data class BoardCard(
     val labels: List<CardLabel>,
     /** Ids of the ticked checklist items. Empty for a text note. */
     val tickedItemIds: Set<String>,
+    /** The open conflict behind the card's badge. Null when there is none. */
+    val conflictId: String? = null,
+    /** Trash view only: the device whose edit reached the server after the note was trashed. */
+    val editedAfterTrashBy: String? = null,
+    /** That device's name, when this device knows it. */
+    val editedAfterTrashByName: String? = null,
+)
+
+/** Another device's draft of a note, with that device's name when this device knows it. */
+data class OtherDraft(
+    val draft: DraftEntity,
+    val deviceName: String?,
+)
+
+/** A note's open conflict with both versions. */
+data class ConflictCompare(
+    val conflict: ConflictEntity,
+    val note: NoteEntity,
+    /** The edit that reached the server first, current now. */
+    val merged: NoteVersionEntity,
+    /** The edit that arrived later, behind the badge. */
+    val conflicting: NoteVersionEntity,
 )
 
 /**
@@ -97,7 +128,8 @@ data class NoteHistory(
 )
 
 /** The tables the board reads. A write to any of them refreshes the board. */
-private val BOARD_TABLES = arrayOf("notes", "note_versions", "labels", "note_labels", "reminders", "outbox")
+private val BOARD_TABLES =
+    arrayOf("notes", "note_versions", "labels", "note_labels", "reminders", "outbox", "conflicts", "checklist_ticks")
 
 class NoteRepository(
     private val db: TracepadDatabase,
@@ -106,6 +138,9 @@ class NoteRepository(
 ) {
     private val notes get() = db.noteDao()
     private val outbox get() = db.outboxDao()
+
+    /** The same database, for [SyncRepository]. */
+    val database: TracepadDatabase get() = db
 
     private val deviceLock = Mutex()
     private var cachedDeviceId: String? = null
@@ -130,6 +165,20 @@ class NoteRepository(
 
     /** Emits once at start and again after any write to the tables the board reads. */
     fun boardChanges(): Flow<Unit> = db.invalidationTracker.createFlow(*BOARD_TABLES).map { }
+
+    /** Emits once at start and after drafts or device names change, for "Laptop is editing". */
+    fun draftChanges(): Flow<Unit> = db.invalidationTracker.createFlow("drafts", "devices").map { }
+
+    /** Emits once at start and after any outbox write, so the saving dot learns when a note has synced. */
+    fun outboxChanges(): Flow<Unit> = db.invalidationTracker.createFlow("outbox").map { }
+
+    private val queuedChanges = MutableSharedFlow<Unit>(extraBufferCapacity = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
+
+    /**
+     * Emits after a change is queued in the outbox, drafts included, so sync can run soon after each save.
+     * Sync's own writes to the outbox (marking rows sent) don't emit.
+     */
+    val queued: SharedFlow<Unit> = queuedChanges.asSharedFlow()
 
     // ---- Drafts and versions ----
 
@@ -342,17 +391,86 @@ class NoteRepository(
             }
         }
         val ordered = orderBoard(matching, sort) { BoardKey(it.id, it.isPinned, it.createdAt, it.updatedAt) }
+        val conflicts = openConflictsByNote()
+        // A trash that this device hasn't sent yet is not known to the server, so no edit can be after it.
+        val unsent = if (view == BoardView.Trash) {
+            outbox.getAllPending().filter { it.entityType == EntityType.NOTE }.map { it.entityId }.toSet()
+        } else {
+            null
+        }
         return ordered.mapNotNull { note ->
             val version = note.currentVersionId?.let { notes.getVersion(it) } ?: return@mapNotNull null
+            val editedBy = if (unsent != null && note.id !in unsent &&
+                editedAfterTrash(note.trashedAt, note.serverUpdatedAt, version.receivedAt)
+            ) {
+                version.deviceId
+            } else {
+                null
+            }
             BoardCard(
                 note = note,
                 version = version,
                 daysLeft = if (view == BoardView.Trash) note.trashedAt?.let { daysLeftInTrash(it, at) } else null,
                 labels = chips[note.id].orEmpty(),
                 tickedItemIds = cardTicks(note.id, version),
+                conflictId = conflicts[note.id],
+                editedAfterTrashBy = editedBy,
+                editedAfterTrashByName = editedBy?.let { db.deviceDao().get(it)?.name },
             )
         }
     }
+
+    /** The open conflict of each note that has one: the newest still open. */
+    private suspend fun openConflictsByNote(): Map<String, String> =
+        db.conflictDao().getOpen().groupBy { it.noteId }
+            .mapNotNull { (noteId, list) -> openConflict(list.map { it.toDomain() })?.let { noteId to it.id } }
+            .toMap()
+
+    // ---- Draft sync and conflicts ----
+
+    /**
+     * Drafts of one note from the other devices, newest first. They are shown read-only: only the device
+     * that typed a draft can turn it into a version.
+     */
+    suspend fun listOtherDrafts(noteId: String, deviceId: String): List<OtherDraft> =
+        notes.getDraftsForNote(noteId)
+            .filter { it.deviceId != deviceId }
+            .map { OtherDraft(it, db.deviceDao().get(it.deviceId)?.name) }
+            .sortedByDescending { it.draft.updatedAt }
+
+    /** The note's open conflict with both versions, or null when there is none or a version is missing. */
+    suspend fun getOpenConflict(noteId: String): ConflictCompare? {
+        val conflictDomain = openConflict(db.conflictDao().getForNote(noteId).map { it.toDomain() }) ?: return null
+        val conflict = db.conflictDao().get(conflictDomain.id) ?: return null
+        val note = notes.getNote(noteId) ?: return null
+        val merged = notes.getVersion(conflict.mergedVersionId) ?: return null
+        val conflicting = notes.getVersion(conflict.conflictingVersionId) ?: return null
+        return ConflictCompare(conflict, note, merged, conflicting)
+    }
+
+    /**
+     * Pick one version of a conflict. One transaction: the conflict is resolved, the note points at the chosen
+     * version (unless it already moved past it), one history entry, and one conflict outbox row, so the pick
+     * reaches every device. Both versions stay in history. A resolved or missing conflict, or a version that is
+     * not one of its two, is left alone.
+     */
+    suspend fun pickConflictVersion(conflictId: String, chosenVersionId: String, deviceId: String): Boolean =
+        db.withTransaction {
+            val conflict = db.conflictDao().get(conflictId) ?: return@withTransaction false
+            if (conflict.resolvedAt != null) return@withTransaction false
+            if (chosenVersionId != conflict.mergedVersionId && chosenVersionId != conflict.conflictingVersionId) {
+                return@withTransaction false
+            }
+            val note = notes.getNote(conflict.noteId) ?: return@withTransaction false
+            val at = now()
+            val resolved = conflict.copy(resolvedAt = at, chosenVersionId = chosenVersionId)
+            val parents = parentsOf(notes.getVersions(note.id).map { VersionLink(it.id, it.parentVersionId) })
+            db.conflictDao().upsert(resolved)
+            notes.upsertNote(note.copy(currentVersionId = pointerAfterPick(chosenVersionId, note.currentVersionId, parents)))
+            addHistory(note.id, deviceId, HistoryEventType.CONFLICT_RESOLVED, payload = null, at = at)
+            queue(EntityType.CONFLICT, resolved.id, ChangeOp.UPDATE, conflictPayload(resolved), at, note.userId)
+            true
+        }
 
     /**
      * Search with SQL `LIKE '%word%'`, case ignored, over the current title, body and checklist items.
@@ -386,6 +504,7 @@ class NoteRepository(
         val matched = searchNotes(searchable, SearchOptions(word, includeArchived, labelId)).map { it.id }.toSet()
         val byId = found.filter { it.note.id in matched }.associateBy { it.note.id }
         val ordered = orderBoard(byId.values.map { it.note }, sort) { BoardKey(it.id, it.isPinned, it.createdAt, it.updatedAt) }
+        val conflicts = openConflictsByNote()
         return ordered.map { note ->
             val version = byId.getValue(note.id).version
             BoardCard(
@@ -394,6 +513,7 @@ class NoteRepository(
                 daysLeft = null,
                 labels = chips[note.id].orEmpty(),
                 tickedItemIds = cardTicks(note.id, version),
+                conflictId = conflicts[note.id],
             )
         }
     }
@@ -657,6 +777,8 @@ class NoteRepository(
                 payload = payload, createdAt = at, status = OutboxStatus.PENDING, attempts = 0, lastError = null,
             ),
         )
+        // Sync waits a moment after this, so it reads the row once the transaction has committed.
+        queuedChanges.tryEmit(Unit)
     }
 
     /** Only the newest copy of a draft needs to reach the server, and a draft that became a version needs none. */

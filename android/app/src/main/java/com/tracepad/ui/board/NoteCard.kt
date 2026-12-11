@@ -19,7 +19,12 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -42,6 +47,23 @@ internal fun cardColor(color: String?): Color? =
     color?.let { runCatching { Color(it.toColorInt()) }.getOrNull() }
 
 fun daysLeftLabel(days: Int): String = if (days == 1) "1 day left" else "$days days left"
+
+fun conflictBadgeTag(noteId: String) = "conflict-badge-$noteId"
+
+fun trashEditedTag(noteId: String) = "trash-edited-$noteId"
+
+/**
+ * "Edited on Phone after being trashed." The device's name when this device knows it, "this device" for its
+ * own edit, and "another device" otherwise.
+ */
+fun editedAfterTrashText(editedBy: String, deviceName: String?, localDeviceId: String): String {
+    val where = when {
+        editedBy == localDeviceId -> "this device"
+        deviceName != null -> deviceName
+        else -> "another device"
+    }
+    return "Edited on $where after being trashed."
+}
 
 fun archivedMarkTag(noteId: String) = "archived-mark-$noteId"
 
@@ -77,6 +99,8 @@ private val CARD_BORDER = Color(0xFFE0E0E0)
 private val CHIP_TEXT = Color(0xFF3C4043)
 private val CHIP_FILL = Color.Black.copy(alpha = 0.08f)
 private val ARCHIVED_MARK = Color(0xFF1A73E8)
+private val CONFLICT_FILL = Color(0xFFFCE8E6)
+private val CONFLICT_TEXT = Color(0xFFC5221F)
 
 /**
  * A Keep card: title, a preview of the words or the unticked items, label chips, and the color.
@@ -89,6 +113,11 @@ fun NoteCard(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     markArchived: Boolean = false,
+    /** Opens the compare screen. The badge shows when the card has an open conflict and this is set. */
+    onConflict: (() -> Unit)? = null,
+    /** The trash card's "Edited on Phone after being trashed." line, with its Restore? button. */
+    trashEdited: String? = null,
+    onRestore: (() -> Unit)? = null,
 ) {
     val noteId = card.note.id
     val title = card.version.title
@@ -105,6 +134,23 @@ fun NoteCard(
         elevation = CardDefaults.cardElevation(0.dp, 0.dp, 0.dp, 0.dp, 0.dp, 0.dp),
     ) {
         Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
+            if (card.conflictId != null && onConflict != null) {
+                Surface(
+                    onClick = onConflict,
+                    modifier = Modifier.testTag(conflictBadgeTag(noteId))
+                        .semantics { contentDescription = "Conflict: compare versions" },
+                    shape = RoundedCornerShape(8.dp),
+                    color = CONFLICT_FILL,
+                ) {
+                    Text(
+                        "Conflict",
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                        style = type.labelMedium,
+                        color = CONFLICT_TEXT,
+                    )
+                }
+                Spacer(Modifier.height(8.dp))
+            }
             if (markArchived && card.note.isArchived) {
                 Text("Archived", modifier = Modifier.testTag(archivedMarkTag(noteId)),
                     style = type.labelSmall, color = ARCHIVED_MARK)
@@ -134,6 +180,15 @@ fun NoteCard(
                     verticalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
                     cardChips(card.labels.map { it.name }).forEach { LabelChip(it) }
+                }
+            }
+            if (trashEdited != null) {
+                Spacer(Modifier.height(12.dp))
+                Column(Modifier.testTag(trashEditedTag(noteId))) {
+                    Text(trashEdited, style = type.bodySmall, color = CARD_TEXT)
+                    if (onRestore != null) {
+                        TextButton(onClick = onRestore, contentPadding = PaddingValues(0.dp)) { Text("Restore?") }
+                    }
                 }
             }
             card.daysLeft?.let {

@@ -59,4 +59,18 @@ class ExportedSchemaTest {
         }
         assertEquals(expected, tables)
     }
+
+    @Test
+    fun versionTwoAddsOnlyDevicesForDraftSync() {
+        val file = File("schemas/com.tracepad.data.local.TracepadDatabase/2.json")
+        assertTrue("exported schema missing at ${file.absolutePath}", file.isFile)
+        val database = Json.parseToJsonElement(file.readText()).jsonObject.getValue("database").jsonObject
+        assertEquals(2, database.getValue("version").jsonPrimitive.int)
+        val tables = database.getValue("entities").jsonArray.associate { entity ->
+            val table = entity.jsonObject
+            table.getValue("tableName").jsonPrimitive.content to
+                table.getValue("fields").jsonArray.map { it.jsonObject.getValue("columnName").jsonPrimitive.content }
+        }
+        assertEquals(expected + ("devices" to listOf("id", "name")), tables)
+    }
 }

@@ -112,6 +112,19 @@ internal fun noteLabelPayload(link: NoteLabelEntity): JsonObject = JsonObject(
     ),
 )
 
+/** ConflictPayload. A device sends it only to pick a version. */
+internal fun conflictPayload(conflict: ConflictEntity): JsonObject = JsonObject(
+    mapOf(
+        "id" to JsonPrimitive(conflict.id),
+        "note_id" to JsonPrimitive(conflict.noteId),
+        "merged_version_id" to JsonPrimitive(conflict.mergedVersionId),
+        "conflicting_version_id" to JsonPrimitive(conflict.conflictingVersionId),
+        "detected_at" to time(conflict.detectedAt),
+        "resolved_at" to time(conflict.resolvedAt),
+        "chosen_version_id" to text(conflict.chosenVersionId),
+    ),
+)
+
 /** The payload of a label_added or label_removed history entry. */
 internal fun labelEventPayload(labelId: String): JsonObject = JsonObject(mapOf("label_id" to JsonPrimitive(labelId)))
 

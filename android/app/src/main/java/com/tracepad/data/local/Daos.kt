@@ -4,7 +4,9 @@ import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
+import androidx.room.Update
 import androidx.room.Upsert
+import java.time.Instant
 
 // Reads and writes for each device table. Screens and sync reach the database only
 // through these DAOs. Rows are written with upsert because pulled rows may repeat.
@@ -33,6 +35,10 @@ interface NoteDao {
     @Query("SELECT * FROM note_versions WHERE id = :id")
     suspend fun getVersion(id: String): NoteVersionEntity?
 
+    /** The server's receive time, once it has accepted the version. The text is never changed. */
+    @Query("UPDATE note_versions SET received_at = :receivedAt WHERE id = :id AND received_at IS NULL")
+    suspend fun setVersionReceivedAt(id: String, receivedAt: Instant)
+
     @Query("SELECT * FROM note_versions WHERE note_id = :noteId ORDER BY created_at DESC")
     suspend fun getVersions(noteId: String): List<NoteVersionEntity>
 
@@ -53,6 +59,9 @@ interface NoteDao {
 
     @Query("DELETE FROM drafts WHERE note_id = :noteId")
     suspend fun deleteDrafts(noteId: String)
+
+    @Query("SELECT * FROM drafts WHERE note_id = :noteId")
+    suspend fun getDraftsForNote(noteId: String): List<DraftEntity>
 
     @Upsert
     suspend fun upsertTick(tick: ChecklistTickEntity)
@@ -100,6 +109,12 @@ interface ConflictDao {
 
     @Query("DELETE FROM conflicts WHERE note_id = :noteId")
     suspend fun deleteForNote(noteId: String)
+
+    @Query("SELECT * FROM conflicts WHERE note_id = :noteId")
+    suspend fun getForNote(noteId: String): List<ConflictEntity>
+
+    @Query("SELECT * FROM conflicts WHERE resolved_at IS NULL")
+    suspend fun getOpen(): List<ConflictEntity>
 }
 
 @Dao
@@ -184,6 +199,81 @@ interface OutboxDao {
 
     @Query("SELECT COUNT(*) FROM outbox WHERE status = 'pending'")
     suspend fun countPending(): Int
+
+    @Query("SELECT * FROM outbox WHERE id = :id")
+    suspend fun get(id: String): OutboxEntity?
+
+    @Update
+    suspend fun update(row: OutboxEntity)
+}
+
+@Dao
+interface DeviceDao {
+    @Upsert
+    suspend fun upsert(device: DeviceEntity)
+
+    @Query("SELECT * FROM devices WHERE id = :id")
+    suspend fun get(id: String): DeviceEntity?
+
+    @Query("SELECT * FROM devices")
+    suspend fun getAll(): List<DeviceEntity>
+}
+
+/** Writes that sync and sign-in make across many tables at once. */
+@Dao
+interface SyncDao {
+    // ---- First sign-in: guest rows join the account. A row that already has a user is left alone. ----
+
+    @Query("UPDATE notes SET user_id = :userId WHERE user_id IS NULL")
+    suspend fun claimNotes(userId: String)
+
+    @Query("UPDATE labels SET user_id = :userId WHERE user_id IS NULL")
+    suspend fun claimLabels(userId: String)
+
+    @Query("UPDATE reminders SET user_id = :userId WHERE user_id IS NULL")
+    suspend fun claimReminders(userId: String)
+
+    /** Sent rows are history and keep what they had. */
+    @Query("UPDATE outbox SET user_id = :userId WHERE user_id IS NULL AND status = 'pending'")
+    suspend fun claimPendingOutbox(userId: String)
+
+    // ---- Log out: every row leaves this device. ----
+
+    @Query("DELETE FROM notes")
+    suspend fun deleteNotes()
+
+    @Query("DELETE FROM note_versions")
+    suspend fun deleteVersions()
+
+    @Query("DELETE FROM checklist_ticks")
+    suspend fun deleteTicks()
+
+    @Query("DELETE FROM drafts")
+    suspend fun deleteDrafts()
+
+    @Query("DELETE FROM conflicts")
+    suspend fun deleteConflicts()
+
+    @Query("DELETE FROM history_events")
+    suspend fun deleteHistory()
+
+    @Query("DELETE FROM labels")
+    suspend fun deleteLabels()
+
+    @Query("DELETE FROM note_labels")
+    suspend fun deleteNoteLabels()
+
+    @Query("DELETE FROM reminders")
+    suspend fun deleteReminders()
+
+    @Query("DELETE FROM outbox")
+    suspend fun deleteOutbox()
+
+    @Query("DELETE FROM devices")
+    suspend fun deleteDevices()
+
+    @Query("DELETE FROM local_sync_state")
+    suspend fun deleteSyncState()
 }
 
 @Dao

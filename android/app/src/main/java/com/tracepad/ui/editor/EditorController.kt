@@ -292,6 +292,9 @@ class EditorController(
         refreshNote()
     }
 
+    /** Sync accepted or queued rows: the "not synced yet" ring follows the outbox. */
+    fun refreshPending(): Job = scope.launch { hasPendingOutbox = repository.noteHasPendingOutbox(noteId) }
+
     private suspend fun refreshNote() {
         note = repository.getNote(noteId)
         labelIds = repository.listActiveLabelIds(noteId)

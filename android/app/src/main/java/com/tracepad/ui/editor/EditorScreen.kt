@@ -89,6 +89,13 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.tracepad.data.local.LabelEntity
 import com.tracepad.data.local.NoteRepository
 import com.tracepad.data.local.OpenedNote
+import com.tracepad.data.local.OtherDraft
+import com.tracepad.domain.NoteKind
+import com.tracepad.domain.draftHeading
+import com.tracepad.domain.draftPresence
+import com.tracepad.domain.normalizeChecklistItems
+import com.tracepad.sync.OpenNote
+import kotlinx.coroutines.delay
 import com.tracepad.domain.ChecklistItem
 import com.tracepad.ui.TracepadIcons
 import com.tracepad.ui.board.cardColor
@@ -133,7 +140,13 @@ fun EditorScreen(
     onTrash: (EditorController) -> Unit,
     onArchive: (EditorController) -> Unit,
     startAsChecklist: Boolean = false,
+    /** Sync holds back pulled rows for the note named here, so the text being typed is never replaced. */
+    openNote: OpenNote? = null,
 ) {
+    DisposableEffect(noteId, openNote) {
+        openNote?.open(noteId)
+        onDispose { openNote?.close(noteId) }
+    }
     val opened by produceState<OpenedNote?>(null, noteId) { value = repository.openNote(noteId, deviceId) }
     val loaded = opened ?: return Box(Modifier.fillMaxSize())
     val controller = remember(noteId) {
@@ -154,6 +167,18 @@ fun EditorScreen(
     val labels by produceState(emptyList<LabelEntity>()) {
         repository.boardChanges().collect { value = repository.listLabels() }
     }
+    // Other devices' drafts arrive with sync. Reading them never touches this note's text.
+    val otherDrafts by produceState(emptyList<OtherDraft>(), noteId) {
+        repository.draftChanges().collect { value = repository.listOtherDrafts(noteId, deviceId) }
+    }
+    // "Laptop is editing" turns into "Unsaved draft from Laptop" once the draft stops changing.
+    val now by produceState(Instant.now()) {
+        while (true) {
+            delay(OTHER_DRAFT_TICK_MS)
+            value = Instant.now()
+        }
+    }
+    LaunchedEffect(controller) { repository.outboxChanges().collect { controller.refreshPending() } }
     var addSheet by remember { mutableStateOf(false) }
     var moreSheet by remember { mutableStateOf(false) }
     var colorSheet by remember { mutableStateOf(false) }
@@ -242,6 +267,7 @@ fun EditorScreen(
                     chips.forEach { label -> LabelChip(label.name, onClick = { labelScreen = true }) }
                 }
             }
+            otherDrafts.forEach { OtherDraftPanel(it, now) }
             // So the end of a long note clears the bottom bar.
             Spacer(Modifier.height(24.dp))
         }
@@ -289,6 +315,54 @@ fun EditorScreen(
         // The sheet takes the note's color as it changes, and stays open after a pick.
         EditorSheet(background, EDITOR_COLOR_SHEET_TAG, bottomSpace = 24.dp, onDismiss = { colorSheet = false }) {
             ColorSwatches(selected = controller.note?.color, onPick = { controller.setColor(it) })
+        }
+    }
+}
+
+/** How often the heading over another device's draft is checked for "is editing" or "unsaved". */
+private const val OTHER_DRAFT_TICK_MS = 5_000L
+
+fun otherDraftTag(deviceId: String) = "other-draft-$deviceId"
+
+private val OTHER_DRAFT_BORDER = Color.Black.copy(alpha = 0.12f)
+
+/** Another device's draft, read-only, under "Laptop is editing". Only that device can make it a version. */
+@Composable
+private fun OtherDraftPanel(shown: OtherDraft, now: Instant) {
+    val draft = shown.draft
+    val type = MaterialTheme.typography
+    val colors = MaterialTheme.colorScheme
+    Column(
+        Modifier
+            .padding(start = 16.dp, top = 16.dp, end = 16.dp)
+            .fillMaxWidth()
+            .border(1.dp, OTHER_DRAFT_BORDER, RoundedCornerShape(12.dp))
+            .padding(12.dp)
+            .testTag(otherDraftTag(draft.deviceId)),
+    ) {
+        Text(
+            draftHeading(draftPresence(draft.updatedAt, now), shown.deviceName),
+            style = type.labelLarge,
+            color = colors.onSurfaceVariant,
+        )
+        draft.title?.let {
+            Spacer(Modifier.height(4.dp))
+            Text(it, style = type.titleMedium, color = colors.onSurface)
+        }
+        if (draft.kind == NoteKind.CHECKLIST) {
+            normalizeChecklistItems(draft.checklistItems.orEmpty()).forEach { item ->
+                Row(Modifier.padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Icon(TracepadIcons.CheckBoxOutline, contentDescription = null, modifier = Modifier.size(18.dp),
+                        tint = colors.onSurfaceVariant)
+                    Spacer(Modifier.width(8.dp))
+                    Text(item.text, style = type.bodyMedium, color = colors.onSurface)
+                }
+            }
+        } else {
+            draft.body?.let {
+                Spacer(Modifier.height(4.dp))
+                Text(it, style = type.bodyMedium, color = colors.onSurface)
+            }
         }
     }
 }

@@ -24,6 +24,13 @@ android {
         versionCode = 1
         versionName = "0.1.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        // The server. The default suits `adb reverse tcp:8080 tcp:8080`; a phone on Wi-Fi sets
+        // tracepad.apiUrl=http://<laptop IP>:8080 in android/local.properties or with -P.
+        val apiUrl = (project.findProperty("tracepad.apiUrl") as String?)
+            ?: rootProject.file("local.properties").takeIf { it.isFile }?.readLines()
+                ?.firstOrNull { it.startsWith("tracepad.apiUrl=") }?.substringAfter("=")?.trim()
+            ?: "http://localhost:8080"
+        buildConfigField("String", "API_URL", "\"$apiUrl\"")
     }
 
     buildTypes {
@@ -39,6 +46,7 @@ android {
 
     buildFeatures {
         compose = true
+        buildConfig = true
     }
 
     sourceSets {

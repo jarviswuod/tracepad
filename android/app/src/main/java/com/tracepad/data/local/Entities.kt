@@ -172,6 +172,17 @@ data class OutboxEntity(
     @ColumnInfo(name = "last_error") val lastError: String?,
 )
 
+/**
+ * The names of the other devices of this account, for "Laptop is editing" and "Edited on Phone".
+ * The device copy of `devices` keeps only `id` and `name`, as on the web: the rest is the server's.
+ * Filled in from the `device_name` of pulled rows.
+ */
+@Entity(tableName = "devices")
+data class DeviceEntity(
+    @PrimaryKey val id: String,
+    val name: String,
+)
+
 /** One row per device. Mirrors the device's `sync_state` row on the server. */
 @Entity(tableName = "local_sync_state")
 data class LocalSyncStateEntity(

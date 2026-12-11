@@ -1,6 +1,7 @@
 package com.tracepad.data.local
 
 import android.content.Context
+import androidx.room.AutoMigration
 import androidx.room.Database
 import androidx.room.Room
 import androidx.room.RoomDatabase
@@ -23,9 +24,12 @@ import androidx.room.TypeConverters
         ReminderEntity::class,
         OutboxEntity::class,
         LocalSyncStateEntity::class,
+        DeviceEntity::class,
     ],
-    version = 1,
+    // 2 adds `devices`, for the names behind draft sync.
+    version = 2,
     exportSchema = true,
+    autoMigrations = [AutoMigration(from = 1, to = 2)],
 )
 @TypeConverters(Converters::class)
 abstract class TracepadDatabase : RoomDatabase() {
@@ -36,6 +40,8 @@ abstract class TracepadDatabase : RoomDatabase() {
     abstract fun reminderDao(): ReminderDao
     abstract fun outboxDao(): OutboxDao
     abstract fun localSyncStateDao(): LocalSyncStateDao
+    abstract fun deviceDao(): DeviceDao
+    abstract fun syncDao(): SyncDao
 
     companion object {
         const val FILE_NAME = "tracepad.db"
