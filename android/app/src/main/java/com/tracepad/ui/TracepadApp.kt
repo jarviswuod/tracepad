@@ -2,7 +2,6 @@ package com.tracepad.ui
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -42,10 +41,10 @@ data class TrashedNoteRoute(val noteId: String)
 
 @Composable
 fun TracepadApp(container: AppContainer) {
-    MaterialTheme {
+    TracepadTheme {
         var deviceId by remember { mutableStateOf<String?>(null) }
         LaunchedEffect(container) { deviceId = container.awaitStartup() }
-        val device = deviceId ?: return@MaterialTheme Box(Modifier.fillMaxSize())
+        val device = deviceId ?: return@TracepadTheme Box(Modifier.fillMaxSize())
 
         val repository = container.repository
         val appScope = container.appScope
