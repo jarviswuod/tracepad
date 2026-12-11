@@ -186,6 +186,7 @@ fun BoardScreen(
     onUndoHandled: () -> Unit,
     onCreate: (checklist: Boolean) -> Unit,
     onOpen: (BoardCard) -> Unit,
+    onEditLabels: (focusNew: Boolean) -> Unit,
 ) {
     val view = state.view
     val sort = state.sort
@@ -200,7 +201,6 @@ fun BoardScreen(
     val snackbar = remember { SnackbarHostState() }
     var confirmEmpty by remember { mutableStateOf(false) }
     var sortSheet by remember { mutableStateOf(false) }
-    var editLabels by remember { mutableStateOf(EditLabels.Closed) }
     // Hoisted so the board keeps its place while the search screen covers it.
     val gridState = rememberLazyStaggeredGridState()
     val homeBar = TopAppBarDefaults.enterAlwaysScrollBehavior()
@@ -241,9 +241,12 @@ fun BoardScreen(
                 view = view,
                 labels = labels,
                 onSelect = ::select,
-                onEditLabels = { focusNewLabel ->
-                    editLabels = if (focusNewLabel) EditLabels.CreateNew else EditLabels.Open
-                    uiScope.launch { drawer.close() }
+                onEditLabels = { focusNew ->
+                    // Closed at once, so the board is saved with the menu shut and Back returns to it that way.
+                    uiScope.launch {
+                        drawer.snapTo(DrawerValue.Closed)
+                        onEditLabels(focusNew)
+                    }
                 },
             )
         },
@@ -333,20 +336,6 @@ fun BoardScreen(
                 }) { Text("Empty trash") }
             },
             dismissButton = { TextButton(onClick = { confirmEmpty = false }) { Text("Cancel") } },
-        )
-    }
-    if (editLabels != EditLabels.Closed) {
-        EditLabelsDialog(
-            labels = labels,
-            focusNewLabel = editLabels == EditLabels.CreateNew,
-            onCreate = { repository.createLabel(it) != null },
-            onRename = { id, name -> repository.renameLabel(id, name) != null },
-            onDelete = { id ->
-                if (view == BoardView.Label(id)) state.show(BoardView.Notes)
-                appScope.launch { repository.deleteLabel(id, deviceId) }
-            },
-            runAction = { action -> appScope.launch { action() } },
-            onDismiss = { editLabels = EditLabels.Closed },
         )
     }
 }
@@ -439,9 +428,6 @@ internal fun LazyStaggeredGridScope.cardItems(
 /** A swiped card's opacity: fully shown at rest, gone once it has moved its own width. */
 internal fun swipeAlpha(offset: Float, width: Float): Float =
     if (width <= 0f) 1f else (1f - abs(offset) / width).coerceIn(0f, 1f)
-
-/** Whether Edit labels is showing, and whether it opened from "Create new label" with its field focused. */
-private enum class EditLabels { Closed, Open, CreateNew }
 
 private val DRAWER_SCRIM = Color.Black.copy(alpha = 0.32f)
 

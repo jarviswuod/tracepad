@@ -1,5 +1,6 @@
 package com.tracepad.ui
 
+import android.view.KeyEvent
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasTestTag
@@ -12,10 +13,12 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
 import com.tracepad.domain.HistoryEventType
 import com.tracepad.ui.board.NEW_LABEL_FIELD_TAG
 import com.tracepad.ui.board.noteCardTag
 import com.tracepad.ui.board.renameLabelFieldTag
+import com.tracepad.ui.editor.EDITOR_COLOR_SHEET_TAG
 import com.tracepad.ui.editor.EDITOR_LABELS_TAG
 import com.tracepad.ui.editor.EDITOR_TITLE_TAG
 import com.tracepad.ui.editor.labelOptionTag
@@ -56,14 +59,14 @@ class LabelsScreenTest {
 
         openEditLabels()
         compose.onNodeWithTag(NEW_LABEL_FIELD_TAG).performTextInput("Work")
-        compose.onNodeWithText("Save").performClick()
+        compose.onNodeWithContentDescription("Create label").performClick()
         compose.waitUntil { labels().size == 1 }
         val id = labels().single().id
         compose.waitForTag(renameLabelFieldTag(id))
         compose.onNodeWithTag(renameLabelFieldTag(id)).performTextReplacement("Office")
         compose.onNodeWithContentDescription("Rename Work").performClick()
         compose.waitUntil { labels().single().name == "Office" }
-        compose.onNodeWithText("Done").performClick()
+        compose.onNodeWithContentDescription("Back").performClick()
 
         // Put the label on the note from the editor.
         compose.onNodeWithTag(noteCardTag("n1")).performClick()
@@ -73,7 +76,7 @@ class LabelsScreenTest {
         compose.waitForTag(labelOptionTag(id))
         compose.onNodeWithTag(labelOptionTag(id)).performClick()
         compose.waitUntil { runBlocking { app.repository.listActiveLabelIds("n1") } == setOf(id) }
-        compose.onNodeWithText("Done").performClick()
+        compose.onNodeWithContentDescription("Back").performClick()
         compose.waitForTag(EDITOR_LABELS_TAG)
         compose.onNode(hasText("Office") and hasAnyAncestor(hasTestTag(EDITOR_LABELS_TAG))).assertIsDisplayed()
         compose.onNodeWithContentDescription("Back").performClick()
@@ -81,10 +84,12 @@ class LabelsScreenTest {
         compose.waitUntil(5_000) { exists(hasTestTag(noteCardTag("n1")) and hasText("Office")) }
 
         openEditLabels()
+        // The trash can shows while the row's name has focus.
+        compose.onNodeWithTag(renameLabelFieldTag(id)).performClick()
         compose.onNodeWithContentDescription("Delete Office").performClick()
         compose.onNodeWithText("Delete").performClick()
         compose.waitUntil { labels().isEmpty() }
-        compose.onNodeWithText("Done").performClick()
+        compose.onNodeWithContentDescription("Back").performClick()
         compose.waitUntil(5_000) { !exists(hasTestTag(noteCardTag("n1")) and hasText("Office")) }
         compose.onNodeWithTag(noteCardTag("n1")).assertIsDisplayed()
 
@@ -107,7 +112,9 @@ class LabelsScreenTest {
         compose.onNodeWithContentDescription("Color").performClick()
         compose.onNodeWithContentDescription("Red").performClick()
         compose.waitUntil { runBlocking { app.db.noteDao().getNote("a")!!.color } == "#f28b82" }
-        compose.onNodeWithText("Done").performClick()
+        // The sheet stays open after a pick; system Back closes it.
+        InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
+        compose.waitUntil(5_000) { compose.onAllNodesWithTagCount(EDITOR_COLOR_SHEET_TAG) == 0 }
         compose.onNodeWithContentDescription("Back").performClick()
         compose.waitUntil(5_000) { compose.cardOrder() == listOf("a", "b") }
         compose.onNodeWithText("PINNED").assertIsDisplayed()

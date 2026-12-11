@@ -119,7 +119,7 @@ class SideMenuScreenTest {
         openMenu()
         compose.onNodeWithTag("drawer-edit-labels").performClick()
         compose.waitForTag(NEW_LABEL_FIELD_TAG)
-        compose.onNode(hasText("Done")).performClick()
+        compose.onNodeWithContentDescription("Back").performClick()
         compose.waitUntil { compose.onAllNodesWithTagCount(NEW_LABEL_FIELD_TAG) == 0 }
 
         openMenu()

@@ -6,6 +6,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -15,7 +16,9 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
 import com.tracepad.AppContainer
 import com.tracepad.data.local.BoardView
+import com.tracepad.data.local.LabelEntity
 import com.tracepad.ui.board.BoardScreen
+import com.tracepad.ui.board.EditLabelsScreen
 import com.tracepad.ui.board.TrashedNoteScreen
 import com.tracepad.ui.board.UndoTrash
 import com.tracepad.ui.board.rememberBoardUiState
@@ -41,6 +44,10 @@ data class HistoryRoute(val noteId: String)
 
 @Serializable
 data class TrashedNoteRoute(val noteId: String)
+
+/** Edit labels, from the side menu. [focusNew] comes from "Create new label": its field opens focused. */
+@Serializable
+data class EditLabelsRoute(val focusNew: Boolean)
 
 @Composable
 fun TracepadApp(container: AppContainer) {
@@ -75,6 +82,7 @@ fun TracepadApp(container: AppContainer) {
                         }
                         navController.navigate(route)
                     },
+                    onEditLabels = { focusNew -> navController.navigate(EditLabelsRoute(focusNew)) },
                 )
             }
             composable<EditorRoute> { entry ->
@@ -121,6 +129,24 @@ fun TracepadApp(container: AppContainer) {
                     repository = repository,
                     deviceId = device,
                     noteId = entry.toRoute<HistoryRoute>().noteId,
+                    onBack = { navController.popBackStack() },
+                )
+            }
+            composable<EditLabelsRoute> { entry ->
+                val labels by produceState(emptyList<LabelEntity>()) {
+                    repository.boardChanges().collect { value = repository.listLabels() }
+                }
+                EditLabelsScreen(
+                    labels = labels,
+                    focusNew = entry.toRoute<EditLabelsRoute>().focusNew,
+                    onCreate = { repository.createLabel(it) != null },
+                    onRename = { id, name -> repository.renameLabel(id, name) != null },
+                    onDelete = { id ->
+                        // Deleting the label the board shows sends the board back to Notes.
+                        if (boardState.view == BoardView.Label(id)) boardState.show(BoardView.Notes)
+                        appScope.launch { repository.deleteLabel(id, device) }
+                    },
+                    runAction = { action -> appScope.launch { action() } },
                     onBack = { navController.popBackStack() },
                 )
             }

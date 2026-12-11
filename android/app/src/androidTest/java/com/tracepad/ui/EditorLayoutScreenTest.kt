@@ -41,6 +41,7 @@ import com.tracepad.ui.editor.EDITOR_TAG
 import com.tracepad.ui.editor.EDITOR_TITLE_TAG
 import com.tracepad.ui.editor.EDITOR_TOP_BAR_TAG
 import com.tracepad.ui.editor.LABEL_NAME_FIELD_TAG
+import com.tracepad.ui.editor.LABEL_NOTE_SCREEN_TAG
 import com.tracepad.ui.editor.SAVING_DOT_TAG
 import com.tracepad.ui.editor.editedLabel
 import kotlinx.coroutines.runBlocking
@@ -288,6 +289,6 @@ class EditorLayoutScreenTest {
         compose.waitForTag(EDITOR_LABELS_TAG)
         compose.onNode(hasText("Work") and hasAnyAncestor(hasTestTag(EDITOR_LABELS_TAG))).performClick()
         compose.waitForTag(LABEL_NAME_FIELD_TAG)
-        compose.onNodeWithText("Label note").assertIsDisplayed()
+        compose.onNodeWithTag(LABEL_NOTE_SCREEN_TAG).assertIsDisplayed()
     }
 }

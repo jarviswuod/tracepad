@@ -98,6 +98,7 @@ const val EDITOR_TOP_BAR_TAG = "editor-top-bar"
 const val EDITOR_BOTTOM_BAR_TAG = "editor-bottom-bar"
 const val EDITOR_ADD_SHEET_TAG = "editor-add-sheet"
 const val EDITOR_MORE_SHEET_TAG = "editor-more-sheet"
+const val EDITOR_COLOR_SHEET_TAG = "editor-color-sheet"
 
 fun checklistItemTag(itemId: String) = "checklist-item-$itemId"
 
@@ -148,8 +149,11 @@ fun EditorScreen(
     }
     var addSheet by remember { mutableStateOf(false) }
     var moreSheet by remember { mutableStateOf(false) }
-    var colorDialog by remember { mutableStateOf(false) }
-    var labelDialog by remember { mutableStateOf(false) }
+    var colorSheet by remember { mutableStateOf(false) }
+    // Label note covers the editor without leaving it, so the controller and its draft stay alive.
+    var labelScreen by remember { mutableStateOf(false) }
+    // Hoisted so the note keeps its place while Label note covers it.
+    val textScroll = rememberScrollState()
     val leave = {
         controller.leave()
         onLeft()
@@ -164,6 +168,17 @@ fun EditorScreen(
         onDispose { lifecycle.removeObserver(observer) }
     }
     val background = cardColor(controller.note?.color) ?: MaterialTheme.colorScheme.surface
+
+    if (labelScreen) {
+        LabelNoteScreen(
+            labels = labels,
+            checked = controller.labelIds,
+            onToggle = { id, on -> controller.setLabel(id, on) },
+            onCreate = { controller.createLabel(it) },
+            onBack = { labelScreen = false },
+        )
+        return
+    }
 
     Column(
         Modifier
@@ -187,7 +202,7 @@ fun EditorScreen(
             Modifier
                 .weight(1f)
                 .fillMaxWidth()
-                .verticalScroll(rememberScrollState()),
+                .verticalScroll(textScroll),
         ) {
             Spacer(Modifier.height(8.dp))
             NoteTextField(
@@ -217,7 +232,7 @@ fun EditorScreen(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    chips.forEach { label -> LabelChip(label.name, onClick = { labelDialog = true }) }
+                    chips.forEach { label -> LabelChip(label.name, onClick = { labelScreen = true }) }
                 }
             }
             // So the end of a long note clears the bottom bar.
@@ -226,7 +241,7 @@ fun EditorScreen(
         EditorBottomBar(
             dot = controller.dotState,
             onAdd = { addSheet = true },
-            onColor = { colorDialog = true },
+            onColor = { colorSheet = true },
             onMore = { moreSheet = true },
         )
     }
@@ -257,27 +272,17 @@ fun EditorScreen(
                 )
             }
             SheetRow(TracepadIcons.Delete, "Delete", onClick = { close { onTrash(controller) } })
-            SheetRow(TracepadIcons.Label, "Labels", onClick = { close { labelDialog = true } })
+            SheetRow(TracepadIcons.Label, "Labels", onClick = { close { labelScreen = true } })
             if (exists) {
                 SheetRow(TracepadIcons.History, "Version history", onClick = { close { onHistory(controller) } })
             }
         }
     }
-    if (colorDialog) {
-        ColorDialog(
-            selected = controller.note?.color,
-            onPick = { controller.setColor(it) },
-            onDismiss = { colorDialog = false },
-        )
-    }
-    if (labelDialog) {
-        LabelNoteDialog(
-            labels = labels,
-            checked = controller.labelIds,
-            onToggle = { id, on -> controller.setLabel(id, on) },
-            onCreate = { controller.createLabel(it) },
-            onDismiss = { labelDialog = false },
-        )
+    if (colorSheet) {
+        // The sheet takes the note's color as it changes, and stays open after a pick.
+        EditorSheet(background, EDITOR_COLOR_SHEET_TAG, bottomSpace = 24.dp, onDismiss = { colorSheet = false }) {
+            ColorSwatches(selected = controller.note?.color, onPick = { controller.setColor(it) })
+        }
     }
 }
 
@@ -378,7 +383,7 @@ private fun LabelChip(name: String, onClick: () -> Unit) {
 }
 
 /**
- * The Add and More sheets: the note's color, 28dp top corners, the default drag handle. A row hides the
+ * The Add, More and Color sheets: the note's color, 28dp top corners, the default drag handle. A row hides the
  * sheet first and then acts. Back or a tap outside closes only the sheet.
  */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -387,6 +392,7 @@ private fun EditorSheet(
     color: Color,
     tag: String,
     onDismiss: () -> Unit,
+    bottomSpace: Dp = 16.dp,
     content: @Composable ColumnScope.(close: (then: () -> Unit) -> Unit) -> Unit,
 ) {
     val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true)
@@ -407,7 +413,7 @@ private fun EditorSheet(
         dragHandle = { BottomSheetDefaults.DragHandle() },
     ) {
         content(close)
-        Spacer(Modifier.height(16.dp))
+        Spacer(Modifier.height(bottomSpace))
     }
 }
 

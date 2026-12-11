@@ -29,7 +29,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 
-/** Every label path end to end: the Edit labels dialog, the note's label dialog, and label views. */
+/** Every label path end to end: the Edit labels page, the note's Label note screen, and label views. */
 @RunWith(AndroidJUnit4::class)
 class LabelFlowsScreenTest {
     @get:Rule
@@ -84,10 +84,10 @@ class LabelFlowsScreenTest {
 
         openEditLabels()
         compose.onNodeWithTag(NEW_LABEL_FIELD_TAG).performTextInput("work")
-        compose.onNodeWithText("Save").performClick()
+        compose.onNodeWithContentDescription("Create label").performClick()
         compose.waitUntil { exists(hasText("That label already exists or is blank.")) }
         compose.onNodeWithTag(NEW_LABEL_FIELD_TAG).performTextReplacement("   ")
-        compose.onNodeWithText("Save").performClick()
+        compose.onNodeWithContentDescription("Create label").performClick()
         compose.waitUntil { exists(hasText("That label already exists or is blank.")) }
         assertEquals(2, labels().size)
 
@@ -99,7 +99,7 @@ class LabelFlowsScreenTest {
         compose.onNodeWithTag(renameLabelFieldTag(work)).performTextReplacement("Office")
         compose.onNodeWithContentDescription("Rename Work").performClick()
         compose.waitUntil { runBlocking { app.db.labelDao().getLabel(work) }!!.name == "Office" }
-        compose.onNodeWithText("Done").performClick()
+        compose.onNodeWithContentDescription("Back").performClick()
 
         // The open label view, the card chip and the side menu all show the new name.
         compose.waitUntil(5_000) { cardHasChip("n1", "Office") }
@@ -153,7 +153,7 @@ class LabelFlowsScreenTest {
         compose.waitUntil { active("n1") == setOf(travel, home) }
         compose.onNodeWithTag(labelOptionTag(home)).performClick()
         compose.waitUntil { active("n1") == setOf(travel) }
-        compose.onNodeWithText("Done").performClick()
+        compose.onNodeWithContentDescription("Back").performClick()
 
         compose.waitForTag(EDITOR_LABELS_TAG)
         compose.onNode(hasText("Travel") and hasAnyAncestor(hasTestTag(EDITOR_LABELS_TAG))).assertIsDisplayed()
@@ -215,7 +215,7 @@ class LabelFlowsScreenTest {
         compose.waitForTag(labelOptionTag(work))
         compose.onNodeWithTag(labelOptionTag(work)).performClick()
         compose.waitUntil { work !in active("tagged") }
-        compose.onNodeWithText("Done").performClick()
+        compose.onNodeWithContentDescription("Back").performClick()
         compose.onNodeWithContentDescription("Back").performClick()
         compose.waitUntil(5_000) { compose.cardOrder() == listOf("archived") }
 
@@ -225,10 +225,12 @@ class LabelFlowsScreenTest {
 
         // Deleting the label being viewed goes back to Notes. Every note stays.
         openEditLabels()
+        // The trash can shows while the row's name has focus.
+        compose.onNodeWithTag(renameLabelFieldTag(work)).performClick()
         compose.onNodeWithContentDescription("Delete Work").performClick()
         compose.onNodeWithText("Delete").performClick()
         compose.waitUntil { labels().none { it.id == work } }
-        compose.onNodeWithText("Done").performClick()
+        compose.onNodeWithContentDescription("Back").performClick()
         compose.waitUntil(5_000) { compose.cardOrder().toSet() == setOf("plain", "tagged", "trashed", "untagged") }
         assertEquals(false, exists(hasText("Work")))
         assertEquals(5, runBlocking { app.db.noteDao().getAllNotes() }.size)
