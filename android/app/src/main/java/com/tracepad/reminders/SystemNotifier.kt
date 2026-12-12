@@ -22,6 +22,9 @@ internal const val REMINDER_CHANNEL_ID = "reminders"
 /** Each note has one notification, tagged with its id. */
 internal const val REMINDER_NOTIFICATION_ID = 1
 
+/** The reminder notification's accent: Tracepad amber. */
+internal const val REMINDER_ACCENT = 0xFFF5A524.toInt()
+
 /** The notification's title: the note's title, or "Untitled", as on the web. */
 internal fun reminderTitle(title: String?): String = title?.trim()?.takeIf { it.isNotEmpty() } ?: "Untitled"
 
@@ -60,6 +63,8 @@ class SystemNotifier(context: Context) : ReminderNotifier {
         )
         val notification = NotificationCompat.Builder(app, REMINDER_CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_notification_reminder)
+            // Tracepad amber, for the small bell.
+            .setColor(REMINDER_ACCENT)
             .setContentTitle(reminderTitle(watch.title))
             .setContentText(text)
             .setCategory(NotificationCompat.CATEGORY_REMINDER)

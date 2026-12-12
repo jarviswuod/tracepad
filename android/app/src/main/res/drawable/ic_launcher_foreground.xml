@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    The launcher icon's foreground: Tracepad-icons/icon.svg without its navy tile.
+    The 64-unit viewBox maps onto the 108dp canvas at 72/64 with an 18dp inset, so the page sits inside the 66dp safe zone.
+-->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <group
+        android:scaleX="1.125"
+        android:scaleY="1.125"
+        android:translateX="18"
+        android:translateY="18">
+        <!-- The cream page: x 13, y 10, 38 by 44, corner 7. -->
+        <path
+            android:fillColor="#F7F4EC"
+            android:pathData="M20,10H44A7,7 0,0 1,51 17V47A7,7 0,0 1,44 54H20A7,7 0,0 1,13 47V17A7,7 0,0 1,20 10Z" />
+        <!-- The amber timeline. -->
+        <path
+            android:pathData="M22,21V43"
+            android:strokeColor="#F5A524"
+            android:strokeWidth="3" />
+        <path
+            android:fillColor="#F5A524"
+            android:pathData="M18,21A4,4 0,1 0,26 21A4,4 0,1 0,18 21Z" />
+        <path
+            android:fillColor="#F5A524"
+            android:pathData="M18,32A4,4 0,1 0,26 32A4,4 0,1 0,18 32Z" />
+        <path
+            android:fillColor="#F7F4EC"
+            android:pathData="M18,43A4,4 0,1 0,26 43A4,4 0,1 0,18 43Z"
+            android:strokeColor="#F5A524"
+            android:strokeWidth="3" />
+        <!-- The three navy lines. -->
+        <path
+            android:pathData="M30,21H43M30,32H40M30,43H37"
+            android:strokeColor="#14213D"
+            android:strokeLineCap="round"
+            android:strokeWidth="3.5" />
+    </group>
+</vector>

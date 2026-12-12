@@ -10,6 +10,7 @@ import android.content.pm.PackageManager
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.tracepad.MainActivity
+import com.tracepad.R
 import com.tracepad.data.local.ReminderWatch
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -110,6 +111,9 @@ class SystemRemindersTest {
         assertEquals("Dentist", shadowOf(onTime).contentTitle)
         assertEquals("Reminder", shadowOf(onTime).contentText)
         assertEquals(REMINDER_CHANNEL_ID, onTime.channelId)
+        // The bell stays the small icon and shows in Tracepad amber.
+        assertEquals(R.drawable.ic_notification_reminder, onTime.smallIcon.resId)
+        assertEquals(0xFFF5A524.toInt(), onTime.color)
         val open = shadowOf(onTime.contentIntent)
         assertTrue(open.isActivity)
         assertEquals(MainActivity::class.java.name, open.savedIntent.component?.className)
@@ -117,6 +121,7 @@ class SystemRemindersTest {
 
         val late = shadowOf(manager).getNotification("n2", REMINDER_NOTIFICATION_ID)
         assertEquals("Untitled", shadowOf(late).contentTitle)
+        assertEquals(0xFFF5A524.toInt(), late.color)
         assertTrue(shadowOf(late).contentText.toString().startsWith("Late reminder, due "))
         assertEquals("n2", shadowOf(late.contentIntent).savedIntent.getStringExtra(EXTRA_OPEN_NOTE_ID))
     }

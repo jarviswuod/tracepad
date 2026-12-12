@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    The themed (monochrome) launcher icon: the page from ic_launcher_foreground in solid white, with the
+    timeline and the three lines cut out. Android tints it. Same scale and inset as the foreground.
+    One even-odd path: the page, then the timeline's outline (two dots, the line and the ring's outer edge,
+    as one shape), the ring's cream center filled back in, and the three lines as round-ended bars.
+-->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <group
+        android:scaleX="1.125"
+        android:scaleY="1.125"
+        android:translateX="18"
+        android:translateY="18">
+        <path
+            android:fillColor="#FFFFFFFF"
+            android:fillType="evenOdd"
+            android:pathData="M20,10H44A7,7 0,0 1,51 17V47A7,7 0,0 1,44 54H20A7,7 0,0 1,13 47V17A7,7 0,0 1,20 10Z
+                M22,17A4,4 0,0 1,23.5 24.7081V28.2919A4,4 0,0 1,23.5 35.7081V37.7085A5.5,5.5 0,1 1,20.5 37.7085V35.7081A4,4 0,0 1,20.5 28.2919V24.7081A4,4 0,0 1,22 17Z
+                M19.5,43A2.5,2.5 0,1 0,24.5 43A2.5,2.5 0,1 0,19.5 43Z
+                M30,19.25H43A1.75,1.75 0,0 1,43 22.75H30A1.75,1.75 0,0 1,30 19.25Z
+                M30,30.25H40A1.75,1.75 0,0 1,40 33.75H30A1.75,1.75 0,0 1,30 30.25Z
+                M30,41.25H37A1.75,1.75 0,0 1,37 44.75H30A1.75,1.75 0,0 1,30 41.25Z" />
+    </group>
+</vector>
