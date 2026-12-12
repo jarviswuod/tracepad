@@ -28,8 +28,6 @@ import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
-import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Primary;
@@ -41,26 +39,18 @@ import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
-import org.testcontainers.containers.PostgreSQLContainer;
-import org.testcontainers.junit.jupiter.Container;
-import org.testcontainers.junit.jupiter.Testcontainers;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.tracepad.PostgresTest;
 
 /**
  * The backup reminder push: the due query, push_sent_at set once, trashed and
  * dismissed reminders skipped, a moved time pushed again, and the endpoints a
  * browser subscribes with. The push services are replaced by a recorder.
  */
-@SpringBootTest
-@AutoConfigureMockMvc
-@Testcontainers
-class ReminderPushJobTest {
+class ReminderPushJobTest extends PostgresTest {
 
-    @Container
-    static PostgreSQLContainer<?> postgres = new PostgreSQLContainer<>("postgres:16-alpine")
-            .withDatabaseName("tracepad_test").withUsername("tracepad").withPassword("tracepad");
 
     static final String PUBLIC_KEY;
     static final String PRIVATE_KEY;
@@ -73,9 +63,6 @@ class ReminderPushJobTest {
 
     @DynamicPropertySource
     static void props(DynamicPropertyRegistry registry) {
-        registry.add("spring.datasource.url", postgres::getJdbcUrl);
-        registry.add("spring.datasource.username", postgres::getUsername);
-        registry.add("spring.datasource.password", postgres::getPassword);
         registry.add("tracepad.push.vapid-public-key", () -> PUBLIC_KEY);
         registry.add("tracepad.push.vapid-private-key", () -> PRIVATE_KEY);
     }

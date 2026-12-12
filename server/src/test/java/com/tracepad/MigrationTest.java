@@ -2,13 +2,7 @@ package com.tracepad;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.test.context.DynamicPropertyRegistry;
-import org.springframework.test.context.DynamicPropertySource;
-import org.testcontainers.containers.PostgreSQLContainer;
-import org.testcontainers.junit.jupiter.Container;
-import org.testcontainers.junit.jupiter.Testcontainers;
 
 import java.util.List;
 
@@ -18,23 +12,9 @@ import static org.assertj.core.api.Assertions.assertThat;
  * Starts the full Spring Boot application against a real Postgres container
  * and verifies that V1__init.sql created every expected table.
  */
-@SpringBootTest
-@Testcontainers
-class MigrationTest {
+class MigrationTest extends PostgresTest {
 
-    @Container
-    static PostgreSQLContainer<?> postgres =
-            new PostgreSQLContainer<>("postgres:16-alpine")
-                    .withDatabaseName("tracepad_test")
-                    .withUsername("tracepad")
-                    .withPassword("tracepad");
 
-    @DynamicPropertySource
-    static void overrideDataSourceProps(DynamicPropertyRegistry registry) {
-        registry.add("spring.datasource.url", postgres::getJdbcUrl);
-        registry.add("spring.datasource.username", postgres::getUsername);
-        registry.add("spring.datasource.password", postgres::getPassword);
-    }
 
     @Autowired
     JdbcTemplate jdbc;

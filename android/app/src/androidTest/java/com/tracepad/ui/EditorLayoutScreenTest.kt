@@ -55,7 +55,7 @@ import java.time.Instant
 import java.time.ZoneId
 import kotlin.math.abs
 
-/** Keep's note screen: Back, Pin and Archive on top; Add, Color, the dot and More below; the More sheet. */
+/** Keep's note screen: Back, Pin, Remind me and Archive on top; Add, Color, the dot and More below; the More sheet. */
 @RunWith(AndroidJUnit4::class)
 class EditorLayoutScreenTest {
     @get:Rule
@@ -105,23 +105,26 @@ class EditorLayoutScreenTest {
     private fun sheetClosed(tag: String) = compose.onAllNodesWithTagCount(tag) == 0
 
     @Test
-    fun theTopBarHasBackPinAndArchiveOnly() {
+    fun theTopBarHasBackPinRemindMeAndArchiveOnly() {
         app.note("n1", "Plans", "Body")
         app.start(compose)
         openNote("n1")
-        assertEquals(listOf("Back", "Pin note", "Archive"), namesIn(EDITOR_TOP_BAR_TAG))
+        assertEquals(listOf("Back", "Pin note", "Remind me", "Archive"), namesIn(EDITOR_TOP_BAR_TAG))
         for (gone in listOf("Version history", "Move to trash")) {
             compose.onNodeWithContentDescription(gone).assertDoesNotExist()
         }
         assertDp(64.dp, bounds(compose.onNodeWithTag(EDITOR_TOP_BAR_TAG)).height, "top bar height")
 
         val pin = bounds(compose.onNodeWithContentDescription("Pin note"))
+        val remind = bounds(compose.onNodeWithContentDescription("Remind me"))
         val archive = bounds(compose.onNodeWithContentDescription("Archive"))
         val editor = bounds(compose.onNodeWithTag(EDITOR_TAG))
         assertDp(40.dp, pin.width, "pin width")
         assertDp(40.dp, pin.height, "pin height")
         assertDp(40.dp, archive.width, "archive width")
-        assertDp(8.dp, archive.left - pin.right, "pin to archive")
+        assertDp(40.dp, remind.width, "remind me width")
+        assertDp(8.dp, remind.left - pin.right, "pin to remind me")
+        assertDp(8.dp, archive.left - remind.right, "remind me to archive")
         assertDp(8.dp, editor.right - archive.right, "archive to the edge")
     }
 

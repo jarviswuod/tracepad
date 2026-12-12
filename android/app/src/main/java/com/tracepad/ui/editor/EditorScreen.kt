@@ -121,7 +121,7 @@ fun checklistItemTag(itemId: String) = "checklist-item-$itemId"
 fun checklistTickTag(itemId: String) = "checklist-tick-$itemId"
 
 /**
- * The full editor, laid out like Keep: Back, Pin and Archive at the top; the title, the body and the label
+ * The full editor, laid out like Keep: Back, Pin, Remind me and Archive at the top; the title, the body and the label
  * chips in between; Add, Color, the saving dot and More at the bottom, above the keyboard. The whole screen
  * is the note's color.
  *

@@ -21,6 +21,8 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.dp
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.tracepad.domain.NoteKind
 import com.tracepad.ui.board.BOARD_TAG
@@ -78,8 +80,12 @@ class CreateMenuScreenTest {
         button.assertWidthIsEqualTo(56.dp).assertHeightIsEqualTo(56.dp)
         val root = compose.onRoot().getBoundsInRoot()
         val closed = button.getBoundsInRoot()
-        assertEquals(16f, (root.right - closed.right).value, 0.5f)
-        assertEquals(16f, (root.bottom - closed.bottom).value, 0.5f)
+        // 16dp from the end, and 16dp above the navigation bar, whose height depends on the device.
+        val navBar = ViewCompat.getRootWindowInsets(compose.activity.window.decorView)!!
+            .getInsets(WindowInsetsCompat.Type.navigationBars())
+        val density = compose.density.density
+        assertEquals(16f + navBar.right / density, (root.right - closed.right).value, 0.5f)
+        assertEquals(16f + navBar.bottom / density, (root.bottom - closed.bottom).value, 0.5f)
 
         openMenu()
         compose.onNodeWithContentDescription("Close menu").assertIsDisplayed()

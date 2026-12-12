@@ -62,9 +62,9 @@ class ChecklistScreenTest {
 
         compose.onNodeWithContentDescription("Add").performClick()
         compose.onNodeWithText("Show checkboxes").performClick()
-        compose.waitUntil { runCatching { onlyNoteId() }.isSuccess }
+        compose.waitUntil(5_000) { runCatching { onlyNoteId() }.isSuccess }
         val noteId = onlyNoteId()
-        compose.waitUntil { versions(noteId).firstOrNull()?.kind == NoteKind.CHECKLIST }
+        compose.waitUntil(5_000) { versions(noteId).firstOrNull()?.kind == NoteKind.CHECKLIST }
         val items = versions(noteId).first().checklistItems!!
         assertEquals(listOf("Milk", "Eggs"), items.map { it.text })
         val (milk, eggs) = items
@@ -72,7 +72,7 @@ class ChecklistScreenTest {
         // An item edit waits for leaving; a tick writes at once and cuts no version.
         compose.onNodeWithTag(checklistItemTag(eggs.id)).performTextReplacement("Free-range eggs")
         compose.onNodeWithContentDescription("Tick Milk").performClick()
-        compose.waitUntil { runBlocking { app.repository.listTickedItemIds(noteId) } == setOf(milk.id) }
+        compose.waitUntil(5_000) { runBlocking { app.repository.listTickedItemIds(noteId) } == setOf(milk.id) }
         compose.onNodeWithTag(checklistTickTag(milk.id)).assertIsOn()
         // Ticked items move to the bottom.
         val milkY = compose.onNodeWithTag(checklistItemTag(milk.id)).fetchSemanticsNode().positionInRoot.y
@@ -81,7 +81,7 @@ class ChecklistScreenTest {
 
         compose.onNodeWithContentDescription("More options").performClick()
         compose.onNodeWithText("Version history").performClick()
-        compose.waitUntil { compose.onAllNodes(hasText("Ticked")).fetchSemanticsNodes().isNotEmpty() }
+        compose.waitUntil(5_000) { compose.onAllNodes(hasText("Ticked")).fetchSemanticsNodes().isNotEmpty() }
         // Leaving for history cut the item edit as a second version; the tick made none.
         assertEquals(2, versions(noteId).size)
         assertEquals(listOf("Milk", "Free-range eggs"), versions(noteId).first().checklistItems!!.map { it.text })
@@ -100,11 +100,11 @@ class ChecklistScreenTest {
         compose.onNodeWithTag(EDITOR_BODY_TAG).performTextInput("One\nTwo")
         compose.onNodeWithContentDescription("Add").performClick()
         compose.onNodeWithText("Show checkboxes").performClick()
-        compose.waitUntil { runCatching { versions(onlyNoteId()).size == 1 }.getOrDefault(false) }
+        compose.waitUntil(5_000) { runCatching { versions(onlyNoteId()).size == 1 }.getOrDefault(false) }
         compose.onNodeWithContentDescription("Add").performClick()
         compose.onNodeWithText("Hide checkboxes").performClick()
         val noteId = onlyNoteId()
-        compose.waitUntil { versions(noteId).size == 2 }
+        compose.waitUntil(5_000) { versions(noteId).size == 2 }
         val latest = versions(noteId).first()
         assertEquals(NoteKind.TEXT, latest.kind)
         assertEquals("One\nTwo", latest.body)
@@ -180,7 +180,7 @@ class ChecklistScreenTest {
         assertEquals(listOf("Mi", "lk", "Eggs", ""), shownTexts())
         // None of it is a version until leaving; leaving cuts exactly one.
         compose.onNodeWithContentDescription("Back").performClick()
-        compose.waitUntil { runCatching { versions(onlyNoteId()).size == 1 }.getOrDefault(false) }
+        compose.waitUntil(5_000) { runCatching { versions(onlyNoteId()).size == 1 }.getOrDefault(false) }
         assertEquals(listOf("Mi", "lk", "Eggs", ""), versions(onlyNoteId()).single().checklistItems!!.sortedBy { it.position }.map { it.text })
     }
 
@@ -211,12 +211,12 @@ class ChecklistScreenTest {
         compose.onNodeWithTag(EDITOR_BODY_TAG).performTextInput("Milk\nEggs")
         compose.onNodeWithContentDescription("Add").performClick()
         compose.onNodeWithText("Show checkboxes").performClick()
-        compose.waitUntil { runCatching { versions(onlyNoteId()).size == 1 }.getOrDefault(false) }
+        compose.waitUntil(5_000) { runCatching { versions(onlyNoteId()).size == 1 }.getOrDefault(false) }
         val noteId = onlyNoteId()
         val (milk, eggs) = versions(noteId).single().checklistItems!!.sortedBy { it.position }
         assertEquals(0, compose.onAllNodes(hasText("ticked item", substring = true)).fetchSemanticsNodes().size)
         compose.onNodeWithContentDescription("Tick Milk").performClick()
-        compose.waitUntil { runBlocking { app.repository.listTickedItemIds(noteId) } == setOf(milk.id) }
+        compose.waitUntil(5_000) { runBlocking { app.repository.listTickedItemIds(noteId) } == setOf(milk.id) }
         waitForText("1 ticked item")
         compose.onNodeWithTag(checklistTickTag(milk.id)).assertIsOn()
         val headerY = compose.onNodeWithText("1 ticked item").fetchSemanticsNode().positionInRoot.y

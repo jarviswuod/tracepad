@@ -57,6 +57,8 @@ android {
     }
 
     testOptions {
+        // Device tests run without window animations, so they don't wait on them. Manual use keeps them.
+        animationsDisabled = true
         unitTests {
             // Robolectric runs Room and Compose tests on the JVM and needs the merged resources.
             isIncludeAndroidResources = true

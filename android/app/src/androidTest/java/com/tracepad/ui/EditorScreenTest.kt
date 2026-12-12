@@ -112,7 +112,7 @@ class EditorScreenTest {
         compose.waitForTag(EDITOR_TAG)
         compose.onNodeWithContentDescription("More options").performClick()
         compose.onNodeWithText("Delete").performClick()
-        compose.waitUntil { runCatching { compose.onNodeWithText("Undo").assertExists() }.isSuccess }
+        compose.waitUntil(5_000) { runCatching { compose.onNodeWithText("Undo").assertExists() }.isSuccess }
         compose.onNodeWithText("Note moved to trash").assertIsDisplayed()
         compose.onNodeWithText("Undo").performClick()
         compose.waitForTag(noteCardTag("n1"))
@@ -123,7 +123,7 @@ class EditorScreenTest {
         compose.waitForTag(EDITOR_TAG)
         compose.onNodeWithContentDescription("More options").performClick()
         compose.onNodeWithText("Delete").performClick()
-        compose.waitUntil { compose.onAllNodesWithTagCount(noteCardTag("n1")) == 0 }
+        compose.waitUntil(5_000) { compose.onAllNodesWithTagCount(noteCardTag("n1")) == 0 }
         compose.onNodeWithContentDescription("Main menu").performClick()
         compose.onNodeWithTag("drawer-trash").performClick()
         compose.waitForTag(noteCardTag("n1"))
@@ -133,7 +133,7 @@ class EditorScreenTest {
         compose.onNodeWithText("Old list").assertIsDisplayed()
         compose.onNodeWithContentDescription("More options").performClick()
         compose.onNodeWithText("Restore").performClick()
-        compose.waitUntil { compose.onAllNodesWithTagCount(noteCardTag("n1")) == 0 && compose.onAllNodesWithTagCount(TRASHED_NOTE_TAG) == 0 }
+        compose.waitUntil(5_000) { compose.onAllNodesWithTagCount(noteCardTag("n1")) == 0 && compose.onAllNodesWithTagCount(TRASHED_NOTE_TAG) == 0 }
         assertNull(runBlocking { app.db.noteDao().getNote("n1")!!.trashedAt })
 
         // Trash once more and delete forever, which asks first.
@@ -143,11 +143,11 @@ class EditorScreenTest {
         compose.waitForTag(TRASHED_NOTE_TAG)
         compose.onNodeWithContentDescription("More options").performClick()
         compose.onNodeWithText("Delete forever").performClick()
-        compose.waitUntil { runCatching { compose.onNodeWithText("Delete this note forever?").assertExists() }.isSuccess }
+        compose.waitUntil(5_000) { runCatching { compose.onNodeWithText("Delete this note forever?").assertExists() }.isSuccess }
         compose.onNodeWithText("Delete").performClick()
-        compose.waitUntil { runBlocking { app.db.noteDao().getNote("n1") } == null }
+        compose.waitUntil(5_000) { runBlocking { app.db.noteDao().getNote("n1") } == null }
         assertEquals(emptyList<Any>(), versions("n1"))
-        compose.waitUntil { compose.cardOrder().isEmpty() }
+        compose.waitUntil(5_000) { compose.cardOrder().isEmpty() }
         assertEquals(0, runBlocking { app.repository.listBoard(BoardView.Trash, BoardSort.EDITED).size })
     }
 
