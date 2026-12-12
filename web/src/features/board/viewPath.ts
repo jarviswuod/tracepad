@@ -61,7 +61,7 @@ export function barTitle(pathname: string): string {
   return labelNameFromPath(pathname) ?? 'Tracepad'
 }
 
-/** Home shows the yellow lightbulb beside the app name. */
+/** Home shows the Tracepad logo in place of a page name. */
 export function showsBrandMark(pathname: string): boolean {
   return pathname === '/' || pathname === '/home'
 }

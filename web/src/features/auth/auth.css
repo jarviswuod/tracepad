@@ -1,7 +1,13 @@
 .auth-page {
   display: flex;
-  justify-content: center;
+  flex-direction: column;
+  align-items: center;
   padding: 2rem 1rem;
+}
+
+/* The Tracepad mark, centered 24px above the form's card. */
+.auth-logo {
+  margin-bottom: 24px;
 }
 .auth-form {
   display: flex;

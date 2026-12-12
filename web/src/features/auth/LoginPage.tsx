@@ -2,12 +2,14 @@ import { Link, Navigate, useNavigate } from "react-router-dom";
 import { AuthForm } from "./AuthForm";
 import { useAuth } from "./AuthContext";
 import { emailError, existingPasswordError } from "./validate";
+import { LogoMark } from "../../ui/Logo";
 export function LoginPage() {
   const { status, login } = useAuth();
   const navigate = useNavigate();
   if (status === "signedIn") return <Navigate to="/home" replace />;
   return (
     <div className="auth-page">
+      <LogoMark size={48} className="auth-logo" />
       <AuthForm
         title="Log in"
         submitLabel="Log in"

@@ -323,3 +323,33 @@ describe("delete account screen", () => {
     expect(await db.count("notes")).toBe(1);
   });
 });
+describe("Tracepad mark on the account pages", () => {
+  function expectMarkAboveForm(form: HTMLElement) {
+    const mark = form.previousElementSibling;
+    expect(mark?.tagName.toLowerCase()).toBe("svg");
+    expect(mark).toHaveClass("logo-mark", "auth-logo");
+    expect(mark).toHaveAttribute("width", "48");
+    expect(mark).toHaveAttribute("aria-hidden", "true");
+    expect(form.parentElement?.firstElementChild).toBe(mark);
+  }
+  it("forgot password shows the 48px mark above the form", async () => {
+    replyWith();
+    renderApp(await open(), "/forgot-password");
+    const title = await screen.findByRole("heading", { name: "Forgot your password?" });
+    expectMarkAboveForm(title.closest("form")!);
+  });
+  it("reset password shows the 48px mark above the form", async () => {
+    replyWith();
+    renderApp(await open(), "/reset-password?token=abc");
+    const title = await screen.findByRole("heading", { name: "Choose a new password" });
+    expectMarkAboveForm(title.closest("form")!);
+  });
+  it("delete account shows the 48px mark above the form", async () => {
+    replyWith(json(200, authBody));
+    const db = await open();
+    await setSignedInUserId(db, "u1");
+    renderApp(db, "/delete-account");
+    const title = await screen.findByRole("heading", { name: "Delete your account" });
+    expectMarkAboveForm(title.closest("form")!);
+  });
+});

@@ -3,6 +3,7 @@ import { AuthForm } from "./AuthForm";
 import { useAuth } from "./AuthContext";
 import { emailError, newPasswordError } from "./validate";
 import { useOnline } from "./useOnline";
+import { LogoMark } from "../../ui/Logo";
 export function RegisterPage() {
   const { status, register } = useAuth();
   const navigate = useNavigate();
@@ -10,6 +11,7 @@ export function RegisterPage() {
   if (status === "signedIn") return <Navigate to="/home" replace />;
   return (
     <div className="auth-page">
+      <LogoMark size={48} className="auth-logo" />
       <AuthForm
         title="Create your account"
         submitLabel="Create account"

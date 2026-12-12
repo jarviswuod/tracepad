@@ -7,7 +7,7 @@ test('the top bar names the open menu, and Main menu hides the side names', asyn
   const heading = page.getByRole('heading', { level: 1 })
 
   await expect(heading).toHaveAccessibleName('Tracepad')
-  await expect(page.locator('.brand-bulb')).toBeVisible()
+  await expect(heading.getByRole('link', { name: 'Tracepad', exact: true })).toBeVisible()
   await expect(notes).toHaveAttribute('aria-current', 'page')
   await expect(notes).toContainText('Notes')
   await expectYellow(notes)
@@ -15,7 +15,7 @@ test('the top bar names the open menu, and Main menu hides the side names', asyn
 
   await nav.getByRole('button', { name: 'Trash', exact: true }).click()
   await expect(heading).toHaveAccessibleName('Trash')
-  await expect(page.locator('.brand-bulb')).toHaveCount(0)
+  await expect(heading.getByRole('link')).toHaveCount(0)
   const trash = nav.getByRole('button', { name: 'Trash', exact: true })
   await expect(trash).toHaveAttribute('aria-current', 'page')
   await expectYellow(trash)

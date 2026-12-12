@@ -4,6 +4,7 @@ import { ApiError, NetworkError, requestPasswordReset } from "../../api/auth";
 import "./auth.css";
 import { useOnline } from "./useOnline";
 import { emailError } from "./validate";
+import { LogoMark } from "../../ui/Logo";
 
 /** Asks for the reset email. The answer is the same whether or not the email has an account. */
 export function ForgotPasswordPage() {
@@ -38,6 +39,7 @@ export function ForgotPasswordPage() {
 
   return (
     <div className="auth-page">
+      <LogoMark size={48} className="auth-logo" />
       <form
         className="auth-form"
         onSubmit={onSubmit}

@@ -4,6 +4,7 @@ import { ApiError, confirmPasswordReset, NetworkError } from "../../api/auth";
 import "./auth.css";
 import { useOnline } from "./useOnline";
 import { newPasswordError } from "./validate";
+import { LogoMark } from "../../ui/Logo";
 
 /** Opened from the emailed link, `/reset-password?token=...`. Sets the new password. */
 export function ResetPasswordPage() {
@@ -45,6 +46,7 @@ export function ResetPasswordPage() {
 
   return (
     <div className="auth-page">
+      <LogoMark size={48} className="auth-logo" />
       <form
         className="auth-form"
         onSubmit={onSubmit}

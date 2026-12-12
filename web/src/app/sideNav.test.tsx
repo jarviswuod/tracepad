@@ -49,7 +49,7 @@ describe('side navigation', () => {
 
     const heading = () => screen.getByRole('heading', { level: 1 })
     expect(heading()).toHaveAccessibleName('Tracepad')
-    expect(heading().querySelector('.brand-bulb')).not.toBeNull()
+    expect(within(heading()).getByRole('link', { name: 'Tracepad' })).toHaveAttribute('href', '/home')
 
     const nav = screen.getByRole('navigation', { name: 'Views' })
     expect(within(nav).getByRole('button', { name: 'Notes' })).toHaveAttribute('aria-current', 'page')
@@ -59,7 +59,7 @@ describe('side navigation', () => {
 
     fireEvent.click(within(nav).getByRole('button', { name: 'Trash' }))
     await waitFor(() => expect(heading()).toHaveAccessibleName('Trash'))
-    expect(heading().querySelector('.brand-bulb')).toBeNull()
+    expect(within(heading()).queryByRole('link')).toBeNull()
     expect(within(nav).getByRole('button', { name: 'Trash' })).toHaveAttribute('aria-current', 'page')
     expect(within(nav).getByRole('button', { name: 'Notes' })).not.toHaveAttribute('aria-current')
 
@@ -75,7 +75,7 @@ describe('side navigation', () => {
 
     fireEvent.click(within(nav).getByRole('button', { name: 'Notes' }))
     await waitFor(() => expect(heading()).toHaveAccessibleName('Tracepad'))
-    expect(heading().querySelector('.brand-bulb')).not.toBeNull()
+    expect(within(heading()).getByRole('link', { name: 'Tracepad' })).toHaveAttribute('href', '/home')
   })
 
   it('hides side names from the main menu and leaves every other button icon-only', async () => {

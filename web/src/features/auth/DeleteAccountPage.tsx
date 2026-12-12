@@ -5,6 +5,7 @@ import "./auth.css";
 import { useAuth } from "./AuthContext";
 import { useOnline } from "./useOnline";
 import { existingPasswordError } from "./validate";
+import { LogoMark } from "../../ui/Logo";
 
 /** Asks for the password, deletes the account on the server, then logs out and wipes this device. */
 export function DeleteAccountPage() {
@@ -46,6 +47,7 @@ export function DeleteAccountPage() {
 
   return (
     <div className="auth-page">
+      <LogoMark size={48} className="auth-logo" />
       <form
         className="auth-form"
         onSubmit={onSubmit}

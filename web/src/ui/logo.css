@@ -1,0 +1,17 @@
+.logo-mark,
+.logo-wordmark {
+  display: block;
+  flex: none;
+}
+
+/* The 1px ring sits half outside the tile, so it isn't clipped. */
+.logo-mark {
+  overflow: visible;
+}
+
+/* Dark (task 37.3): a faint cream ring keeps the navy tile off a dark page. */
+:root[data-theme="dark"] .logo-mark-tile {
+  stroke: rgb(247 244 236 / 12%);
+  stroke-width: 1px;
+  vector-effect: non-scaling-stroke;
+}

@@ -443,3 +443,24 @@ describe("log out", () => {
     expect(await countPendingOutbox(db)).toBe(0);
   });
 });
+describe("Tracepad mark on the account pages", () => {
+  function expectMarkAboveForm(form: HTMLElement) {
+    const mark = form.previousElementSibling;
+    expect(mark?.tagName.toLowerCase()).toBe("svg");
+    expect(mark).toHaveClass("logo-mark", "auth-logo");
+    expect(mark).toHaveAttribute("width", "48");
+    expect(mark).toHaveAttribute("height", "48");
+    expect(mark).toHaveAttribute("aria-hidden", "true");
+    expect(form.parentElement).toHaveClass("auth-page");
+    expect(form.parentElement?.firstElementChild).toBe(mark);
+  }
+  it.each([
+    ["/login", "Log in"],
+    ["/register", "Create your account"],
+  ])("%s shows the 48px mark above the form", async (at, heading) => {
+    replyWith();
+    renderApp(await open(), at);
+    const title = await screen.findByRole("heading", { name: heading });
+    expectMarkAboveForm(title.closest("form")!);
+  });
+});
