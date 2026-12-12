@@ -35,7 +35,7 @@ class NoteColorsTest {
     @Test
     fun defaultInDarkIsTheDarkSurface() {
         assertEquals(TracepadDarkColors.surface, noteSurface(null, dark = true))
-        assertEquals(hex(0xFF0E1628), noteSurface(null, dark = true))
+        assertEquals(hex(0xFF080D18), noteSurface(null, dark = true))
     }
 
     @Test

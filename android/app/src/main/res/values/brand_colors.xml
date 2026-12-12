@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!--
+        Tracepad's brand colors: the one place they are spelled out for resources. The Compose theme repeats
+        them in ui/TracepadTheme.kt (TracepadBrand), and BrandColorsTest fails if the two drift apart.
+    -->
+    <!-- Primary: the logo's tile and lines, light-theme text, and the dark page. -->
+    <color name="brand_navy">#080D18</color>
+    <!-- Secondary: a lighter navy for fills on the dark page. -->
+    <color name="brand_navy_secondary">#14213D</color>
+    <color name="brand_cream">#F7F4EC</color>
+    <color name="brand_amber">#F5A524</color>
+    <!-- The page behind the app: white in light, the primary navy in dark. -->
+    <color name="brand_page_light">#FFFFFF</color>
+    <color name="brand_page_dark">@color/brand_navy</color>
+</resources>

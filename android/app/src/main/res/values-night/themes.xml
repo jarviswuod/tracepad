@@ -2,6 +2,6 @@
 <resources>
     <!-- Dark mode: the window starts on the dark page color, so a cold start doesn't flash white. -->
     <style name="Theme.Tracepad" parent="android:Theme.Material.NoActionBar">
-        <item name="android:windowBackground">#0E1628</item>
+        <item name="android:windowBackground">@color/brand_page_dark</item>
     </style>
 </resources>

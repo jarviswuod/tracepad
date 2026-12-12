@@ -136,7 +136,7 @@ class SideMenuScreenTest {
         // The wordmark takes the text color (onSurface).
         val word = compose.onNodeWithTag(DRAWER_LOGO_WORDMARK_TAG, useUnmergedTree = true).captureToImage().toPixelMap()
         val colors = (0 until word.width).flatMap { x -> (0 until word.height).map { y -> word[x, y] } }.toSet()
-        assertTrue("wordmark tinted onSurface", Color(0xFF14213D) in colors)
+        assertTrue("wordmark tinted onSurface", Color(0xFF080D18) in colors)
         assertFalse("wordmark not left black", Color.Black in colors)
     }
     @Test

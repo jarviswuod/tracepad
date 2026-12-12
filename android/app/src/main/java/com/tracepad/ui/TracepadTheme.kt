@@ -17,15 +17,32 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 
-// The logo's colors: navy #14213D, cream #F7F4EC and amber #F5A524.
-private val Navy = Color(0xFF14213D)
-private val Cream = Color(0xFFF7F4EC)
-private val Amber = Color(0xFFF5A524)
+/**
+ * Tracepad's brand colors, the same values as res/values/brand_colors.xml (BrandColorsTest keeps them equal).
+ * Change a brand color in both places; everything else derives from these or from the schemes below.
+ */
+object TracepadBrand {
+    /** Primary: the logo, light-theme text, and the dark page. */
+    val Navy = Color(0xFF080D18)
+    /** Secondary: a lighter navy, for fills on the dark page. */
+    val NavySecondary = Color(0xFF14213D)
+    val Cream = Color(0xFFF7F4EC)
+    val Amber = Color(0xFFF5A524)
+    val PageLight = Color(0xFFFFFFFF)
+    val PageDark = Navy
+}
+
+private val Navy = TracepadBrand.Navy
+private val NavySecondary = TracepadBrand.NavySecondary
+private val Cream = TracepadBrand.Cream
+private val Amber = TracepadBrand.Amber
 
 /** Tracepad's light colors: white pages, navy text, amber accents. No dynamic color. */
 val TracepadLightColors = lightColorScheme(
     primary = Navy,
     onPrimary = Cream,
+    secondary = NavySecondary,
+    onSecondary = Cream,
     // The selected side-menu item and the create button.
     primaryContainer = Color(0xFFFDEBC8),
     onPrimaryContainer = Navy,
@@ -33,14 +50,14 @@ val TracepadLightColors = lightColorScheme(
     onSecondaryContainer = Navy,
     tertiary = Amber,
     onTertiary = Navy,
-    background = Color(0xFFFFFFFF),
+    background = TracepadBrand.PageLight,
     onBackground = Navy,
-    surface = Color(0xFFFFFFFF),
+    surface = TracepadBrand.PageLight,
     onSurface = Navy,
     surfaceVariant = Cream,
     onSurfaceVariant = Color(0xFF5A6478),
-    surfaceContainerLowest = Color(0xFFFFFFFF),
-    surfaceContainerLow = Color(0xFFFFFFFF),
+    surfaceContainerLowest = TracepadBrand.PageLight,
+    surfaceContainerLow = TracepadBrand.PageLight,
     surfaceContainer = Cream,
     surfaceContainerHigh = Cream,
     surfaceContainerHighest = Color(0xFFEFEBDF),
@@ -55,27 +72,33 @@ val TracepadLightColors = lightColorScheme(
     scrim = Color(0xFF000000),
 )
 
-/** Tracepad's dark colors: a deep navy page, cream text, amber accents. */
+/**
+ * Tracepad's dark colors: the primary navy as the page, cream text, amber accents. Raised surfaces step up
+ * toward the secondary navy.
+ */
 val TracepadDarkColors = darkColorScheme(
     primary = Amber,
     onPrimary = Navy,
+    // A fill on the dark page, as in light: cream goes on it.
+    secondary = NavySecondary,
+    onSecondary = Cream,
     primaryContainer = Color(0xFF4F3E27),
     onPrimaryContainer = Cream,
     secondaryContainer = Color(0xFF4F3E27),
     onSecondaryContainer = Cream,
     tertiary = Amber,
     onTertiary = Navy,
-    background = Color(0xFF0E1628),
+    background = TracepadBrand.PageDark,
     onBackground = Cream,
-    surface = Color(0xFF0E1628),
+    surface = TracepadBrand.PageDark,
     onSurface = Cream,
-    surfaceVariant = Color(0xFF1F2C4A),
+    surfaceVariant = NavySecondary,
     onSurfaceVariant = Color(0xFFB4BBC9),
-    surfaceContainerLowest = Color(0xFF0E1628),
-    surfaceContainerLow = Color(0xFF131D32),
-    surfaceContainer = Color(0xFF18243F),
-    surfaceContainerHigh = Color(0xFF1F2C4A),
-    surfaceContainerHighest = Color(0xFF283658),
+    surfaceContainerLowest = TracepadBrand.PageDark,
+    surfaceContainerLow = Color(0xFF0D1424),
+    surfaceContainer = Color(0xFF111A30),
+    surfaceContainerHigh = NavySecondary,
+    surfaceContainerHighest = Color(0xFF1F2C4A),
     outline = Color(0xFF6B7590),
     outlineVariant = Color(0xFF33405E),
     inverseSurface = Cream,

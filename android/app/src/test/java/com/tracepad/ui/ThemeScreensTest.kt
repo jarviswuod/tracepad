@@ -126,15 +126,15 @@ class ThemeScreensTest {
         start()
         assertTrue(near(cardFill("red"), Color(0xFF5C2B29)))
         assertTrue("a colored card has no border", near(cardTopEdge("red"), Color(0xFF5C2B29)))
-        assertTrue(near(cardFill("plain"), Color(0xFF0E1628)))
+        assertTrue(near(cardFill("plain"), Color(0xFF080D18)))
         assertTrue("a default card keeps its border", near(cardTopEdge("plain"), Color(0xFF33405E)))
     }
 
     @Test
     fun lightTitleTextIsNavy() {
         start()
-        assertEquals(Color(0xFF14213D), textColor("Red title"))
-        assertEquals(Color(0xFF14213D), textColor("Plain title"))
+        assertEquals(Color(0xFF080D18), textColor("Red title"))
+        assertEquals(Color(0xFF080D18), textColor("Plain title"))
     }
 
     @Test
@@ -169,7 +169,7 @@ class ThemeScreensTest {
             .captureToImage().toPixelMap()
         // The middle of the top edge: cream at 12% over the navy tile, lighter than the bare navy.
         val edge = mark[mark.width / 2, 0]
-        val navy = Color(0xFF14213D)
+        val navy = Color(0xFF080D18)
         assertTrue("edge is lighter than the tile", edge.red > navy.red + 0.03f)
     }
 }

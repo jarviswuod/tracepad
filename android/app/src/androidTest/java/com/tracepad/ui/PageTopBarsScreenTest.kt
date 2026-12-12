@@ -83,7 +83,7 @@ class PageTopBarsScreenTest {
         val style = titleStyle()
         assertEquals(22.sp, style.fontSize)
         assertEquals(FontWeight.W400, style.fontWeight ?: FontWeight.W400)
-        assertEquals(Color(0xFF14213D), style.color)
+        assertEquals(Color(0xFF080D18), style.color)
         compose.onNodeWithTag(HOME_SEARCH_BAR_TAG).assertDoesNotExist()
         compose.onNodeWithTag(SEARCH_FIELD_TAG).assertDoesNotExist()
         assertTrue(inBar("Main menu"))

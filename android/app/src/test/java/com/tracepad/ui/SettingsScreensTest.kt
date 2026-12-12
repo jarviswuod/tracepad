@@ -174,13 +174,13 @@ class SettingsScreensTest {
         val title = textStyle("Settings")
         assertEquals(22.sp, title.fontSize)
         assertEquals(FontWeight.Normal, title.fontWeight)
-        assertEquals(Color(0xFF14213D), title.color)
+        assertEquals(Color(0xFF080D18), title.color)
 
         val heading = textBounds("Display")
         val headingStyle = textStyle("Display")
         assertEquals(14.sp, headingStyle.fontSize)
         assertEquals(FontWeight.Medium, headingStyle.fontWeight)
-        assertEquals("primary", Color(0xFF14213D), headingStyle.color)
+        assertEquals("primary", Color(0xFF080D18), headingStyle.color)
         assertDp("16dp from the start", 16.dp, heading.left - screen.left)
         assertDp("64dp bar, then 24dp", 88.dp, heading.top - screen.top)
 
@@ -190,7 +190,7 @@ class SettingsScreensTest {
         assertEquals("full width", screen.width, row.width, 0.5f)
         assertDp("16dp start padding", 16.dp, textBounds("Theme").left - row.left)
         assertEquals(16.sp, textStyle("Theme").fontSize)
-        assertEquals(Color(0xFF14213D), textStyle("Theme").color)
+        assertEquals(Color(0xFF080D18), textStyle("Theme").color)
         assertEquals(14.sp, textStyle("System default").fontSize)
         assertEquals("onSurfaceVariant", Color(0xFF5A6478), textStyle("System default").color)
         assertTrue(textBounds("Theme").bottom <= textBounds("System default").top)
@@ -244,14 +244,14 @@ class SettingsScreensTest {
         compose.waitUntil(5_000) { themeIsShown("Dark") }
         compose.waitForIdle()
         assertEquals(ThemeChoice.DARK, container.themeChoice.value)
-        assertTrue(near(pageColor(), Color(0xFF0E1628)))
+        assertTrue(near(pageColor(), Color(0xFF080D18)))
         assertEquals("text turns cream", Color(0xFFF7F4EC), textStyle("Settings").color)
         // Back on the board, it is dark too, with the menu closed.
         compose.onNodeWithContentDescription("Back").performClick()
         waitFor(BOARD_TAG)
         assertFalse(compose.onNodeWithTag("drawer-notes").isDisplayed())
         val board = compose.onNodeWithTag(BOARD_TAG).captureToImage().toPixelMap()
-        assertTrue(near(board[board.width / 2, board.height / 2], Color(0xFF0E1628)))
+        assertTrue(near(board[board.width / 2, board.height / 2], Color(0xFF080D18)))
     }
 
     @Test
@@ -285,7 +285,7 @@ class SettingsScreensTest {
         val seen = mutableListOf<Boolean>()
         start(container) { seen += it }
         openSettings()
-        assertTrue("System default follows the dark phone", near(pageColor(), Color(0xFF0E1628)))
+        assertTrue("System default follows the dark phone", near(pageColor(), Color(0xFF080D18)))
         openDialog()
         compose.onNodeWithTag(themeOptionTag(ThemeChoice.LIGHT)).performClick()
         compose.waitUntil(5_000) { themeIsShown("Light") }
@@ -304,7 +304,7 @@ class SettingsScreensTest {
         start(AppContainer(repo, scope, themePreferences = store)) { seen += it }
         assertEquals("dark from the first report, never light", listOf(true), seen)
         val board = compose.onNodeWithTag(BOARD_TAG).captureToImage().toPixelMap()
-        assertTrue(near(board[board.width / 2, board.height / 2], Color(0xFF0E1628)))
+        assertTrue(near(board[board.width / 2, board.height / 2], Color(0xFF080D18)))
         // Choosing Light saves it in the store.
         openSettings()
         assertTrue(themeIsShown("Dark"))

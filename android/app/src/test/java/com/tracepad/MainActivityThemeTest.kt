@@ -69,7 +69,7 @@ class MainActivityThemeTest {
     @Test
     @Config(qualifiers = "night")
     fun darkWindowBackgroundIsTheDarkPage() {
-        assertEquals(0xFF0E1628.toInt(), windowBackground())
+        assertEquals(0xFF080D18.toInt(), windowBackground())
     }
 
     @Test
@@ -95,7 +95,7 @@ class MainActivityThemeTest {
         choose(ThemeChoice.DARK)
         assertFalse(bars().isAppearanceLightStatusBars)
         assertFalse(bars().isAppearanceLightNavigationBars)
-        assertEquals(0xFF0E1628.toInt(), windowBackground())
+        assertEquals(0xFF080D18.toInt(), windowBackground())
         assertEquals(Color(0xFF4F3E27), createButtonFill())
         choose(ThemeChoice.SYSTEM)
         assertTrue("System default follows the light phone again", bars().isAppearanceLightStatusBars)

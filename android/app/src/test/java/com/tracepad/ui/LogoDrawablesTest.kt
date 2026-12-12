@@ -17,7 +17,7 @@ import org.robolectric.annotation.GraphicsMode
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class LogoDrawablesTest {
     private val context: Context = ApplicationProvider.getApplicationContext()
-    private val navy = 0xFF14213D.toInt()
+    private val navy = 0xFF080D18.toInt()
     private val cream = 0xFFF7F4EC.toInt()
     private val amber = 0xFFF5A524.toInt()
     private val black = 0xFF000000.toInt()

@@ -86,7 +86,7 @@ class SettingsScreenTest {
         choose(ThemeChoice.LIGHT, "Light")
         assertTrue(near(pageColor(), Color(0xFFFFFFFF)))
         choose(ThemeChoice.DARK, "Dark")
-        assertTrue(near(pageColor(), Color(0xFF0E1628)))
+        assertTrue(near(pageColor(), Color(0xFF080D18)))
     }
 
     private fun choose(choice: ThemeChoice, label: String) {
