@@ -40,7 +40,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 
-/** Keep's side menu: order, item size, selection, the Labels group, Back, and scrolling. */
+/** Keep's side menu: order, item size, selection, the Labels group, Settings, Back, and scrolling. */
 @RunWith(AndroidJUnit4::class)
 class SideMenuScreenTest {
     @get:Rule
@@ -79,7 +79,7 @@ class SideMenuScreenTest {
 
         val order = listOf(
             "drawer-notes", "drawer-reminders", "drawer-labels", "drawer-label-$home", "drawer-label-$work",
-            "drawer-create-label", "drawer-archive", "drawer-trash",
+            "drawer-create-label", "drawer-archive", "drawer-trash", "drawer-settings",
         )
         val tops = order.map { top(it) }
         assertEquals("menu order", tops.sorted(), tops)

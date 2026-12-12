@@ -200,6 +200,8 @@ fun BoardScreen(
     onConflict: (noteId: String) -> Unit = {},
     /** The sync icon and the account button, at the end of the Notes search bar. */
     accountActions: @Composable () -> Unit = {},
+    /** Opens the Settings screen, from the side menu. */
+    onSettings: () -> Unit = {},
 ) {
     val view = state.view
     val sort = state.sort
@@ -259,6 +261,13 @@ fun BoardScreen(
                     uiScope.launch {
                         drawer.snapTo(DrawerValue.Closed)
                         onEditLabels(focusNew)
+                    }
+                },
+                onSettings = {
+                    // Closed at once, as for Edit labels, so Back from Settings finds the menu shut.
+                    uiScope.launch {
+                        drawer.snapTo(DrawerValue.Closed)
+                        onSettings()
                     }
                 },
             )
@@ -465,7 +474,7 @@ internal fun swipeAlpha(offset: Float, width: Float): Float =
     if (width <= 0f) 1f else (1f - abs(offset) / width).coerceIn(0f, 1f)
 
 /**
- * Keep's side menu: the app name, Notes and Reminders, the Labels group, then Archive and Trash.
+ * Keep's side menu: the app name, Notes and Reminders, the Labels group, Archive and Trash, then Settings.
  * The whole list scrolls, so Archive and Trash stay reachable with many labels. Back closes it.
  */
 @Composable
@@ -475,6 +484,7 @@ private fun SideMenu(
     labels: List<LabelEntity>,
     onSelect: (BoardView) -> Unit,
     onEditLabels: (focusNewLabel: Boolean) -> Unit,
+    onSettings: () -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
     ModalDrawerSheet(drawerState = drawer, drawerContainerColor = colors.surfaceContainerLow) {
@@ -517,6 +527,8 @@ private fun SideMenu(
             DrawerDivider()
             DrawerEntry("Archive", "archive", TracepadIcons.Archive, view == BoardView.Archive) { onSelect(BoardView.Archive) }
             DrawerEntry("Trash", "trash", TracepadIcons.Delete, view == BoardView.Trash) { onSelect(BoardView.Trash) }
+            DrawerDivider()
+            DrawerEntry("Settings", "settings", TracepadIcons.Settings, false, onSettings)
         }
     }
 }

@@ -9,7 +9,9 @@ import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.core.view.WindowCompat
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.tracepad.data.local.ThemeChoice
 import com.tracepad.ui.board.BOARD_TAG
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -19,7 +21,10 @@ import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
-/** The running app follows the phone's dark mode: theme colors, system bar icons and the window background. */
+/**
+ * The running app follows the phone's dark mode, or the theme chosen in Settings: theme colors, system bar
+ * icons and the window background.
+ */
 @RunWith(AndroidJUnit4::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class MainActivityThemeTest {
@@ -76,5 +81,34 @@ class MainActivityThemeTest {
     @Config(qualifiers = "night")
     fun createButtonIsPrimaryContainerInDark() {
         assertEquals(Color(0xFF4F3E27), createButtonFill())
+    }
+
+    private fun choose(choice: ThemeChoice) {
+        awaitBoard()
+        runBlocking { (compose.activity.application as TracepadApplication).container.setTheme(choice) }
+        compose.waitUntil(5_000) { (compose.activity.application as TracepadApplication).container.themeChoice.value == choice }
+        compose.waitForIdle()
+    }
+
+    @Test
+    fun choosingDarkWithThePhoneInLightGivesLightBarIconsAndTheDarkPage() {
+        choose(ThemeChoice.DARK)
+        assertFalse(bars().isAppearanceLightStatusBars)
+        assertFalse(bars().isAppearanceLightNavigationBars)
+        assertEquals(0xFF0E1628.toInt(), windowBackground())
+        assertEquals(Color(0xFF4F3E27), createButtonFill())
+        choose(ThemeChoice.SYSTEM)
+        assertTrue("System default follows the light phone again", bars().isAppearanceLightStatusBars)
+        assertEquals(android.graphics.Color.WHITE, windowBackground())
+    }
+
+    @Test
+    @Config(qualifiers = "night")
+    fun choosingLightWithThePhoneInDarkGivesDarkBarIconsAndTheWhitePage() {
+        choose(ThemeChoice.LIGHT)
+        assertTrue(bars().isAppearanceLightStatusBars)
+        assertTrue(bars().isAppearanceLightNavigationBars)
+        assertEquals(android.graphics.Color.WHITE, windowBackground())
+        assertEquals(Color(0xFFFDEBC8), createButtonFill())
     }
 }

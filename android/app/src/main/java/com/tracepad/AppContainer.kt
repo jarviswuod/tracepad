@@ -7,6 +7,8 @@ import androidx.datastore.preferences.preferencesDataStoreFile
 import androidx.work.WorkManager
 import com.tracepad.data.local.NoteRepository
 import com.tracepad.data.local.SyncRepository
+import com.tracepad.data.local.ThemeChoice
+import com.tracepad.data.local.ThemePreferenceStore
 import com.tracepad.data.remote.AuthRepository
 import com.tracepad.data.remote.AuthStatus
 import com.tracepad.data.remote.KeystoreTokenCipher
@@ -27,7 +29,12 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 
 /** A save is followed by a short pause, so a burst of saves makes one sync. */
 private const val AFTER_SAVE_DELAY_MS = 300L
@@ -65,6 +72,14 @@ class SyncServices(
     }
 }
 
+/** The theme choice on this phone. Build it once per process: DataStore allows one instance per file. */
+fun themePreferences(context: Context): ThemePreferenceStore {
+    val app = context.applicationContext
+    return ThemePreferenceStore(
+        PreferenceDataStoreFactory.create { app.preferencesDataStoreFile(ThemePreferenceStore.FILE_NAME) },
+    )
+}
+
 /** "Pixel 7" or "Samsung SM-G991B": the name other devices show, as in "Pixel 7 is editing". */
 fun androidDeviceName(): String {
     val model = Build.MODEL.orEmpty().trim()
@@ -87,13 +102,25 @@ class AppContainer(
     val sync: SyncServices? = null,
     /** AlarmManager reminders. Absent in screen tests, which set no alarms. */
     val reminders: ReminderScheduler? = null,
+    /** The stored theme choice. Absent in screen tests, where the choice lives in memory. */
+    val themePreferences: ThemePreferenceStore? = null,
 ) {
+    private val theme = MutableStateFlow(ThemeChoice.SYSTEM)
+
+    /** The theme choice, read from storage during startup, so the first frame is already in it. */
+    val themeChoice: StateFlow<ThemeChoice> = theme.asStateFlow()
+
     /**
      * Startup cleanup runs once per process, before the board shows: expired trash goes, then leftover
      * drafts become versions. Rotating the screen does not run it again, so an open note's draft stays a draft.
-     * The stored login is read too, so the board knows whether it is signed in.
+     * The stored login is read too, so the board knows whether it is signed in, and the theme choice, so a
+     * phone set to Dark never shows a light frame.
      */
     private val startup = appScope.async(start = CoroutineStart.LAZY) {
+        themePreferences?.let { store ->
+            theme.value = store.choice.first()
+            appScope.launch { store.choice.collect { theme.value = it } }
+        }
         repository.startupLocalCleanup()
         sync?.auth?.restore()
         repository.deviceId()
@@ -124,6 +151,21 @@ class AppContainer(
                 }
             }
         }
+    }
+
+    /**
+     * Reads the stored theme choice now, waiting on the small settings file, and returns it. The activity calls it
+     * before its first frame, since the window behind the app shows while [awaitStartup] runs.
+     */
+    fun readThemeNow(): ThemeChoice {
+        val store = themePreferences ?: return theme.value
+        return runBlocking { store.choice.first() }.also { theme.value = it }
+    }
+
+    /** Saves [choice] and applies it at once. */
+    suspend fun setTheme(choice: ThemeChoice) {
+        val store = themePreferences
+        if (store == null) theme.value = choice else store.set(choice)
     }
 
     /** Waits for startup and returns this device's id. */

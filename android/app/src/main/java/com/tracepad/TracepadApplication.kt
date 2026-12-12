@@ -18,6 +18,7 @@ class TracepadApplication : Application() {
             appScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate),
             sync = SyncServices.create(this, repository, BuildConfig.API_URL),
             reminders = ReminderScheduler(repository, SystemAlarms(this), SystemNotifier(this)),
+            themePreferences = themePreferences(this),
         )
     }
 }

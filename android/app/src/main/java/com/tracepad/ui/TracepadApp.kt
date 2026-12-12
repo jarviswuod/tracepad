@@ -1,5 +1,6 @@
 package com.tracepad.ui
 
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
@@ -8,6 +9,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.navigation.compose.NavHost
@@ -18,6 +20,7 @@ import androidx.navigation.toRoute
 import com.tracepad.AppContainer
 import com.tracepad.data.local.BoardView
 import com.tracepad.data.local.LabelEntity
+import com.tracepad.data.local.ThemeChoice
 import com.tracepad.ui.board.BoardScreen
 import com.tracepad.ui.board.EditLabelsScreen
 import com.tracepad.ui.board.TrashedNoteScreen
@@ -36,6 +39,7 @@ import com.tracepad.ui.auth.LoginScreen
 import com.tracepad.ui.auth.RegisterScreen
 import com.tracepad.ui.auth.SyncStatusIcon
 import com.tracepad.ui.conflicts.ConflictScreen
+import com.tracepad.ui.settings.SettingsScreen
 import kotlinx.serialization.Serializable
 import java.util.UUID
 
@@ -66,20 +70,42 @@ data class HistoryRoute(val noteId: String)
 @Serializable
 data class TrashedNoteRoute(val noteId: String)
 
+/** Settings, from the side menu. */
+@Serializable
+object SettingsRoute
+
 /** Edit labels, from the side menu. [focusNew] comes from "Create new label": its field opens focused. */
 @Serializable
 data class EditLabelsRoute(val focusNew: Boolean)
 
+/** Whether [choice] means the dark theme: System default follows the phone. */
+@Composable
+fun isDarkTheme(choice: ThemeChoice): Boolean = when (choice) {
+    ThemeChoice.SYSTEM -> isSystemInDarkTheme()
+    ThemeChoice.LIGHT -> false
+    ThemeChoice.DARK -> true
+}
+
 /**
  * [openNoteId] is the note of a tapped reminder. It opens in the editor, or read-only if it is in the trash, and
- * [onOpenNoteHandled] clears it.
+ * [onOpenNoteHandled] clears it. [onDarkTheme] hears the theme in use once startup is done, and again each time
+ * it changes, so the activity can match its system bars.
  */
 @Composable
-fun TracepadApp(container: AppContainer, openNoteId: String? = null, onOpenNoteHandled: () -> Unit = {}) {
-    TracepadTheme {
+fun TracepadApp(
+    container: AppContainer,
+    openNoteId: String? = null,
+    onOpenNoteHandled: () -> Unit = {},
+    onDarkTheme: (Boolean) -> Unit = {},
+) {
+    val themeChoice by container.themeChoice.collectAsState()
+    val dark = isDarkTheme(themeChoice)
+    TracepadTheme(dark = dark) {
         var deviceId by remember { mutableStateOf<String?>(null) }
         LaunchedEffect(container) { deviceId = container.awaitStartup() }
         val device = deviceId ?: return@TracepadTheme Box(Modifier.fillMaxSize())
+        val darkChanged by rememberUpdatedState(onDarkTheme)
+        LaunchedEffect(dark) { darkChanged(dark) }
 
         val repository = container.repository
         val appScope = container.appScope
@@ -111,6 +137,7 @@ fun TracepadApp(container: AppContainer, openNoteId: String? = null, onOpenNoteH
                     },
                     onEditLabels = { focusNew -> navController.navigate(EditLabelsRoute(focusNew)) },
                     onConflict = { noteId -> navController.navigate(ConflictRoute(noteId)) },
+                    onSettings = { navController.navigate(SettingsRoute) },
                     accountActions = {
                         if (sync != null) {
                             val status by sync.auth.status.collectAsState()
@@ -243,6 +270,13 @@ fun TracepadApp(container: AppContainer, openNoteId: String? = null, onOpenNoteH
                         appScope.launch { repository.deleteLabel(id, device) }
                     },
                     runAction = { action -> appScope.launch { action() } },
+                    onBack = { navController.popBackStack() },
+                )
+            }
+            composable<SettingsRoute> {
+                SettingsScreen(
+                    theme = themeChoice,
+                    onTheme = { choice -> appScope.launch { container.setTheme(choice) } },
                     onBack = { navController.popBackStack() },
                 )
             }
