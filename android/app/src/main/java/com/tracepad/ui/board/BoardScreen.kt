@@ -57,6 +57,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
@@ -71,6 +74,8 @@ import com.tracepad.data.local.BoardView
 import com.tracepad.data.local.LabelEntity
 import com.tracepad.data.local.NoteRepository
 import com.tracepad.domain.BoardSort
+import com.tracepad.ui.LogoMark
+import com.tracepad.ui.LogoWordmark
 import com.tracepad.ui.TracepadIcons
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
@@ -79,6 +84,9 @@ import kotlinx.coroutines.withTimeoutOrNull
 
 const val BOARD_TAG = "board"
 const val BOARD_GRID_TAG = "board-grid"
+const val DRAWER_LOGO_TAG = "drawer-logo"
+const val DRAWER_LOGO_MARK_TAG = "drawer-logo-mark"
+const val DRAWER_LOGO_WORDMARK_TAG = "drawer-logo-wordmark"
 
 /** How long the "Undo" snackbar stays after a note is moved to the trash, as on the web. */
 const val UNDO_SNACKBAR_MS = 5_000L
@@ -476,12 +484,17 @@ private fun SideMenu(
     val colors = MaterialTheme.colorScheme
     ModalDrawerSheet(drawerState = drawer, drawerContainerColor = colors.surface) {
         Column(Modifier.verticalScroll(rememberScrollState()).padding(bottom = 8.dp)) {
-            Text(
-                stringResource(R.string.app_name),
-                modifier = Modifier.padding(start = 28.dp, end = 28.dp, top = 20.dp, bottom = 20.dp),
-                style = MaterialTheme.typography.titleLarge,
-                color = colors.onSurfaceVariant,
-            )
+            val appName = stringResource(R.string.app_name)
+            Row(
+                Modifier.semantics(mergeDescendants = true) { contentDescription = appName }
+                    .testTag(DRAWER_LOGO_TAG)
+                    .padding(start = 28.dp, end = 28.dp, top = 20.dp, bottom = 20.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                LogoMark(32.dp, Modifier.testTag(DRAWER_LOGO_MARK_TAG))
+                Spacer(Modifier.width(12.dp))
+                LogoWordmark(20.dp, Modifier.testTag(DRAWER_LOGO_WORDMARK_TAG))
+            }
             DrawerEntry("Notes", "notes", TracepadIcons.Notes, view == BoardView.Notes) { onSelect(BoardView.Notes) }
             DrawerEntry("Reminders", "reminders", TracepadIcons.Remind, view == BoardView.Reminders) {
                 onSelect(BoardView.Reminders)

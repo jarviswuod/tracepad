@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    The Tracepad mark: Tracepad-icons/icon.svg in full, with its navy tile.
+    Fixed colors, the same in both themes.
+-->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="32dp"
+    android:height="32dp"
+    android:viewportWidth="64"
+    android:viewportHeight="64">
+    <!-- The navy tile: 64 by 64, corner 14. -->
+    <path
+        android:fillColor="#14213D"
+        android:pathData="M14,0H50A14,14 0,0 1,64 14V50A14,14 0,0 1,50 64H14A14,14 0,0 1,0 50V14A14,14 0,0 1,14 0Z" />
+    <!-- The cream page: x 13, y 10, 38 by 44, corner 7. -->
+    <path
+        android:fillColor="#F7F4EC"
+        android:pathData="M20,10H44A7,7 0,0 1,51 17V47A7,7 0,0 1,44 54H20A7,7 0,0 1,13 47V17A7,7 0,0 1,20 10Z" />
+    <!-- The amber timeline. -->
+    <path
+        android:pathData="M22,21V43"
+        android:strokeColor="#F5A524"
+        android:strokeWidth="3" />
+    <path
+        android:fillColor="#F5A524"
+        android:pathData="M18,21A4,4 0,1 0,26 21A4,4 0,1 0,18 21Z" />
+    <path
+        android:fillColor="#F5A524"
+        android:pathData="M18,32A4,4 0,1 0,26 32A4,4 0,1 0,18 32Z" />
+    <path
+        android:fillColor="#F7F4EC"
+        android:pathData="M18,43A4,4 0,1 0,26 43A4,4 0,1 0,18 43Z"
+        android:strokeColor="#F5A524"
+        android:strokeWidth="3" />
+    <!-- The three navy lines. -->
+    <path
+        android:pathData="M30,21H43M30,32H40M30,43H37"
+        android:strokeColor="#14213D"
+        android:strokeLineCap="round"
+        android:strokeWidth="3.5" />
+</vector>

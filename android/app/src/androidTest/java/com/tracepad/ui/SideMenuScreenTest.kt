@@ -7,6 +7,8 @@ import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertHeightIsEqualTo
+import androidx.compose.ui.test.assertLeftPositionInRootIsEqualTo
+import androidx.compose.ui.test.assertWidthIsEqualTo
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsNotSelected
@@ -24,6 +26,9 @@ import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.tracepad.data.local.LabelEntity
 import com.tracepad.ui.board.BOARD_TAG
+import com.tracepad.ui.board.DRAWER_LOGO_MARK_TAG
+import com.tracepad.ui.board.DRAWER_LOGO_TAG
+import com.tracepad.ui.board.DRAWER_LOGO_WORDMARK_TAG
 import com.tracepad.ui.board.NEW_LABEL_FIELD_TAG
 import com.tracepad.ui.board.noteCardTag
 import kotlinx.coroutines.runBlocking
@@ -102,6 +107,38 @@ class SideMenuScreenTest {
         compose.onNodeWithTag("drawer-label-$home").assertIsNotSelected()
     }
 
+    @Test
+    fun theHeaderIsTheLogoWithOneNameAboveNotes() {
+        app.start(compose)
+        openMenu()
+        val logo = compose.onNodeWithTag(DRAWER_LOGO_TAG)
+        logo.assertIsDisplayed()
+        assertEquals(listOf("Tracepad"), logo.fetchSemanticsNode().config[SemanticsProperties.ContentDescription])
+        assertTrue("logo above Notes", top(DRAWER_LOGO_TAG) < top("drawer-notes"))
+        // The images have no names of their own, and the old "Tracepad" text is gone.
+        for (tag in listOf(DRAWER_LOGO_MARK_TAG, DRAWER_LOGO_WORDMARK_TAG)) {
+            val node = compose.onNodeWithTag(tag, useUnmergedTree = true).fetchSemanticsNode()
+            assertFalse(tag, SemanticsProperties.ContentDescription in node.config)
+        }
+        assertFalse(exists(hasText("Tracepad")))
+        compose.onNodeWithTag(DRAWER_LOGO_MARK_TAG, useUnmergedTree = true)
+            .assertWidthIsEqualTo(32.dp).assertHeightIsEqualTo(32.dp)
+            .assertLeftPositionInRootIsEqualTo(28.dp)
+        compose.onNodeWithTag(DRAWER_LOGO_WORDMARK_TAG, useUnmergedTree = true)
+            .assertHeightIsEqualTo(20.dp).assertWidthIsEqualTo(100.dp)
+            .assertLeftPositionInRootIsEqualTo(72.dp)
+        // 20dp above and below the 32dp mark.
+        logo.assertHeightIsEqualTo(72.dp)
+        val logoBounds = logo.fetchSemanticsNode().boundsInRoot
+        val mark = compose.onNodeWithTag(DRAWER_LOGO_MARK_TAG, useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+        val density = compose.density.density
+        assertEquals(20f, (mark.top - logoBounds.top) / density, 0.5f)
+        // The wordmark takes the text color (onSurface).
+        val word = compose.onNodeWithTag(DRAWER_LOGO_WORDMARK_TAG, useUnmergedTree = true).captureToImage().toPixelMap()
+        val colors = (0 until word.width).flatMap { x -> (0 until word.height).map { y -> word[x, y] } }.toSet()
+        assertTrue("wordmark tinted onSurface", Color(0xFF202124) in colors)
+        assertFalse("wordmark not left black", Color.Black in colors)
+    }
     @Test
     fun theLabelsGroupShowsWithNoLabels() {
         app.start(compose)
