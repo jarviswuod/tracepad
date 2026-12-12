@@ -140,8 +140,8 @@ class EditorLayoutScreenTest {
         assertEquals(FontWeight.Normal, title.fontWeight)
         assertEquals(16.sp, body.fontSize)
         assertEquals(24.sp, body.lineHeight)
-        assertEquals(Color(0xFF202124), title.color)
-        assertEquals(Color(0xFF202124), body.color)
+        assertEquals(Color(0xFF14213D), title.color)
+        assertEquals(Color(0xFF14213D), body.color)
 
         val bar = bounds(compose.onNodeWithTag(EDITOR_TOP_BAR_TAG))
         val titleBox = bounds(compose.onNodeWithTag(EDITOR_TITLE_TAG))

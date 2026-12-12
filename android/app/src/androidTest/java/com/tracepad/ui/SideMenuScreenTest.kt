@@ -92,12 +92,12 @@ class SideMenuScreenTest {
         compose.onNodeWithTag("drawer-notes").assertIsSelected()
         for (tag in order - "drawer-notes" - "drawer-labels") compose.onNodeWithTag(tag).assertIsNotSelected()
 
-        // Keep's yellow pill on the current item, no fill on the rest. Sample the pill's far end, past the text.
+        // The pale amber pill on the current item, no fill on the rest. Sample the pill's far end, past the text.
         fun endPixel(tag: String): Color {
             val image = compose.onNodeWithTag(tag).captureToImage().toPixelMap()
             return image[image.width - 24, image.height / 2]
         }
-        assertEquals(Color(0xFFFEEFC3), endPixel("drawer-notes"))
+        assertEquals(Color(0xFFFDEBC8), endPixel("drawer-notes"))
         assertEquals(Color(0xFFFFFFFF), endPixel("drawer-archive"))
 
         compose.onNodeWithTag("drawer-label-$work").performClick()
@@ -136,7 +136,7 @@ class SideMenuScreenTest {
         // The wordmark takes the text color (onSurface).
         val word = compose.onNodeWithTag(DRAWER_LOGO_WORDMARK_TAG, useUnmergedTree = true).captureToImage().toPixelMap()
         val colors = (0 until word.width).flatMap { x -> (0 until word.height).map { y -> word[x, y] } }.toSet()
-        assertTrue("wordmark tinted onSurface", Color(0xFF202124) in colors)
+        assertTrue("wordmark tinted onSurface", Color(0xFF14213D) in colors)
         assertFalse("wordmark not left black", Color.Black in colors)
     }
     @Test

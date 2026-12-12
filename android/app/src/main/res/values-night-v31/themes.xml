@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Android 12 and up in dark mode: the same navy launch screen, then the dark page color. -->
+    <style name="Theme.Tracepad" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">#0E1628</item>
+        <item name="android:windowSplashScreenBackground">#14213D</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/ic_launcher_foreground</item>
+    </style>
+</resources>

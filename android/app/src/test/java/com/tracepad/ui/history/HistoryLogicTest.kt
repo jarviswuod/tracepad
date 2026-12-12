@@ -5,6 +5,10 @@ import com.tracepad.data.local.NoteVersionEntity
 import com.tracepad.domain.ChecklistItem
 import com.tracepad.domain.HistoryEventType
 import com.tracepad.domain.NoteKind
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.SpanStyle
+import com.tracepad.ui.TracepadDarkExtraColors
+import com.tracepad.ui.TracepadLightExtraColors
 import org.junit.Assert.assertEquals
 import org.junit.Test
 import java.time.Instant
@@ -88,14 +92,27 @@ class HistoryLogicTest {
 
     @Test
     fun diffTextColorsAddedGreenAndRemovedRed() {
-        val newer = diffText(compareText("a b", "a c b").newer)
+        val newer = diffText(compareText("a b", "a c b").newer, TracepadLightExtraColors)
         assertEquals("a c b", newer.text)
         val added = newer.spanStyles.single()
-        assertEquals(ADDED_STYLE, added.item)
+        assertEquals(SpanStyle(color = Color(0xFF0B8043), background = Color(0xFFE6F4EA)), added.item)
         assertEquals("c", newer.text.substring(added.start, added.end).trim())
-        val older = diffText(compareText("a x b", "a b").older)
+        val older = diffText(compareText("a x b", "a b").older, TracepadLightExtraColors)
         val removed = older.spanStyles.single()
-        assertEquals(REMOVED_STYLE, removed.item)
+        assertEquals(SpanStyle(color = Color(0xFFC5221F), background = Color(0xFFFCE8E6)), removed.item)
         assertEquals("x", older.text.substring(removed.start, removed.end).trim())
+    }
+    @Test
+    fun diffTextUsesTheDarkShadesInDark() {
+        val newer = diffText(compareText("a b", "a c b").newer, TracepadDarkExtraColors)
+        assertEquals(
+            SpanStyle(color = Color(0xFF81C995), background = Color(0xFF81C995).copy(alpha = 0.16f)),
+            newer.spanStyles.single().item,
+        )
+        val older = diffText(compareText("a x b", "a b").older, TracepadDarkExtraColors)
+        assertEquals(
+            SpanStyle(color = Color(0xFFF28B82), background = Color(0xFFF28B82).copy(alpha = 0.16f)),
+            older.spanStyles.single().item,
+        )
     }
 }

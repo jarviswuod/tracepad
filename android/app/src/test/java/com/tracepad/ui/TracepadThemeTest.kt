@@ -13,19 +13,21 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
 
-/** TracepadTheme gives every screen Keep's light colors, Roboto type and the agreed shapes. */
+/** TracepadTheme gives every screen Tracepad's light or dark colors, Roboto type and the agreed shapes. */
 @RunWith(AndroidJUnit4::class)
 class TracepadThemeTest {
     @get:Rule
     val compose = createComposeRule()
 
     private lateinit var colors: ColorScheme
+    private lateinit var extra: TracepadExtraColors
     private lateinit var type: Typography
     private lateinit var shapes: Shapes
 
@@ -34,6 +36,7 @@ class TracepadThemeTest {
         compose.setContent {
             TracepadTheme {
                 colors = MaterialTheme.colorScheme
+                extra = TracepadTheme.extra
                 type = MaterialTheme.typography
                 shapes = MaterialTheme.shapes
             }
@@ -44,38 +47,103 @@ class TracepadThemeTest {
     private fun hex(value: Long) = Color(value)
 
     @Test
-    fun colorsMatchTheWebGreys() {
+    fun lightColorsAreTheBrandColors() {
+        assertEquals(TracepadLightColors, colors)
+        assertEquals(TracepadLightExtraColors, extra)
+        assertEquals(hex(0xFF14213D), colors.primary)
+        assertEquals(hex(0xFFF7F4EC), colors.onPrimary)
+        assertEquals(hex(0xFFFDEBC8), colors.primaryContainer)
+        assertEquals(hex(0xFFFDEBC8), colors.secondaryContainer)
+        assertEquals(hex(0xFF14213D), colors.onPrimaryContainer)
+        assertEquals(hex(0xFF14213D), colors.onSecondaryContainer)
+        assertEquals(hex(0xFFF5A524), colors.tertiary)
+        assertEquals(hex(0xFF14213D), colors.onTertiary)
         assertEquals(hex(0xFFFFFFFF), colors.background)
         assertEquals(hex(0xFFFFFFFF), colors.surface)
-        assertEquals(hex(0xFF202124), colors.onBackground)
-        assertEquals(hex(0xFF202124), colors.onSurface)
-        assertEquals(hex(0xFF5F6368), colors.onSurfaceVariant)
+        assertEquals(hex(0xFF14213D), colors.onBackground)
+        assertEquals(hex(0xFF14213D), colors.onSurface)
+        assertEquals(hex(0xFF5A6478), colors.onSurfaceVariant)
+        assertEquals(hex(0xFFF7F4EC), colors.surfaceVariant)
         assertEquals(hex(0xFFFFFFFF), colors.surfaceContainerLowest)
         assertEquals(hex(0xFFFFFFFF), colors.surfaceContainerLow)
-        assertEquals(hex(0xFFF1F3F4), colors.surfaceContainer)
-        assertEquals(hex(0xFFF1F3F4), colors.surfaceContainerHigh)
-        assertEquals(hex(0xFFE8EAED), colors.surfaceContainerHighest)
-        assertEquals(hex(0xFFF1F3F4), colors.surfaceVariant)
-        assertEquals(hex(0xFF1A73E8), colors.primary)
-        assertEquals(hex(0xFFFFFFFF), colors.onPrimary)
-        assertEquals(hex(0xFFFEEFC3), colors.primaryContainer)
-        assertEquals(hex(0xFFFEEFC3), colors.secondaryContainer)
-        assertEquals(hex(0xFF202124), colors.onPrimaryContainer)
-        assertEquals(hex(0xFF202124), colors.onSecondaryContainer)
-        assertEquals(hex(0xFF80868B), colors.outline)
-        assertEquals(hex(0xFFE0E0E0), colors.outlineVariant)
-        assertEquals(hex(0xFF323232), colors.inverseSurface)
-        assertEquals(hex(0xFFFFFFFF), colors.inverseOnSurface)
-        assertEquals(hex(0xFF8AB4F8), colors.inversePrimary)
-        assertEquals(hex(0xFFD93025), colors.error)
+        assertEquals(hex(0xFFF7F4EC), colors.surfaceContainer)
+        assertEquals(hex(0xFFF7F4EC), colors.surfaceContainerHigh)
+        assertEquals(hex(0xFFEFEBDF), colors.surfaceContainerHighest)
+        assertEquals(hex(0xFF8A93A6), colors.outline)
+        assertEquals(hex(0xFFE4E0D6), colors.outlineVariant)
+        assertEquals(hex(0xFF14213D), colors.inverseSurface)
+        assertEquals(hex(0xFFF7F4EC), colors.inverseOnSurface)
+        assertEquals(hex(0xFFF5A524), colors.inversePrimary)
+        assertEquals(hex(0xFFC5221F), colors.error)
+        assertEquals(hex(0xFFFCE8E6), colors.errorContainer)
+        assertEquals(hex(0xFFA50E0E), colors.onErrorContainer)
+        assertEquals(hex(0xFF000000), colors.scrim)
+    }
+
+    @Test
+    fun lightExtraColors() {
+        assertEquals(hex(0xFFE4E0D6), extra.cardBorder)
+        assertEquals(hex(0xFF14213D).copy(alpha = 0.08f), extra.chipFill)
+        assertEquals(hex(0xFF14213D).copy(alpha = 0.06f), extra.buttonFill)
+        assertEquals(hex(0xFF8A5300), extra.accentText)
+        assertEquals(hex(0xFFDAD5C8), extra.emptyIcon)
+        assertEquals(hex(0xFF8A93A6), extra.savingDot)
+        assertEquals(hex(0xFF0B8043), extra.addedText)
+        assertEquals(hex(0xFFE6F4EA), extra.addedFill)
+        assertEquals(hex(0xFFC5221F), extra.removedText)
+        assertEquals(hex(0xFFFCE8E6), extra.removedFill)
+        assertNull(extra.markBorder)
+    }
+
+    @Test
+    @Config(qualifiers = "night")
+    fun darkModeGetsTheDarkColors() {
+        assertEquals(TracepadDarkColors, colors)
+        assertEquals(TracepadDarkExtraColors, extra)
+        assertEquals(hex(0xFFF5A524), colors.primary)
+        assertEquals(hex(0xFF14213D), colors.onPrimary)
+        assertEquals(hex(0xFF4F3E27), colors.primaryContainer)
+        assertEquals(hex(0xFF4F3E27), colors.secondaryContainer)
+        assertEquals(hex(0xFFF7F4EC), colors.onPrimaryContainer)
+        assertEquals(hex(0xFFF7F4EC), colors.onSecondaryContainer)
+        assertEquals(hex(0xFFF5A524), colors.tertiary)
+        assertEquals(hex(0xFF14213D), colors.onTertiary)
+        assertEquals(hex(0xFF0E1628), colors.background)
+        assertEquals(hex(0xFF0E1628), colors.surface)
+        assertEquals(hex(0xFFF7F4EC), colors.onBackground)
+        assertEquals(hex(0xFFF7F4EC), colors.onSurface)
+        assertEquals(hex(0xFFB4BBC9), colors.onSurfaceVariant)
+        assertEquals(hex(0xFF1F2C4A), colors.surfaceVariant)
+        assertEquals(hex(0xFF0E1628), colors.surfaceContainerLowest)
+        assertEquals(hex(0xFF131D32), colors.surfaceContainerLow)
+        assertEquals(hex(0xFF18243F), colors.surfaceContainer)
+        assertEquals(hex(0xFF1F2C4A), colors.surfaceContainerHigh)
+        assertEquals(hex(0xFF283658), colors.surfaceContainerHighest)
+        assertEquals(hex(0xFF6B7590), colors.outline)
+        assertEquals(hex(0xFF33405E), colors.outlineVariant)
+        assertEquals(hex(0xFFF7F4EC), colors.inverseSurface)
+        assertEquals(hex(0xFF14213D), colors.inverseOnSurface)
+        assertEquals(hex(0xFF8A5300), colors.inversePrimary)
+        assertEquals(hex(0xFFF28B82), colors.error)
+        assertEquals(hex(0xFF5C2B29), colors.errorContainer)
+        assertEquals(hex(0xFFF7F4EC), colors.onErrorContainer)
         assertEquals(hex(0xFF000000), colors.scrim)
     }
 
     @Test
     @Config(qualifiers = "night")
-    fun darkModeStillGetsTheLightColors() {
-        assertEquals(TracepadColorScheme, colors)
-        assertEquals(hex(0xFFFFFFFF), colors.surface)
+    fun darkExtraColors() {
+        assertEquals(hex(0xFF33405E), extra.cardBorder)
+        assertEquals(hex(0xFFF7F4EC).copy(alpha = 0.12f), extra.chipFill)
+        assertEquals(hex(0xFFF7F4EC).copy(alpha = 0.10f), extra.buttonFill)
+        assertEquals(hex(0xFFF5A524), extra.accentText)
+        assertEquals(hex(0xFF33405E), extra.emptyIcon)
+        assertEquals(hex(0xFF8A93A6), extra.savingDot)
+        assertEquals(hex(0xFF81C995), extra.addedText)
+        assertEquals(hex(0xFF81C995).copy(alpha = 0.16f), extra.addedFill)
+        assertEquals(hex(0xFFF28B82), extra.removedText)
+        assertEquals(hex(0xFFF28B82).copy(alpha = 0.16f), extra.removedFill)
+        assertEquals(hex(0xFFF7F4EC).copy(alpha = 0.12f), extra.markBorder)
     }
 
     @Test

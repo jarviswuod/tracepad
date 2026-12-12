@@ -37,6 +37,7 @@ import com.tracepad.data.local.NoteVersionEntity
 import com.tracepad.ui.TracepadIcons
 import com.tracepad.ui.history.DiffPiece
 import com.tracepad.ui.history.compareVersions
+import com.tracepad.ui.TracepadTheme
 import com.tracepad.ui.history.diffText
 import com.tracepad.ui.history.formatHistoryTime
 import kotlinx.coroutines.launch
@@ -139,8 +140,6 @@ fun ConflictScreen(repository: NoteRepository, deviceId: String, noteId: String,
     }
 }
 
-private val PANE_BORDER = Color(0xFFE0E0E0)
-
 @Composable
 private fun Pane(
     heading: String,
@@ -153,13 +152,13 @@ private fun Pane(
     Surface(
         modifier = Modifier.fillMaxWidth().testTag(tag),
         shape = RoundedCornerShape(12.dp),
-        border = BorderStroke(1.dp, PANE_BORDER),
+        border = BorderStroke(1.dp, TracepadTheme.extra.cardBorder),
     ) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(heading, style = MaterialTheme.typography.labelLarge)
             Text(formatHistoryTime(version.createdAt), style = MaterialTheme.typography.labelSmall)
-            if (title.isNotEmpty()) Text(diffText(title), style = MaterialTheme.typography.titleMedium)
-            Text(diffText(body), style = MaterialTheme.typography.bodyMedium)
+            if (title.isNotEmpty()) Text(diffText(title, TracepadTheme.extra), style = MaterialTheme.typography.titleMedium)
+            Text(diffText(body, TracepadTheme.extra), style = MaterialTheme.typography.bodyMedium)
             action()
         }
     }

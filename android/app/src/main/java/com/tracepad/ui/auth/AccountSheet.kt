@@ -112,7 +112,7 @@ fun AccountSheet(
         modifier = Modifier.testTag(ACCOUNT_SHEET_TAG),
         sheetState = sheet,
         shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
-        containerColor = MaterialTheme.colorScheme.surface,
+        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
         tonalElevation = 0.dp,
         dragHandle = { BottomSheetDefaults.DragHandle() },
     ) {

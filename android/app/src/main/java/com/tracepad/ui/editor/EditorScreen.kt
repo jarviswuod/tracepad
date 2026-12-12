@@ -100,7 +100,8 @@ import com.tracepad.sync.OpenNote
 import kotlinx.coroutines.delay
 import com.tracepad.domain.ChecklistItem
 import com.tracepad.ui.TracepadIcons
-import com.tracepad.ui.board.cardColor
+import com.tracepad.ui.TracepadTheme
+import com.tracepad.ui.noteSurface
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import java.time.Instant
@@ -204,7 +205,7 @@ fun EditorScreen(
         lifecycle.addObserver(observer)
         onDispose { lifecycle.removeObserver(observer) }
     }
-    val background = cardColor(controller.note?.color) ?: MaterialTheme.colorScheme.surface
+    val background = noteSurface(controller.note?.color, TracepadTheme.isDark)
 
     if (labelScreen) {
         LabelNoteScreen(
@@ -351,8 +352,6 @@ private const val OTHER_DRAFT_TICK_MS = 5_000L
 
 fun otherDraftTag(deviceId: String) = "other-draft-$deviceId"
 
-private val OTHER_DRAFT_BORDER = Color.Black.copy(alpha = 0.12f)
-
 /** Another device's draft, read-only, under "Laptop is editing". Only that device can make it a version. */
 @Composable
 private fun OtherDraftPanel(shown: OtherDraft, now: Instant) {
@@ -363,7 +362,7 @@ private fun OtherDraftPanel(shown: OtherDraft, now: Instant) {
         Modifier
             .padding(start = 16.dp, top = 16.dp, end = 16.dp)
             .fillMaxWidth()
-            .border(1.dp, OTHER_DRAFT_BORDER, RoundedCornerShape(12.dp))
+            .border(1.dp, colors.outlineVariant, RoundedCornerShape(12.dp))
             .padding(12.dp)
             .testTag(otherDraftTag(draft.deviceId)),
     ) {
@@ -393,12 +392,6 @@ private fun OtherDraftPanel(shown: OtherDraft, now: Instant) {
         }
     }
 }
-
-/** Black at 6% on the note's color: the fill of the editor's bar buttons. */
-private val BUTTON_FILL = Color.Black.copy(alpha = 0.06f)
-
-/** Black at 8%: the fill of a label chip. */
-private val CHIP_FILL = Color.Black.copy(alpha = 0.08f)
 
 /** Back on the left; Pin, the reminder bell and Archive on the right. */
 @Composable
@@ -479,7 +472,7 @@ internal fun BarButton(icon: ImageVector, name: String, shape: Shape, onClick: (
         modifier = Modifier.size(width = width, height = 40.dp),
         shape = shape,
         colors = IconButtonDefaults.filledIconButtonColors(
-            containerColor = BUTTON_FILL,
+            containerColor = TracepadTheme.extra.buttonFill,
             contentColor = MaterialTheme.colorScheme.onSurface,
         ),
     ) {
@@ -489,7 +482,7 @@ internal fun BarButton(icon: ImageVector, name: String, shape: Shape, onClick: (
 
 @Composable
 private fun LabelChip(name: String, onClick: () -> Unit) {
-    Surface(onClick = onClick, shape = RoundedCornerShape(8.dp), color = CHIP_FILL) {
+    Surface(onClick = onClick, shape = RoundedCornerShape(8.dp), color = TracepadTheme.extra.chipFill) {
         Text(
             name,
             modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
@@ -752,7 +745,7 @@ private fun ChecklistRow(
     }
 }
 
-/** A 40dp touch area around a 24dp box: outlined in #5F6368, or filled with a white check once ticked. */
+/** A 40dp touch area around a 24dp box: outlined in onSurfaceVariant, or filled with a surface-colored check once ticked. */
 @Composable
 private fun ChecklistBox(done: Boolean, name: String, onTick: (Boolean) -> Unit, modifier: Modifier) {
     val grey = MaterialTheme.colorScheme.onSurfaceVariant
@@ -774,12 +767,12 @@ private fun ChecklistBox(done: Boolean, name: String, onTick: (Boolean) -> Unit,
                 },
             contentAlignment = Alignment.Center,
         ) {
-            if (done) Icon(TracepadIcons.Check, contentDescription = null, modifier = Modifier.size(16.dp), tint = Color.White)
+            if (done) Icon(TracepadIcons.Check, contentDescription = null, modifier = Modifier.size(16.dp), tint = MaterialTheme.colorScheme.surface)
         }
     }
 }
 
-/** An item's arrow or X: a 24dp icon in #5F6368 in a 40dp target. It never takes the focus from the text. */
+/** An item's arrow or X: a 24dp icon in onSurfaceVariant in a 40dp target. It never takes the focus from the text. */
 @Composable
 private fun RowButton(icon: ImageVector, name: String, onClick: () -> Unit) {
     Box(

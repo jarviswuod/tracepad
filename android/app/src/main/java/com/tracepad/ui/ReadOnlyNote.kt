@@ -23,7 +23,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextDecoration
@@ -42,10 +41,6 @@ fun readOnlyItemTag(itemId: String) = "read-only-item-$itemId"
 
 fun readOnlyItemBoxTag(itemId: String) = "read-only-item-box-$itemId"
 
-private val TEXT = Color(0xFF202124)
-private val SECONDARY = Color(0xFF5F6368)
-private val CHIP_FILL = Color.Black.copy(alpha = 0.08f)
-
 /**
  * A version's title and words, shown as text with no field to type in, in the editor's sizes and spacing.
  * A checklist shows each item on its own line with a checkbox icon; [ticked] items are struck through at the
@@ -61,6 +56,8 @@ fun ReadOnlyNote(
     onTap: (() -> Unit)? = null,
 ) {
     val type = MaterialTheme.typography
+    val text = MaterialTheme.colorScheme.onSurface
+    val secondary = MaterialTheme.colorScheme.onSurfaceVariant
     Column(
         modifier = modifier
             .testTag(READ_ONLY_NOTE_TAG)
@@ -74,7 +71,7 @@ fun ReadOnlyNote(
                 it,
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).testTag(READ_ONLY_TITLE_TAG),
                 style = type.titleLarge,
-                color = TEXT,
+                color = text,
             )
             Spacer(Modifier.height(4.dp))
         }
@@ -89,13 +86,13 @@ fun ReadOnlyNote(
                         if (done) TracepadIcons.CheckBox else TracepadIcons.CheckBoxOutline,
                         contentDescription = null,
                         modifier = Modifier.size(18.dp).testTag(readOnlyItemBoxTag(item.id)),
-                        tint = SECONDARY,
+                        tint = secondary,
                     )
                     Spacer(Modifier.width(8.dp))
                     Text(
                         item.text,
                         style = if (done) type.bodyLarge.copy(textDecoration = TextDecoration.LineThrough) else type.bodyLarge,
-                        color = if (done) SECONDARY else TEXT,
+                        color = if (done) secondary else text,
                     )
                 }
             }
@@ -105,7 +102,7 @@ fun ReadOnlyNote(
                     it,
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).testTag(READ_ONLY_BODY_TAG),
                     style = type.bodyLarge,
-                    color = TEXT,
+                    color = text,
                 )
             }
         }
@@ -116,8 +113,8 @@ fun ReadOnlyNote(
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 labels.forEach { name ->
-                    Box(Modifier.background(CHIP_FILL, RoundedCornerShape(8.dp)).padding(horizontal = 12.dp, vertical = 6.dp)) {
-                        Text(name, style = type.bodyMedium, color = TEXT)
+                    Box(Modifier.background(TracepadTheme.extra.chipFill, RoundedCornerShape(8.dp)).padding(horizontal = 12.dp, vertical = 6.dp)) {
+                        Text(name, style = type.bodyMedium, color = text)
                     }
                 }
             }

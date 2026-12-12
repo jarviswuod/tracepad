@@ -83,7 +83,7 @@ class PageTopBarsScreenTest {
         val style = titleStyle()
         assertEquals(22.sp, style.fontSize)
         assertEquals(FontWeight.W400, style.fontWeight ?: FontWeight.W400)
-        assertEquals(Color(0xFF202124), style.color)
+        assertEquals(Color(0xFF14213D), style.color)
         compose.onNodeWithTag(HOME_SEARCH_BAR_TAG).assertDoesNotExist()
         compose.onNodeWithTag(SEARCH_FIELD_TAG).assertDoesNotExist()
         assertTrue(inBar("Main menu"))
@@ -222,7 +222,7 @@ class PageTopBarsScreenTest {
         compose.onNodeWithTag(BOARD_GRID_TAG).performTouchInput {
             swipeUp(startY = bottom - 20f, endY = top + 20f, durationMillis = 400)
         }
-        compose.waitUntil(5_000) { barPixel() == Color(0xFFF1F3F4) }
+        compose.waitUntil(5_000) { barPixel() == Color(0xFFF7F4EC) }
         // The bar stays on screen while scrolled.
         compose.onNodeWithTag(PAGE_TITLE_TAG, useUnmergedTree = true).assertIsDisplayed()
     }

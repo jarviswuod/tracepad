@@ -38,6 +38,8 @@ import com.tracepad.data.local.ListedNote
 import com.tracepad.data.local.NoteRepository
 import com.tracepad.ui.ReadOnlyNote
 import com.tracepad.ui.TracepadIcons
+import com.tracepad.ui.TracepadTheme
+import com.tracepad.ui.noteSurface
 import com.tracepad.ui.editor.BarButton
 import com.tracepad.ui.editor.EditorSheet
 import com.tracepad.ui.editor.SheetRow
@@ -79,7 +81,7 @@ fun TrashedNoteScreen(
     var confirmDelete by remember { mutableStateOf(false) }
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
-    val background = cardColor(loaded?.listed?.note?.color) ?: MaterialTheme.colorScheme.surface
+    val background = noteSurface(loaded?.listed?.note?.color, TracepadTheme.isDark)
 
     Scaffold(
         modifier = Modifier.testTag(TRASHED_NOTE_TAG),

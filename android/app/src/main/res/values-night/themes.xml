@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Dark mode: the window starts on the dark page color, so a cold start doesn't flash white. -->
+    <style name="Theme.Tracepad" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">#0E1628</item>
+    </style>
+</resources>

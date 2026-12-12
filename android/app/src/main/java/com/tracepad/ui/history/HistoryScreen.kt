@@ -45,6 +45,8 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import com.tracepad.data.local.NoteHistory
+import com.tracepad.ui.TracepadExtraColors
+import com.tracepad.ui.TracepadTheme
 import com.tracepad.data.local.NoteRepository
 import com.tracepad.data.local.NoteVersionEntity
 import com.tracepad.ui.ReadOnlyNote
@@ -57,16 +59,19 @@ const val COMPARE_NEWER_TAG = "compare-newer"
 
 fun timelineEntryTag(id: String) = "history-entry-$id"
 
-/** Added text green, removed text red. The same colors as web/src/features/history/history.css. */
-val ADDED_STYLE = SpanStyle(color = Color(0xFF0B8043), background = Color(0xFFE6F4EA))
-val REMOVED_STYLE = SpanStyle(color = Color(0xFFD93025), background = Color(0xFFFCE8E6))
+/** Added text green, removed text red, in the theme's shades. */
+fun addedStyle(extra: TracepadExtraColors) = SpanStyle(color = extra.addedText, background = extra.addedFill)
 
-fun diffText(pieces: List<DiffPiece>): AnnotatedString = buildAnnotatedString {
+fun removedStyle(extra: TracepadExtraColors) = SpanStyle(color = extra.removedText, background = extra.removedFill)
+
+fun diffText(pieces: List<DiffPiece>, extra: TracepadExtraColors): AnnotatedString = buildAnnotatedString {
+    val added = addedStyle(extra)
+    val removed = removedStyle(extra)
     for (piece in pieces) {
         when (piece.mark) {
             DiffMark.SAME -> append(piece.text)
-            DiffMark.ADDED -> withStyle(ADDED_STYLE) { append(piece.text) }
-            DiffMark.REMOVED -> withStyle(REMOVED_STYLE) { append(piece.text) }
+            DiffMark.ADDED -> withStyle(added) { append(piece.text) }
+            DiffMark.REMOVED -> withStyle(removed) { append(piece.text) }
         }
     }
 }
@@ -247,8 +252,8 @@ private fun ComparePane(
         Text(heading, style = MaterialTheme.typography.labelLarge)
         Text(formatHistoryTime(version.createdAt), style = MaterialTheme.typography.labelSmall)
         Spacer(Modifier.height(8.dp))
-        if (title.isNotEmpty()) Text(diffText(title), style = MaterialTheme.typography.titleMedium)
+        if (title.isNotEmpty()) Text(diffText(title, TracepadTheme.extra), style = MaterialTheme.typography.titleMedium)
         Spacer(Modifier.height(4.dp))
-        Text(diffText(body), style = MaterialTheme.typography.bodyMedium)
+        Text(diffText(body, TracepadTheme.extra), style = MaterialTheme.typography.bodyMedium)
     }
 }

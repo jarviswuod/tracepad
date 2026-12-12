@@ -28,7 +28,8 @@ import androidx.compose.ui.unit.dp
 import com.tracepad.ui.NOTE_COLORS
 import com.tracepad.ui.NoteColor
 import com.tracepad.ui.TracepadIcons
-import com.tracepad.ui.board.cardColor
+import com.tracepad.ui.TracepadTheme
+import com.tracepad.ui.noteSurface
 
 const val COLOR_SWATCHES_TAG = "color-swatches"
 
@@ -66,7 +67,7 @@ private fun Swatch(color: NoteColor, isSelected: Boolean, onClick: () -> Unit) {
         Modifier
             .size(48.dp)
             .clip(CircleShape)
-            .background(cardColor(color.value) ?: Color.White)
+            .background(noteSurface(color.value, TracepadTheme.isDark))
             .border(
                 width = if (isSelected) 2.dp else 1.dp,
                 color = if (isSelected) colors.primary else colors.outlineVariant,

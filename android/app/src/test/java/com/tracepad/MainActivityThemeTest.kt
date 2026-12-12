@@ -11,6 +11,7 @@ import androidx.core.view.WindowCompat
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.tracepad.ui.board.BOARD_TAG
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -18,9 +19,8 @@ import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
-/** The running app uses TracepadTheme and light system bars, even with the phone in dark mode. */
+/** The running app follows the phone's dark mode: theme colors, system bar icons and the window background. */
 @RunWith(AndroidJUnit4::class)
-@Config(qualifiers = "night")
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class MainActivityThemeTest {
     @get:Rule
@@ -30,26 +30,51 @@ class MainActivityThemeTest {
         compose.waitUntil(10_000) { compose.onAllNodesWithTag(BOARD_TAG).fetchSemanticsNodes().isNotEmpty() }
     }
 
-    @Test
-    fun systemBarIconsAreDark() {
-        awaitBoard()
-        val window = compose.activity.window
-        val bars = WindowCompat.getInsetsController(window, window.decorView)
-        assertTrue(bars.isAppearanceLightStatusBars)
-        assertTrue(bars.isAppearanceLightNavigationBars)
-    }
+    private fun bars() = compose.activity.window.let { WindowCompat.getInsetsController(it, it.decorView) }
 
-    @Test
-    fun windowBackgroundIsWhite() {
-        val background = compose.activity.window.decorView.background
-        assertEquals(android.graphics.Color.WHITE, (background as ColorDrawable).color)
-    }
+    private fun windowBackground() = (compose.activity.window.decorView.background as ColorDrawable).color
 
-    @Test
-    fun createButtonIsKeepYellow() {
+    private fun createButtonFill(): Color {
         awaitBoard()
         val pixels = compose.onNodeWithContentDescription("Create note").captureToImage().toPixelMap()
         // Left of the icon, inside the button's container.
-        assertEquals(Color(0xFFFEEFC3), pixels[pixels.width / 6, pixels.height / 2])
+        return pixels[pixels.width / 6, pixels.height / 2]
+    }
+
+    @Test
+    fun lightModeHasDarkBarIcons() {
+        awaitBoard()
+        assertTrue(bars().isAppearanceLightStatusBars)
+        assertTrue(bars().isAppearanceLightNavigationBars)
+    }
+
+    @Test
+    @Config(qualifiers = "night")
+    fun darkModeHasLightBarIcons() {
+        awaitBoard()
+        assertFalse(bars().isAppearanceLightStatusBars)
+        assertFalse(bars().isAppearanceLightNavigationBars)
+    }
+
+    @Test
+    fun lightWindowBackgroundIsWhite() {
+        assertEquals(android.graphics.Color.WHITE, windowBackground())
+    }
+
+    @Test
+    @Config(qualifiers = "night")
+    fun darkWindowBackgroundIsTheDarkPage() {
+        assertEquals(0xFF0E1628.toInt(), windowBackground())
+    }
+
+    @Test
+    fun createButtonIsPrimaryContainerInLight() {
+        assertEquals(Color(0xFFFDEBC8), createButtonFill())
+    }
+
+    @Test
+    @Config(qualifiers = "night")
+    fun createButtonIsPrimaryContainerInDark() {
+        assertEquals(Color(0xFF4F3E27), createButtonFill())
     }
 }

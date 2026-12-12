@@ -134,8 +134,8 @@ internal fun HomeTopBar(
 }
 
 /**
- * Keep's plain top bar for Reminders, a label, Archive and Trash: 64dp, white and flat, turning
- * #F1F3F4 once the board scrolls under it ([scrollBehavior] is a pinned behavior). The menu button,
+ * Keep's plain top bar for Reminders, a label, Archive and Trash: 64dp, surface-colored and flat, turning
+ * surfaceContainer once the board scrolls under it ([scrollBehavior] is a pinned behavior). The menu button,
  * the page name, then Search (only when [onSearch] is set), the grid or list toggle and Sort.
  * [onEmptyTrash] adds Trash's ⋮ menu; its one item shows only when [canEmptyTrash].
  */
@@ -234,7 +234,7 @@ internal fun SortSheet(sort: BoardSort, onSort: (BoardSort) -> Unit, onDismiss: 
         modifier = Modifier.testTag(SORT_SHEET_TAG),
         sheetState = sheet,
         shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
-        containerColor = colors.surface,
+        containerColor = colors.surfaceContainerLow,
         tonalElevation = 0.dp,
         dragHandle = { BottomSheetDefaults.DragHandle() },
     ) {

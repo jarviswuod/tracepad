@@ -33,7 +33,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.testTag
@@ -45,9 +44,6 @@ import com.tracepad.ui.TracepadIcons
 const val CREATE_MENU_SCRIM_TAG = "create-menu-scrim"
 const val CREATE_MENU_LIST_TAG = "create-menu-list"
 const val CREATE_MENU_TEXT_TAG = "create-menu-text"
-
-private val CreateYellow = Color(0xFFFEEFC3)
-private val CreateInk = Color(0xFF202124)
 
 /** The create button's 56dp plus its 16dp gap, so the snackbar can sit above it. */
 val CREATE_BUTTON_CLEARANCE = 72.dp
@@ -66,6 +62,7 @@ fun CreateMenu(onCreate: (checklist: Boolean) -> Unit, modifier: Modifier = Modi
         expanded = false
         onCreate(checklist)
     }
+    val colors = MaterialTheme.colorScheme
     Box(modifier.fillMaxSize()) {
         if (expanded) {
             Box(
@@ -87,12 +84,12 @@ fun CreateMenu(onCreate: (checklist: Boolean) -> Unit, modifier: Modifier = Modi
                     modifier = Modifier.semantics {
                         contentDescription = if (expanded) "Close menu" else "Create note"
                     },
-                    containerColor = { CreateYellow },
+                    containerColor = { colors.primaryContainer },
                 ) {
                     Icon(
                         imageVector = if (checkedProgress > 0.5f) TracepadIcons.Close else TracepadIcons.Add,
                         contentDescription = null,
-                        tint = CreateInk,
+                        tint = colors.onPrimaryContainer,
                         modifier = Modifier.size(24.dp),
                     )
                 }
@@ -112,15 +109,15 @@ fun CreateMenu(onCreate: (checklist: Boolean) -> Unit, modifier: Modifier = Modi
     }
 }
 
-/** A 56dp yellow pill: a 24dp icon, then the word. */
+/** A 56dp pill in primaryContainer: a 24dp icon, then the word. */
 @Composable
 private fun CreateMenuItem(label: String, icon: ImageVector, tag: String, onClick: () -> Unit) {
     Surface(
         onClick = onClick,
         modifier = Modifier.height(56.dp).testTag(tag),
         shape = CircleShape,
-        color = CreateYellow,
-        contentColor = CreateInk,
+        color = MaterialTheme.colorScheme.primaryContainer,
+        contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
         shadowElevation = 6.dp,
     ) {
         Row(Modifier.padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {

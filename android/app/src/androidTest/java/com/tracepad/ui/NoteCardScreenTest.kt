@@ -164,7 +164,7 @@ class NoteCardScreenTest {
         }
         fun near(a: Color, b: Color) = abs(a.red - b.red) < 0.04f && abs(a.green - b.green) < 0.04f &&
             abs(a.blue - b.blue) < 0.04f
-        assertTrue("white card edge", near(topEdge("white"), Color(0xFFE0E0E0)))
+        assertTrue("white card edge", near(topEdge("white"), Color(0xFFE4E0D6)))
         assertTrue("red card edge", near(topEdge("red"), Color(0xFFF28B82)))
     }
 

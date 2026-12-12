@@ -28,23 +28,20 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.core.graphics.toColorInt
 import com.tracepad.data.local.BoardCard
 import com.tracepad.domain.ChecklistItem
 import com.tracepad.domain.NoteKind
 import com.tracepad.domain.checklistDisplayOrder
 import com.tracepad.domain.displayedBody
 import com.tracepad.ui.TracepadIcons
+import com.tracepad.ui.TracepadTheme
+import com.tracepad.ui.isDefaultNoteColor
+import com.tracepad.ui.noteSurface
 
 fun noteCardTag(noteId: String) = "note-card-$noteId"
-
-/** The card's color. Null and anything that isn't a color is the default white. */
-internal fun cardColor(color: String?): Color? =
-    color?.let { runCatching { Color(it.toColorInt()) }.getOrNull() }
 
 fun daysLeftLabel(days: Int): String = if (days == 1) "1 day left" else "$days days left"
 
@@ -93,15 +90,6 @@ fun checklistPreview(items: List<ChecklistItem>, ticked: Set<String>, max: Int =
 fun cardChips(names: List<String>, max: Int = CARD_MAX_CHIPS): List<String> =
     if (names.size <= max) names else names.take(max) + "+${names.size - max}"
 
-private val CARD_TEXT = Color(0xFF202124)
-private val CARD_SECONDARY = Color(0xFF5F6368)
-private val CARD_BORDER = Color(0xFFE0E0E0)
-private val CHIP_TEXT = Color(0xFF3C4043)
-private val CHIP_FILL = Color.Black.copy(alpha = 0.08f)
-private val ARCHIVED_MARK = Color(0xFF1A73E8)
-private val CONFLICT_FILL = Color(0xFFFCE8E6)
-private val CONFLICT_TEXT = Color(0xFFC5221F)
-
 /**
  * A Keep card: title, a preview of the words or the unticked items, label chips, and the color.
  * Trash cards show days left. [markArchived] adds the "Archived" word, for archived notes brought in by search.
@@ -122,15 +110,18 @@ fun NoteCard(
     val noteId = card.note.id
     val title = card.version.title
     val body = displayedBody(card.version.kind, card.version.body, card.version.checklistItems)
-    val fill = cardColor(card.note.color)
+    val fill = noteSurface(card.note.color, TracepadTheme.isDark)
     val type = MaterialTheme.typography
+    val colors = MaterialTheme.colorScheme
+    val text = colors.onSurface
+    val secondary = colors.onSurfaceVariant
     Card(
         onClick = onClick,
         modifier = modifier.fillMaxWidth().testTag(noteCardTag(noteId)),
         shape = RoundedCornerShape(12.dp),
-        // A white card gets a thin grey edge; a colored card is edged by its own fill.
-        border = if (fill == null) BorderStroke(1.dp, CARD_BORDER) else null,
-        colors = CardDefaults.cardColors(containerColor = fill ?: Color.White, contentColor = CARD_TEXT),
+        // A white (default) card gets a thin edge; a colored card is edged by its own fill.
+        border = if (isDefaultNoteColor(card.note.color)) BorderStroke(1.dp, TracepadTheme.extra.cardBorder) else null,
+        colors = CardDefaults.cardColors(containerColor = fill, contentColor = text),
         elevation = CardDefaults.cardElevation(0.dp, 0.dp, 0.dp, 0.dp, 0.dp, 0.dp),
     ) {
         Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
@@ -140,34 +131,34 @@ fun NoteCard(
                     modifier = Modifier.testTag(conflictBadgeTag(noteId))
                         .semantics { contentDescription = "Conflict: compare versions" },
                     shape = RoundedCornerShape(8.dp),
-                    color = CONFLICT_FILL,
+                    color = colors.errorContainer,
                 ) {
                     Text(
                         "Conflict",
                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
                         style = type.labelMedium,
-                        color = CONFLICT_TEXT,
+                        color = colors.onErrorContainer,
                     )
                 }
                 Spacer(Modifier.height(8.dp))
             }
             if (markArchived && card.note.isArchived) {
                 Text("Archived", modifier = Modifier.testTag(archivedMarkTag(noteId)),
-                    style = type.labelSmall, color = ARCHIVED_MARK)
+                    style = type.labelSmall, color = TracepadTheme.extra.accentText)
                 Spacer(Modifier.height(4.dp))
             }
             if (title == null && body == null) {
-                Text("Untitled", style = type.titleMedium, color = CARD_TEXT)
+                Text("Untitled", style = type.titleMedium, color = text)
             }
             title?.let {
-                Text(it, style = type.titleMedium, color = CARD_TEXT, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text(it, style = type.titleMedium, color = text, maxLines = 2, overflow = TextOverflow.Ellipsis)
             }
             if (body != null) {
                 if (title != null) Spacer(Modifier.height(4.dp))
                 if (card.version.kind == NoteKind.CHECKLIST) {
                     ChecklistLines(noteId, checklistPreview(card.version.checklistItems.orEmpty(), card.tickedItemIds))
                 } else {
-                    Text(body, style = type.bodyMedium, color = CARD_TEXT,
+                    Text(body, style = type.bodyMedium, color = text,
                         maxLines = if (grid) CARD_GRID_BODY_LINES else CARD_LIST_BODY_LINES,
                         overflow = TextOverflow.Ellipsis)
                 }
@@ -185,7 +176,7 @@ fun NoteCard(
             if (trashEdited != null) {
                 Spacer(Modifier.height(12.dp))
                 Column(Modifier.testTag(trashEditedTag(noteId))) {
-                    Text(trashEdited, style = type.bodySmall, color = CARD_TEXT)
+                    Text(trashEdited, style = type.bodySmall, color = text)
                     if (onRestore != null) {
                         TextButton(onClick = onRestore, contentPadding = PaddingValues(0.dp)) { Text("Restore?") }
                     }
@@ -193,7 +184,7 @@ fun NoteCard(
             }
             card.daysLeft?.let {
                 Spacer(Modifier.height(12.dp))
-                Text(daysLeftLabel(it), style = type.labelSmall, color = CARD_SECONDARY)
+                Text(daysLeftLabel(it), style = type.labelSmall, color = secondary)
             }
         }
     }
@@ -202,16 +193,18 @@ fun NoteCard(
 @Composable
 private fun ChecklistLines(noteId: String, preview: ChecklistPreview) {
     val bodyStyle = MaterialTheme.typography.bodyMedium
+    val text = MaterialTheme.colorScheme.onSurface
+    val secondary = MaterialTheme.colorScheme.onSurfaceVariant
     preview.unticked.forEach { item ->
         Row(Modifier.testTag(cardItemTag(noteId, item.id)), verticalAlignment = Alignment.CenterVertically) {
             Icon(TracepadIcons.CheckBoxOutline, contentDescription = null, modifier = Modifier.size(18.dp),
-                tint = CARD_SECONDARY)
+                tint = secondary)
             Spacer(Modifier.width(8.dp))
-            Text(item.text, style = bodyStyle, color = CARD_TEXT, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(item.text, style = bodyStyle, color = text, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
     if (preview.tickedCount > 0) {
-        Text(tickedItemsLabel(preview.tickedCount), style = bodyStyle, color = CARD_SECONDARY)
+        Text(tickedItemsLabel(preview.tickedCount), style = bodyStyle, color = secondary)
     }
 }
 
@@ -220,10 +213,10 @@ private fun LabelChip(text: String) {
     Box(
         Modifier
             .widthIn(max = 120.dp)
-            .background(CHIP_FILL, RoundedCornerShape(8.dp))
+            .background(TracepadTheme.extra.chipFill, RoundedCornerShape(8.dp))
             .padding(horizontal = 8.dp, vertical = 4.dp),
     ) {
-        Text(text, style = MaterialTheme.typography.labelMedium, color = CHIP_TEXT, maxLines = 1,
+        Text(text, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurface, maxLines = 1,
             overflow = TextOverflow.Ellipsis)
     }
 }

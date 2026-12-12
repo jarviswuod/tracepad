@@ -77,6 +77,7 @@ import com.tracepad.domain.BoardSort
 import com.tracepad.ui.LogoMark
 import com.tracepad.ui.LogoWordmark
 import com.tracepad.ui.TracepadIcons
+import com.tracepad.ui.TracepadTheme
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import kotlin.math.abs
@@ -246,7 +247,7 @@ fun BoardScreen(
         SearchScreen(repository, appScope, deviceId, state, snackbar, onOpen)
     } else ModalNavigationDrawer(
         drawerState = drawer,
-        scrimColor = DRAWER_SCRIM,
+        scrimColor = MaterialTheme.colorScheme.scrim.copy(alpha = 0.32f),
         drawerContent = {
             SideMenu(
                 drawer = drawer,
@@ -365,8 +366,6 @@ const val BOARD_EMPTY_TAG = "board-empty"
 const val SEARCH_FIELD_TAG = "search-field"
 const val INCLUDE_ARCHIVED_TAG = "include-archived"
 
-private val EMPTY_ICON_TINT = Color(0xFFDADCE0)
-
 /** Keep's empty page: a large grey outline icon and one line saying what would show here. */
 @Composable
 private fun EmptyBoard(view: BoardView, modifier: Modifier) {
@@ -379,7 +378,7 @@ private fun EmptyBoard(view: BoardView, modifier: Modifier) {
     }
     Box(modifier.fillMaxSize().testTag(BOARD_EMPTY_TAG), contentAlignment = Alignment.Center) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Icon(icon, contentDescription = null, modifier = Modifier.size(120.dp), tint = EMPTY_ICON_TINT)
+            Icon(icon, contentDescription = null, modifier = Modifier.size(120.dp), tint = TracepadTheme.extra.emptyIcon)
             Spacer(Modifier.height(16.dp))
             Text(
                 stringResource(text),
@@ -391,8 +390,6 @@ private fun EmptyBoard(view: BoardView, modifier: Modifier) {
         }
     }
 }
-
-private val HEADING_COLOR = Color(0xFF5F6368)
 
 /**
  * Keep's "PINNED" and "OTHERS": 16dp from the screen's start, 12dp above and 8dp below. The grid's 8dp
@@ -406,7 +403,7 @@ private fun LazyStaggeredGridScope.heading(text: String) {
                 modifier = Modifier.testTag(headingTag(text)),
                 style = MaterialTheme.typography.labelSmall,
                 letterSpacing = 0.8.sp,
-                color = HEADING_COLOR,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
     }
@@ -467,8 +464,6 @@ internal class CardExtras(
 internal fun swipeAlpha(offset: Float, width: Float): Float =
     if (width <= 0f) 1f else (1f - abs(offset) / width).coerceIn(0f, 1f)
 
-private val DRAWER_SCRIM = Color.Black.copy(alpha = 0.32f)
-
 /**
  * Keep's side menu: the app name, Notes and Reminders, the Labels group, then Archive and Trash.
  * The whole list scrolls, so Archive and Trash stay reachable with many labels. Back closes it.
@@ -482,7 +477,7 @@ private fun SideMenu(
     onEditLabels: (focusNewLabel: Boolean) -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
-    ModalDrawerSheet(drawerState = drawer, drawerContainerColor = colors.surface) {
+    ModalDrawerSheet(drawerState = drawer, drawerContainerColor = colors.surfaceContainerLow) {
         Column(Modifier.verticalScroll(rememberScrollState()).padding(bottom = 8.dp)) {
             val appName = stringResource(R.string.app_name)
             Row(
