@@ -652,7 +652,7 @@ export function Editor({
           className="editor-body-expand"
           rows={1}
           aria-label="Body"
-          placeholder="Take a note"
+          placeholder={fixedSlot ? 'Note' : 'Take a note'}
           value={body}
           onChange={(event) => changeBody(event.target.value)}
         />

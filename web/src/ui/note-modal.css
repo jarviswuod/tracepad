@@ -23,6 +23,11 @@
   outline: none;
 }
 
+/* Shadows barely show in dark, so a default note gets a hairline there. */
+:root[data-theme="dark"] .note-modal.note-modal-default:not(.note-modal-labels) {
+  border: 1px solid var(--tp-border);
+}
+
 .note-modal > .note-archived-bar {
   display: block;
   flex: none;
@@ -30,6 +35,7 @@
   width: 100%;
   height: 3px;
   margin: 0;
+  border-radius: 8px 8px 0 0;
   background: var(--tp-accent);
 }
 
@@ -56,12 +62,17 @@
 .note-modal > .editor-actions {
   flex: none;
   box-sizing: border-box;
-  padding-left: 1rem;
-  padding-right: 1.75rem;
+}
+
+/* Chips 16px from the left, the edited date 16px from the right. */
+.note-modal > .note-content-end {
+  padding: 0 16px 4px;
 }
 
 .note-modal > .editor-actions {
-  padding-bottom: 0.15rem;
+  justify-content: flex-start;
+  gap: 8px;
+  padding: 0 8px;
 }
 
 .note-modal-actions {
@@ -105,6 +116,52 @@
   align-items: flex-start;
   justify-content: center;
   padding-top: 15vh;
+}
+
+/* Task 37.9: the open note's toolbar, as in Keep. */
+.note-modal:not(.note-modal-labels) > .note-modal-actions {
+  box-sizing: border-box;
+  height: 48px;
+  gap: 8px;
+  padding: 0 8px 4px;
+}
+
+.note-modal:not(.note-modal-labels) > .note-modal-actions > button.icon-button,
+.note-modal:not(.note-modal-labels) > .note-modal-actions > .note-more > button.icon-button,
+.note-modal > .editor-actions > button.icon-button {
+  width: 34px;
+  height: 34px;
+  padding: 8px;
+  border-radius: 50%;
+  color: var(--tp-icon);
+}
+
+.note-modal:not(.note-modal-labels) > .note-modal-actions > button.icon-button .icon,
+.note-modal:not(.note-modal-labels) > .note-modal-actions > .note-more > button.icon-button .icon,
+.note-modal > .editor-actions > button.icon-button .icon {
+  width: 18px;
+  height: 18px;
+}
+
+.note-modal:not(.note-modal-labels) > .note-modal-actions > button.icon-button:hover,
+.note-modal:not(.note-modal-labels) > .note-modal-actions > .note-more > button.icon-button:hover {
+  background: var(--tp-hover);
+}
+
+.note-modal:not(.note-modal-labels) > .note-modal-actions > button.note-modal-close {
+  box-sizing: border-box;
+  height: 36px;
+  padding: 0 24px;
+  border-radius: 4px;
+  color: var(--tp-text);
+  font-size: 0.875rem;
+  font-weight: 500;
+  letter-spacing: 0.0178em;
+  line-height: 1.25rem;
+}
+
+.note-modal:not(.note-modal-labels) > .note-modal-actions > button.note-modal-close:hover {
+  background: var(--tp-hover);
 }
 
 .note-modal-labels {

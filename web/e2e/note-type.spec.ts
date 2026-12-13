@@ -14,13 +14,9 @@ async function lineHeightRatio(locator: Locator): Promise<number> {
   })
 }
 
+/** Task 37.9: the open note's chip is Keep's 12px chip too. */
 async function expectChipBox(locator: Locator) {
-  expect(await fontRem(locator)).toBeCloseTo(0.9, 2)
-  expect(await lineHeightRatio(locator)).toBeCloseTo(1.2, 2)
-  await expect(locator).toHaveCSS('padding-top', '4px')
-  await expect(locator).toHaveCSS('padding-bottom', '4px')
-  await expect(locator).toHaveCSS('padding-left', '8px')
-  await expect(locator).toHaveCSS('padding-right', '8px')
+  await expectCardChipBox(locator)
 }
 
 /** Task 37.8: Keep's 12px chip on a card, 24px tall, padded 0 10px. */
@@ -47,7 +43,7 @@ test('note title, body, and label chips have their sizes on the card, in the cre
   const createBody = page.getByLabel('Body')
   await expect(createTitle).toBeVisible()
 
-  // Task 37.8: the create box uses Keep's sizes. The open note keeps task 17.4's.
+  // Task 37.8: the create box uses Keep's sizes. Task 37.9 sets the open note's.
   expect(await fontRem(createTitle)).toBeCloseTo(1, 2)
   await expect(createTitle).toHaveCSS('font-weight', '500')
   await expect(createTitle).toHaveCSS('line-height', '24px')
@@ -85,8 +81,9 @@ test('note title, body, and label chips have their sizes on the card, in the cre
   const openTitle = dialog.getByLabel('Title')
   const openBody = dialog.getByLabel('Body')
   await expect(openTitle).toHaveValue('Groceries')
-  expect(await fontRem(openTitle)).toBeCloseTo(1.2, 2)
-  await expect(openTitle).toHaveCSS('font-weight', '500')
+  expect(await fontRem(openTitle)).toBeCloseTo(1.375, 2)
+  await expect(openTitle).toHaveCSS('font-weight', '400')
+  await expect(openTitle).toHaveCSS('line-height', '28px')
   expect(await fontRem(openBody)).toBeCloseTo(1, 2)
   expect(await lineHeightRatio(openBody)).toBeCloseTo(1.5, 2)
   await openTitle.focus()

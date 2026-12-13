@@ -2,24 +2,32 @@
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
-  gap: 1rem;
+  gap: 16px;
   padding-top: 0.75rem;
 }
 
 .note-open-chips {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.35rem;
+  gap: 6px;
   min-width: 0;
 }
 
+/* Task 37.9: Keep's 12px chip, the same as on a card. */
 .note-open-chip {
-  font-size: 0.9rem;
-  line-height: 1.2;
-  border: 1px solid var(--tp-chip-bg);
+  display: inline-flex;
+  align-items: center;
+  box-sizing: border-box;
+  height: 24px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 12px;
   background: var(--tp-chip-bg);
-  border-radius: 10px;
-  padding: 4px 8px;
+  color: var(--tp-text);
+  font-size: 0.75rem;
+  font-weight: 500;
+  line-height: 1rem;
+  white-space: nowrap;
 }
 
 .note-edited {
@@ -27,6 +35,9 @@
   margin-left: auto;
   color: var(--tp-text-secondary);
   font-size: 0.75rem;
+  /* The chips' height, so the date sits on their first line. */
+  line-height: 24px;
+  text-align: right;
   white-space: nowrap;
 }
 

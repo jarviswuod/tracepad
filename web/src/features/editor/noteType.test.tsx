@@ -109,24 +109,6 @@ function expectFontRem(element: Element, rem: number) {
   expect(Number.parseFloat(getComputedStyle(element).fontSize)).toBeCloseTo(rootPx() * rem, 2)
 }
 
-function expectLineHeight(element: Element, ratio: number) {
-  const style = getComputedStyle(element)
-  const fontSize = Number.parseFloat(style.fontSize)
-  const line = style.lineHeight
-  if (line === String(ratio)) return
-  expect(Number.parseFloat(line)).toBeCloseTo(fontSize * ratio, 2)
-}
-
-function expectChipBox(element: Element) {
-  expectFontRem(element, 0.9)
-  expectLineHeight(element, 1.2)
-  const style = getComputedStyle(element)
-  expect(style.paddingTop).toBe('4px')
-  expect(style.paddingBottom).toBe('4px')
-  expect(style.paddingLeft).toBe('8px')
-  expect(style.paddingRight).toBe('8px')
-}
-
 /** Task 37.8: Keep's 12px chip on a card, 24px tall, padded 0 10px. */
 function expectCardChipBox(element: Element) {
   expectFontRem(element, 0.75)
@@ -148,7 +130,7 @@ function expectNoFocusOutline(element: HTMLElement) {
 }
 
 describe('note type and focus', () => {
-  it("uses Keep's card and create-box sizes, and keeps the open note's 1.2rem title and 0.9rem chips", async () => {
+  it("uses Keep's card and create-box sizes, and Keep's open-note title and chips (task 37.9)", async () => {
     const db = await open()
     const row = note()
     await db.put('noteVersions', version(row))
@@ -178,11 +160,12 @@ describe('note type and focus', () => {
     const openBody = within(dialog).getByLabelText('Body')
     const openChip = await within(dialog).findByText('Work')
     expect(openChip).toHaveClass('note-open-chip')
-    expectFontRem(openTitle, 1.2)
-    expect(getComputedStyle(openTitle).fontWeight).toBe('500')
+    expectFontRem(openTitle, 1.375)
+    expect(getComputedStyle(openTitle).fontWeight).toBe('400')
+    expectLinePx(openTitle, 28)
     expectFontRem(openBody, 1)
-    expectLineHeight(openBody, 1.5)
-    expectChipBox(openChip)
+    expectLinePx(openBody, 24)
+    expectCardChipBox(openChip)
 
     fireEvent.click(within(dialog).getByRole('button', { name: 'Close' }))
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())

@@ -86,8 +86,9 @@ function toolbar(dialog: HTMLElement): HTMLElement {
   return bar as HTMLElement
 }
 
+/** An icon button's aria-label, or a text button's words (Close, task 37.9). */
 function controlName(button: Element): string | null {
-  return button.getAttribute('aria-label')
+  return button.getAttribute('aria-label') ?? button.textContent
 }
 
 describe('open note layout', () => {

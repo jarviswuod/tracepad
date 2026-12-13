@@ -177,7 +177,8 @@ describe('Keep icons', () => {
 
     expectIconOnly(within(dialog).getByRole('button', { name: 'Pin' }), 'Pin')
     expectIconOnly(within(dialog).getByRole('button', { name: 'More' }), 'More')
-    expectIconOnly(within(dialog).getByRole('button', { name: 'Close' }), 'Close')
+    // Task 37.9: Close is Keep's text button, not an icon.
+    expect(within(dialog).getByRole('button', { name: 'Close' })).toHaveTextContent('Close')
     expectIconOnly(within(dialog).getByRole('button', { name: 'Move Bread up' }), 'Move Bread up')
 
     fireEvent.click(within(dialog).getByRole('button', { name: 'More' }))
@@ -216,7 +217,8 @@ describe('Keep icons', () => {
     const dialog = await screen.findByRole('dialog', { name: 'Note' })
     expectIconOnly(within(dialog).getByRole('button', { name: 'Restore' }), 'Restore')
     expectIconOnly(within(dialog).getByRole('button', { name: 'Delete forever' }), 'Delete forever')
-    expectIconOnly(within(dialog).getByRole('button', { name: 'Close' }), 'Close')
+    // Task 37.9: Close is Keep's text button, not an icon.
+    expect(within(dialog).getByRole('button', { name: 'Close' })).toHaveTextContent('Close')
 
     fireEvent.click(within(dialog).getByRole('button', { name: 'Delete forever' }))
     const confirm = await screen.findByRole('dialog', { name: 'Delete forever?' })

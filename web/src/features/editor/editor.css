@@ -21,6 +21,116 @@
   padding-bottom: 0;
 }
 
+/* Task 37.9: Keep's open note. The fields carry their own padding. */
+.note-modal .editor {
+  gap: 0;
+  padding: 0;
+}
+
+.note-modal .editor .saving-dot {
+  /* The top-right corner, clear of the 40px pin on the title's line. */
+  top: 4px;
+  right: 4px;
+}
+
+.note-modal .editor .editor-title-row {
+  align-items: flex-start;
+  gap: 0;
+}
+
+.note-modal .editor input.editor-title {
+  box-sizing: border-box;
+  padding: 16px 16px 12px;
+  font-size: 1.375rem;
+  font-weight: 400;
+  line-height: 1.75rem;
+  color: var(--tp-text);
+}
+
+.note-modal .editor .editor-pin.icon-button {
+  width: 40px;
+  height: 40px;
+  margin: 8px 8px 0 0;
+  padding: 8px;
+  border-radius: 50%;
+  color: var(--tp-icon);
+}
+
+.note-modal .editor textarea {
+  min-height: calc(1.5rem + 16px);
+  padding: 4px 16px 12px;
+  font-size: 1rem;
+  font-weight: 400;
+  line-height: 1.5rem;
+  letter-spacing: 0.00625em;
+  color: var(--tp-text);
+}
+
+.note-modal .editor input::placeholder,
+.note-modal .editor textarea::placeholder {
+  color: var(--tp-text-secondary);
+  opacity: 1;
+}
+
+.note-modal .editor .checklist {
+  gap: 0;
+  padding: 0 8px 0 0;
+}
+
+.note-modal .editor .checklist-item {
+  min-height: 32px;
+  gap: 0;
+}
+
+.note-modal .editor input[type="checkbox"] {
+  width: 18px;
+  height: 18px;
+  margin: 0 0 0 12px;
+}
+
+.note-modal .editor input.checklist-text {
+  margin-left: 12px;
+  font-size: 1rem;
+  line-height: 1.5rem;
+  color: var(--tp-text);
+}
+
+.note-modal .editor input.checklist-text.is-ticked {
+  color: var(--tp-text-secondary);
+}
+
+.note-modal .editor .checklist-item button.icon-button {
+  flex: none;
+  width: 28px;
+  height: 28px;
+  padding: 5px;
+  opacity: 0;
+}
+
+.note-modal .editor .checklist-item button.icon-button .icon {
+  width: 18px;
+  height: 18px;
+}
+
+.note-modal .editor .checklist-item:hover button.icon-button,
+.note-modal .editor .checklist-item:focus-within button.icon-button {
+  opacity: 1;
+}
+
+.note-modal .editor .checklist-item:hover button.icon-button:disabled,
+.note-modal .editor .checklist-item:focus-within button.icon-button:disabled {
+  opacity: 0.38;
+}
+
+.note-modal .editor button.checklist-add.icon-button {
+  /* Lines the + up over the 18px checkboxes. */
+  margin-left: 1px;
+}
+
+.note-modal .editor .editor-other-draft {
+  margin: 0 16px 12px;
+}
+
 .saving-dot {
   position: absolute;
   top: 0.85rem;

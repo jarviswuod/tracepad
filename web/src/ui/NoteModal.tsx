@@ -1,6 +1,5 @@
 import { createContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { noteSurface } from '../features/labels/colors'
-import { IconButton } from './icons'
 import './note-modal.css'
 import { useTheme } from './theme'
 
@@ -162,7 +161,13 @@ export function NoteModal({
       >
         <div
           ref={panelRef}
-          className={size === 'labels' ? 'note-modal note-modal-labels' : 'note-modal'}
+          className={[
+            'note-modal',
+            size === 'labels' ? 'note-modal-labels' : null,
+            color == null ? 'note-modal-default' : null,
+          ]
+            .filter(Boolean)
+            .join(' ')}
           role="dialog"
           aria-modal="true"
           aria-label={label}
@@ -176,13 +181,9 @@ export function NoteModal({
           {fixedBars ? <div className="editor-actions" ref={actionsHost} /> : null}
           <div className="note-modal-actions">
             {toolbar}
-            {closeText === 'Close' ? (
-              <IconButton className="note-modal-close" label="Close" icon="close" onClick={onClose} />
-            ) : (
-              <button type="button" className="note-modal-close" onClick={onClose}>
-                {closeText}
-              </button>
-            )}
+            <button type="button" className="note-modal-close" onClick={onClose}>
+              {closeText}
+            </button>
           </div>
         </div>
       </div>
