@@ -1,4 +1,4 @@
-import { Fragment, useCallback, useEffect, useState } from "react";
+import { Fragment, useCallback, useEffect, useRef, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { openTracepadDb, type TracepadDatabase } from "../data/db";
 import { startupLocalCleanup } from "../data/notes";
@@ -16,10 +16,12 @@ import {
 } from "../features/board/viewPath";
 import { ReminderRuntime } from "../features/reminders/ReminderRuntime";
 import { SearchControls } from "../features/search/SearchControls";
+import { readSearchQuery } from "../features/search/searchUrl";
 import { reloadForUpdate, watchAppShell } from "../sw/register";
 import { ServiceWorkerUpdate } from "../sw/UpdatePrompt";
 import type { UpdateRegistration } from "../sw/updates";
-import { Icon } from "../ui/icons";
+import { useScreenWidth } from "../ui/breakpoints";
+import { Icon, IconButton } from "../ui/icons";
 import { LogoMark, LogoWordmark } from "../ui/Logo";
 import { RefreshButton } from "../ui/RefreshButton";
 import { SettingsMenu } from "../ui/SettingsMenu";
@@ -27,6 +29,7 @@ import { SyncStatus } from "../ui/SyncStatus";
 import { SyncProvider } from "../sync/SyncProvider";
 import { SideNamesProvider, useSideNames } from "../ui/sideNames";
 import { AppRoutes } from "./AppRoutes";
+import { HeaderMoreMenu } from "./HeaderMoreMenu";
 import "./app.css";
 
 /** True once the page has scrolled, so the bar can lift with a shadow. */
@@ -44,17 +47,63 @@ function usePageScrolled(): boolean {
 /**
  * Keep's top bar: the menu button, the logo on Notes or the open view's name, the search box,
  * then the round buttons. Refresh, Sort and the layout toggle show only where the board shows.
+ * Under 600px (task 37.11) the box becomes a Search icon that opens a search row over the bar,
+ * and Sort, layout and Theme move into More options.
  */
 export function AppHeader({ db = null }: { db?: TracepadDatabase | null }) {
-  const { pathname } = useLocation();
-  const { open, toggle } = useSideNames();
+  const { pathname, search } = useLocation();
+  const { open, toggle, menuButtonRef } = useSideNames();
   const board = useBoardSettings();
   const scrolled = usePageScrolled();
+  const narrow = useScreenWidth() === "narrow";
   const title = barTitle(pathname);
   const onBoard = viewFromPath(pathname, []) != null;
+  const urlText = readSearchQuery(search).text;
+  // Search words in the address (a reload, a shared link, or a wider screen's search) open the row with them.
+  const [searchOpen, setSearchOpen] = useState(urlText !== "");
+  const [seenNarrow, setSeenNarrow] = useState(narrow);
+  const [seenUrlText, setSeenUrlText] = useState(urlText);
+  const refocusSearch = useRef(false);
+  const searchButtonRef = useRef<HTMLButtonElement>(null);
+  if (seenNarrow !== narrow) {
+    setSeenNarrow(narrow);
+    setSearchOpen(urlText !== "");
+  }
+  if (seenUrlText !== urlText) {
+    setSeenUrlText(urlText);
+    if (urlText !== "") setSearchOpen(true);
+  }
+  const searching = narrow && searchOpen;
+  useEffect(() => {
+    if (searching || !refocusSearch.current) return;
+    refocusSearch.current = false;
+    searchButtonRef.current?.focus();
+  }, [searching]);
+  const className = [
+    "top-bar",
+    scrolled ? "is-scrolled" : null,
+    narrow ? "is-narrow" : null,
+    searching ? "is-searching" : null,
+  ]
+    .filter(Boolean)
+    .join(" ");
+  if (searching) {
+    return (
+      <header className={className}>
+        <SearchControls
+          variant="row"
+          onClose={() => {
+            refocusSearch.current = true;
+            setSearchOpen(false);
+          }}
+        />
+      </header>
+    );
+  }
   return (
-    <header className={scrolled ? "top-bar is-scrolled" : "top-bar"}>
+    <header className={className}>
       <button
+        ref={menuButtonRef}
         type="button"
         className="main-menu"
         aria-label="Main menu"
@@ -67,23 +116,46 @@ export function AppHeader({ db = null }: { db?: TracepadDatabase | null }) {
       <h1>
         {showsBrandMark(pathname) ? (
           <Link to="/home" className="brand-link" aria-label="Tracepad">
-            <LogoMark size={40} />
-            <LogoWordmark height={22} />
+            {narrow ? (
+              <LogoMark size={32} />
+            ) : (
+              <>
+                <LogoMark size={40} />
+                <LogoWordmark height={22} />
+              </>
+            )}
           </Link>
         ) : (
           <span className="top-bar-title">{title}</span>
         )}
       </h1>
-      <SearchControls />
-      <SyncStatus />
-      {onBoard ? <RefreshButton /> : null}
-      {onBoard && board ? (
+      {narrow ? (
         <>
-          <SortMenu sort={board.sort} onSort={board.onSort} />
-          <LayoutButton layout={board.layout} onLayout={board.onLayout} />
+          <IconButton
+            ref={searchButtonRef}
+            className="header-button search-open-button"
+            label="Search"
+            icon="search"
+            onClick={() => setSearchOpen(true)}
+          />
+          <SyncStatus iconOnly />
+          {onBoard ? <RefreshButton /> : null}
+          <HeaderMoreMenu board={onBoard ? board : null} />
         </>
-      ) : null}
-      <SettingsMenu />
+      ) : (
+        <>
+          <SearchControls />
+          <SyncStatus />
+          {onBoard ? <RefreshButton /> : null}
+          {onBoard && board ? (
+            <>
+              <SortMenu sort={board.sort} onSort={board.onSort} />
+              <LayoutButton layout={board.layout} onLayout={board.onLayout} />
+            </>
+          ) : null}
+          <SettingsMenu />
+        </>
+      )}
       <AccountMenu db={db} />
     </header>
   );

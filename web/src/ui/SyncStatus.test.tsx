@@ -108,6 +108,20 @@ describe("sync status", () => {
     ).toHaveTextContent("Can't reach server");
   });
 
+  it("drops the words when icon-only (task 37.11), keeping the label as its name", () => {
+    render(
+      <SyncProvider db={db}>
+        <SyncStatus iconOnly />
+      </SyncProvider>,
+    );
+    show({ waiting: 3 });
+    const status = screen.getByRole("status", { name: "3 waiting" });
+    expect(status).toHaveTextContent("");
+    expect(status).toHaveAttribute("title", "3 waiting");
+    expect(status.querySelector("svg")).not.toBeNull();
+    show({ waiting: 0, unreachable: true });
+    expect(screen.getByRole("status", { name: "Can't reach server" })).toHaveTextContent("");
+  });
   it("shows nothing for a guest, and starts no sync", () => {
     auth.status = "guest";
     mount();

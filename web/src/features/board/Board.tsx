@@ -4,6 +4,7 @@ import {
   useState,
   useRef,
   type CSSProperties,
+  type KeyboardEvent as ReactKeyboardEvent,
   type ReactNode,
 } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
@@ -16,7 +17,10 @@ import type {
 import { groupBoardByDay, type DayGroup } from "../../domain/boardDays";
 import type { Label, Uuid } from "../../domain/types";
 import { displayedBody } from "../../domain/versioning";
+import { useScreenWidth } from "../../ui/breakpoints";
 import { Icon, IconButton, type IconName } from "../../ui/icons";
+import { LogoMark, LogoWordmark } from "../../ui/Logo";
+import { focusables, lockPageScroll } from "../../ui/NoteModal";
 import { SideLink } from "../../ui/SideLink";
 import { SidePeekProvider, useSideNames } from "../../ui/sideNames";
 import { useTheme, type Theme } from "../../ui/theme";
@@ -281,10 +285,13 @@ export function BoardShell({
 }) {
   const navigate = useNavigate();
   const { pathname } = useLocation();
-  const { open } = useSideNames();
+  const { open, closeDrawer, menuButtonRef } = useSideNames();
+  const narrow = useScreenWidth() === "narrow";
+  const drawerOpen = narrow && open;
+  const navRef = useRef<HTMLElement>(null);
   const [peek, setPeek] = useState(false);
   const peekTimer = useRef<number | null>(null);
-  const peeking = !open && peek;
+  const peeking = !open && !narrow && peek;
   const view = viewFromPath(pathname, labels);
   const currentLabelId =
     view?.kind === "label"
@@ -303,8 +310,54 @@ export function BoardShell({
     if (open) endPeek();
   }, [open]);
   useEffect(() => clearPeekTimer, []);
+  // The narrow screen's drawer (task 37.11): focus moves in, the page stays put, Esc closes it,
+  // and focus goes back to the menu button once it closes.
+  useEffect(() => {
+    if (!drawerOpen) return;
+    const nav = navRef.current;
+    const unlock = lockPageScroll();
+    const start =
+      nav?.querySelector<HTMLElement>('[aria-current="page"]') ??
+      (nav ? focusables(nav)[0] : undefined);
+    start?.focus();
+    function onKey(event: KeyboardEvent) {
+      if (event.key !== "Escape") return;
+      const target = event.target;
+      // A dialog opened from the drawer (Edit labels) handles its own Esc.
+      if (target !== document.body && !(target instanceof Node && nav?.contains(target)))
+        return;
+      event.preventDefault();
+      closeDrawer();
+    }
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("keydown", onKey);
+      unlock();
+      const active = document.activeElement;
+      if (active == null || active === document.body || nav?.contains(active))
+        menuButtonRef.current?.focus();
+    };
+  }, [drawerOpen, closeDrawer, menuButtonRef]);
+  /** Tab stays inside the open drawer. */
+  function trapTab(event: ReactKeyboardEvent<HTMLElement>) {
+    const nav = navRef.current;
+    if (!drawerOpen || event.key !== "Tab" || !nav) return;
+    if (!(event.target instanceof Node) || !nav.contains(event.target)) return;
+    const items = focusables(nav);
+    if (items.length === 0) return;
+    const first = items[0];
+    const last = items[items.length - 1];
+    if (event.shiftKey && document.activeElement === first) {
+      event.preventDefault();
+      last.focus();
+    } else if (!event.shiftKey && document.activeElement === last) {
+      event.preventDefault();
+      first.focus();
+    }
+  }
   function openPath(path: string) {
     endPeek();
+    closeDrawer();
     if (pathsMatch(pathname, path)) return;
     navigate(path);
   }
@@ -317,17 +370,27 @@ export function BoardShell({
   return (
     <div className="notes-home">
       <div className="board-shell">
+        {drawerOpen ? (
+          <div className="side-scrim" data-testid="side-scrim" aria-hidden="true" onClick={closeDrawer} />
+        ) : null}
         <nav
+          ref={navRef}
           className={
-            open
-              ? "side-list"
-              : peeking
-                ? "side-list is-collapsed is-peeking"
-                : "side-list is-collapsed"
+            narrow
+              ? drawerOpen
+                ? "side-list is-drawer is-open"
+                : "side-list is-drawer"
+              : open
+                ? "side-list"
+                : peeking
+                  ? "side-list is-collapsed is-peeking"
+                  : "side-list is-collapsed"
           }
           aria-label="Views"
+          inert={narrow && !drawerOpen}
+          onKeyDown={trapTab}
           onMouseEnter={() => {
-            if (open) return;
+            if (open || narrow) return;
             clearPeekTimer();
             peekTimer.current = window.setTimeout(() => {
               peekTimer.current = null;
@@ -336,7 +399,7 @@ export function BoardShell({
           }}
           onMouseLeave={endPeek}
           onFocus={() => {
-            if (!open) setPeek(true);
+            if (!open && !narrow) setPeek(true);
           }}
           onBlur={(event) => {
             const next = event.relatedTarget;
@@ -344,7 +407,14 @@ export function BoardShell({
               endPeek();
           }}
         >
-          <SidePeekProvider peeking={peeking}>
+          {narrow ? (
+            <div className="side-drawer-logo" role="img" aria-label="Tracepad">
+              <LogoMark size={40} />
+              <LogoWordmark height={22} />
+            </div>
+          ) : null}
+          {/* The drawer's rows always carry their names, also while it slides shut. */}
+          <SidePeekProvider peeking={peeking || narrow}>
             <ul className="side-links">
               <li>
                 <SideLink

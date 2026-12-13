@@ -546,19 +546,55 @@
   text-overflow: ellipsis;
 }
 
-@media (max-width: 720px) {
-  .board-shell {
-    flex-direction: column;
+/*
+ * Narrow, under 600px (task 37.11; the numbers live in src/ui/breakpoints.ts): the side list
+ * leaves the page and the menu button slides it in as a drawer over a scrim.
+ */
+@media (max-width: 599.98px) {
+  .side-list.is-drawer {
+    position: fixed;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    z-index: 21;
+    width: min(280px, 85vw);
+    margin: 0;
+    overflow-y: auto;
+    background: var(--tp-surface-raised);
+    box-shadow: var(--tp-shadow-2);
+    visibility: hidden;
+    transform: translateX(-100%);
+    transition:
+      transform 200ms ease,
+      visibility 0s linear 200ms;
   }
 
-  .side-list {
-    position: static;
-    width: 100%;
+  .side-list.is-drawer.is-open {
+    visibility: visible;
+    transform: none;
+    transition: transform 200ms ease;
   }
 
-  .side-list.is-collapsed {
-    width: 4.5rem;
-    align-self: flex-start;
+  .side-scrim {
+    position: fixed;
+    inset: 0;
+    z-index: 20;
+    background: var(--tp-scrim);
+  }
+
+  .side-drawer-logo {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 16px 24px;
+    color: var(--tp-text);
+  }
+}
+
+@media (max-width: 599.98px) and (prefers-reduced-motion: reduce) {
+  .side-list.is-drawer,
+  .side-list.is-drawer.is-open {
+    transition: none;
   }
 }
 

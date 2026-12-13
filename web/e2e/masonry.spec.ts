@@ -6,6 +6,8 @@ test.use({ viewport: { width: 900, height: 1000 } })
 test('grid packs by height, drag order survives reload, and list stays one column', async ({ page }) => {
   test.setTimeout(90_000)
   await page.goto('/')
+  // 900px is medium (task 37.11), where the side list starts on the rail. Opening it keeps two columns.
+  await page.getByRole('button', { name: 'Main menu', exact: true }).click()
 
   const longBody = 'Alpha long note. '.repeat(30).trim()
   await createNote(page, 'Long', longBody)

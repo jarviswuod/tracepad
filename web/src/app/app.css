@@ -9,6 +9,10 @@
   box-sizing: border-box;
   height: 64px;
   padding: 8px;
+  /* Task 37.11: clear a phone's notch and rounded corners. Browsers without env() keep the 8px above. */
+  height: calc(64px + env(safe-area-inset-top, 0px));
+  padding: calc(8px + env(safe-area-inset-top, 0px)) calc(8px + env(safe-area-inset-right, 0px)) 8px
+    calc(8px + env(safe-area-inset-left, 0px));
   border-bottom: 1px solid var(--tp-border);
   background: var(--tp-bg);
 }
@@ -100,4 +104,61 @@
 
 .top-bar button.header-button:hover:not(:disabled) {
   background: var(--tp-hover);
+}
+
+/*
+ * Task 37.11's widths. The numbers live in src/ui/breakpoints.ts; keep these queries in step.
+ * Medium, 600px to 1023px: the h1 fits its content, a page name stops at 160px,
+ * and the search box keeps 200px.
+ */
+@media (min-width: 600px) and (max-width: 1023.98px) {
+  .top-bar h1 {
+    width: auto;
+  }
+  .top-bar-title {
+    max-width: 160px;
+  }
+  .top-bar .search-box {
+    min-width: 200px;
+  }
+}
+
+/* Narrow, under 600px (src/ui/breakpoints.ts): a 56px bar padded 4px, icons only. */
+@media (max-width: 599.98px) {
+  .top-bar {
+    gap: 0;
+    height: calc(56px + env(safe-area-inset-top, 0px));
+    padding: calc(4px + env(safe-area-inset-top, 0px)) calc(4px + env(safe-area-inset-right, 0px)) 4px
+      calc(4px + env(safe-area-inset-left, 0px));
+  }
+  .main-menu {
+    margin: 0;
+  }
+  .top-bar h1 {
+    flex: 1 1 auto;
+    width: auto;
+    font-size: 1.125rem;
+    font-weight: 400;
+  }
+  .top-bar .sync-status {
+    padding: 0 4px;
+  }
+}
+
+/* The search row replaces the bar's contents; the archived switch sits in a row under it. */
+.top-bar.is-searching {
+  flex-direction: column;
+  align-items: stretch;
+  height: auto;
+  padding: 0;
+  gap: 0;
+}
+.top-bar.is-searching .search-row.is-open {
+  flex: none;
+  box-sizing: border-box;
+  height: calc(56px + env(safe-area-inset-top, 0px));
+  margin: 0;
+  padding: calc(4px + env(safe-area-inset-top, 0px)) calc(4px + env(safe-area-inset-right, 0px)) 4px
+    calc(4px + env(safe-area-inset-left, 0px));
+  gap: 0;
 }

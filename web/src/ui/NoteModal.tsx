@@ -43,7 +43,7 @@ type NoteModalProps = {
   children: ReactNode
 }
 
-function focusables(root: HTMLElement): HTMLElement[] {
+export function focusables(root: HTMLElement): HTMLElement[] {
   return Array.from(root.querySelectorAll<HTMLElement>(FOCUSABLE)).filter((element) => {
     const style = getComputedStyle(element)
     return style.display !== 'none' && style.visibility !== 'hidden'
@@ -51,7 +51,7 @@ function focusables(root: HTMLElement): HTMLElement[] {
 }
 
 /** Stops the page from scrolling without letting it move when the scrollbar goes away. */
-function lockPageScroll(): () => void {
+export function lockPageScroll(): () => void {
   const root = document.documentElement
   const body = document.body
   const gap = window.innerWidth - root.clientWidth

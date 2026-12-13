@@ -3,7 +3,7 @@ import { Icon, IconButton } from "./icons";
 import { getThemeChoice, setThemeChoice, type ThemeChoice } from "./theme";
 import "./settings-menu.css";
 
-const THEME_ITEMS: { choice: ThemeChoice; name: string }[] = [
+export const THEME_ITEMS: { choice: ThemeChoice; name: string }[] = [
   { choice: "system", name: "System default" },
   { choice: "light", name: "Light" },
   { choice: "dark", name: "Dark" },

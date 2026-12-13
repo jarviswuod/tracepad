@@ -28,12 +28,15 @@ function Glyph({ kind }: { kind: Status["kind"] }) {
   );
 }
 
-/** A small cloud in the top bar. Hidden for a guest, who has no sync. */
-export function SyncStatus() {
+/**
+ * A small cloud in the top bar. Hidden for a guest, who has no sync.
+ * `iconOnly` drops the words on a narrow screen (task 37.11); the label stays the accessible name.
+ */
+export function SyncStatus({ iconOnly = false }: { iconOnly?: boolean } = {}) {
   const status = useSyncStatus();
   if (status == null) return null;
   const label = syncLabel(status);
-  const showText = status.kind === "waiting" || status.kind === "unreachable";
+  const showText = !iconOnly && (status.kind === "waiting" || status.kind === "unreachable");
   return (
     <span
       className={`sync-status sync-status-${status.kind}`}

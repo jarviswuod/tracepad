@@ -4,7 +4,7 @@ import { Icon, IconButton } from "../../ui/icons";
 import type { BoardLayout } from "./Board";
 import "../../ui/settings-menu.css";
 
-const SORT_ITEMS: { sort: BoardSort; name: string }[] = [
+export const SORT_ITEMS: { sort: BoardSort; name: string }[] = [
   { sort: "edited", name: "Recently edited" },
   { sort: "created", name: "Newest created" },
   { sort: "custom", name: "Custom" },
