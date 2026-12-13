@@ -22,3 +22,17 @@ export function useSideNames(): SideNames {
   if (value) return value
   return { open: true, toggle: () => {} }
 }
+
+const SidePeekContext = createContext(false)
+
+/** Marks the side list as peeking: the rail is closed but slid out with its names (task 37.7). */
+export function SidePeekProvider({ peeking, children }: { peeking: boolean; children: ReactNode }) {
+  return <SidePeekContext.Provider value={peeking}>{children}</SidePeekContext.Provider>
+}
+
+/** True when side-list names show: the list is open, or the closed rail is peeking. */
+export function useSideNamesShown(): boolean {
+  const { open } = useSideNames()
+  const peeking = useContext(SidePeekContext)
+  return open || peeking
+}

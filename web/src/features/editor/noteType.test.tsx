@@ -231,7 +231,8 @@ describe('note type and focus', () => {
 
     const notes = within(screen.getByRole('navigation', { name: 'Views' })).getByRole('button', { name: 'Notes' })
     notes.focus()
-    expectFontRem(notes, 1)
+    // Task 37.7: side rows are 0.875rem, as in Keep.
+    expectFontRem(notes, 0.875)
     expect(getComputedStyle(notes).outlineStyle).not.toBe('none')
 
     fireEvent.click(screen.getByRole('button', { name: 'Edit labels' }))

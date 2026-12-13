@@ -59,6 +59,68 @@ test('the top bar names the open menu, and Main menu hides the side names', asyn
   await expectYellow(label)
 })
 
+test('the rail keeps the icons in place, and hovering it peeks over the board', async ({ page }) => {
+  await page.goto('/')
+  const nav = page.getByRole('navigation', { name: 'Views' })
+  const notes = nav.getByRole('button', { name: 'Notes', exact: true })
+  const archive = nav.getByRole('button', { name: 'Archive', exact: true })
+  const menu = page.getByRole('button', { name: 'Main menu', exact: true })
+  const column = page.locator('.board-column')
+  await expect(notes).toHaveAttribute('aria-current', 'page')
+
+  const navBox = (await nav.boundingBox())!
+  expect(navBox.x).toBe(0)
+  expect(navBox.width).toBe(280)
+  const notesBox = (await notes.boundingBox())!
+  expect(notesBox.x).toBe(0)
+  expect(notesBox.height).toBe(48)
+  expect(await iconCenterX(notes)).toBe(36)
+  expect((await column.boundingBox())!.x).toBe(280 + 16)
+
+  await menu.click()
+  await expect(nav).toHaveClass(/is-collapsed/)
+  await expect(menu).toHaveAttribute('aria-expanded', 'false')
+  await expect.poll(async () => (await nav.boundingBox())!.width).toBe(80)
+  expect(await iconCenterX(notes)).toBe(36)
+  const circle = (await notes.boundingBox())!
+  expect(circle.x).toBe(12)
+  expect(circle.width).toBe(48)
+  expect(circle.height).toBe(48)
+  await expect(notes).not.toContainText('Notes')
+  const columnX = (await column.boundingBox())!.x
+  expect(columnX).toBe(80 + 16)
+
+  await page.mouse.move(36, (await archive.boundingBox())!.y + 24)
+  await expect(nav).toHaveClass(/is-peeking/)
+  await expect(archive).toContainText('Archive')
+  const list = nav.locator('.side-links')
+  await expect.poll(async () => (await list.boundingBox())!.width).toBe(280)
+  expect((await nav.boundingBox())!.width).toBe(80)
+  expect((await column.boundingBox())!.x).toBe(columnX)
+  await expect(menu).toHaveAttribute('aria-expanded', 'false')
+
+  await archive.click()
+  await expect(page.getByRole('heading', { level: 1 })).toHaveAccessibleName('Archive')
+  await expect(nav).not.toHaveClass(/is-peeking/)
+  await expect(archive).toHaveAttribute('aria-current', 'page')
+  await expect(archive).not.toContainText('Archive')
+  await expect.poll(async () => (await list.boundingBox())!.width).toBe(80)
+  await expectYellow(archive)
+
+  await page.mouse.move(600, 400)
+  await nav.getByRole('button', { name: 'Reminders', exact: true }).focus()
+  await expect(nav).toHaveClass(/is-peeking/)
+  await page.keyboard.press('Shift+Tab')
+  await page.keyboard.press('Shift+Tab')
+  await expect(nav).not.toHaveClass(/is-peeking/)
+  await expect(menu).toHaveAttribute('aria-expanded', 'false')
+})
+
+async function iconCenterX(row: Locator): Promise<number> {
+  const box = (await row.locator('svg').boundingBox())!
+  return box.x + box.width / 2
+}
+
 async function expectYellow(locator: Locator) {
   await expect
     .poll(async () => locator.evaluate((el) => getComputedStyle(el).backgroundColor))

@@ -83,6 +83,8 @@
 }
 
 body {
+  /* No browser margin, so the side list touches the page edge (task 37.7). */
+  margin: 0;
   background: var(--tp-bg);
   color: var(--tp-text);
 }

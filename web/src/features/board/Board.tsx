@@ -18,11 +18,14 @@ import type { Label, Uuid } from "../../domain/types";
 import { displayedBody } from "../../domain/versioning";
 import { IconButton } from "../../ui/icons";
 import { SideLink } from "../../ui/SideLink";
-import { useSideNames } from "../../ui/sideNames";
+import { SidePeekProvider, useSideNames } from "../../ui/sideNames";
 import { useTheme, type Theme } from "../../ui/theme";
 import { noteSurface } from "../labels/colors";
 import { LabelSection } from "../labels/LabelSection";
 import { NotePack } from "./NotePack";
+
+/** How long the pointer rests on the closed rail before it peeks, as in Keep. */
+export const SIDE_PEEK_DELAY_MS = 150;
 import {
   noteCardButton,
   noteIdFromCard,
@@ -247,13 +250,29 @@ export function BoardShell({
   const navigate = useNavigate();
   const { pathname } = useLocation();
   const { open } = useSideNames();
+  const [peek, setPeek] = useState(false);
+  const peekTimer = useRef<number | null>(null);
+  const peeking = !open && peek;
   const view = viewFromPath(pathname, labels);
   const currentLabelId =
     view?.kind === "label"
       ? (labels.find((label) => label.id === view.labelId)?.id ?? null)
       : null;
 
+  function clearPeekTimer() {
+    if (peekTimer.current != null) window.clearTimeout(peekTimer.current);
+    peekTimer.current = null;
+  }
+  function endPeek() {
+    clearPeekTimer();
+    setPeek(false);
+  }
+  useEffect(() => {
+    if (open) endPeek();
+  }, [open]);
+  useEffect(() => clearPeekTimer, []);
   function openPath(path: string) {
+    endPeek();
     if (pathsMatch(pathname, path)) return;
     navigate(path);
   }
@@ -267,53 +286,78 @@ export function BoardShell({
     <div className="notes-home">
       <div className="board-shell">
         <nav
-          className={open ? "side-list" : "side-list is-collapsed"}
+          className={
+            open
+              ? "side-list"
+              : peeking
+                ? "side-list is-collapsed is-peeking"
+                : "side-list is-collapsed"
+          }
           aria-label="Views"
+          onMouseEnter={() => {
+            if (open) return;
+            clearPeekTimer();
+            peekTimer.current = window.setTimeout(() => {
+              peekTimer.current = null;
+              setPeek(true);
+            }, SIDE_PEEK_DELAY_MS);
+          }}
+          onMouseLeave={endPeek}
+          onFocus={() => {
+            if (!open) setPeek(true);
+          }}
+          onBlur={(event) => {
+            const next = event.relatedTarget;
+            if (!(next instanceof Node) || !event.currentTarget.contains(next))
+              endPeek();
+          }}
         >
-          <ul className="side-links">
-            <li>
-              <SideLink
-                current={view?.kind === "notes"}
-                label="Notes"
-                icon="notes"
-                onClick={() => openPath("/home")}
-              />
-            </li>
-            <li>
-              <SideLink
-                current={view?.kind === "reminders"}
-                label="Reminders"
-                icon="remind"
-                onClick={() => openPath("/reminders")}
-              />
-            </li>
-            <li>
-              <LabelSection
-                labels={labels}
-                currentLabelId={currentLabelId}
-                onOpen={openLabel}
-                onCreate={onCreateLabel}
-                onRename={onRenameLabel}
-                onDelete={onDeleteLabel}
-              />
-            </li>
-            <li>
-              <SideLink
-                current={view?.kind === "archive"}
-                label="Archive"
-                icon="archive"
-                onClick={() => openPath("/archive")}
-              />
-            </li>
-            <li>
-              <SideLink
-                current={view?.kind === "trash"}
-                label="Trash"
-                icon="delete"
-                onClick={() => openPath("/trash")}
-              />
-            </li>
-          </ul>
+          <SidePeekProvider peeking={peeking}>
+            <ul className="side-links">
+              <li>
+                <SideLink
+                  current={view?.kind === "notes"}
+                  label="Notes"
+                  icon="notes"
+                  onClick={() => openPath("/home")}
+                />
+              </li>
+              <li>
+                <SideLink
+                  current={view?.kind === "reminders"}
+                  label="Reminders"
+                  icon="remind"
+                  onClick={() => openPath("/reminders")}
+                />
+              </li>
+              <li>
+                <LabelSection
+                  labels={labels}
+                  currentLabelId={currentLabelId}
+                  onOpen={openLabel}
+                  onCreate={onCreateLabel}
+                  onRename={onRenameLabel}
+                  onDelete={onDeleteLabel}
+                />
+              </li>
+              <li>
+                <SideLink
+                  current={view?.kind === "archive"}
+                  label="Archive"
+                  icon="archive"
+                  onClick={() => openPath("/archive")}
+                />
+              </li>
+              <li>
+                <SideLink
+                  current={view?.kind === "trash"}
+                  label="Trash"
+                  icon="delete"
+                  onClick={() => openPath("/trash")}
+                />
+              </li>
+            </ul>
+          </SidePeekProvider>
         </nav>
         <div className="board-column">{children}</div>
       </div>

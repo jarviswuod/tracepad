@@ -1,7 +1,7 @@
 import { Icon, type IconName } from './icons'
-import { useSideNames } from './sideNames'
+import { useSideNamesShown } from './sideNames'
 
-/** A side-list row: icon plus the name, or the icon alone when the menu is collapsed. */
+/** A side-list row: icon plus the name, or the icon alone when the menu is collapsed and not peeking. */
 export function SideLink({
   label,
   icon,
@@ -13,7 +13,7 @@ export function SideLink({
   current?: boolean
   onClick: () => void
 }) {
-  const { open } = useSideNames()
+  const shown = useSideNamesShown()
   return (
     <button
       type="button"
@@ -24,7 +24,7 @@ export function SideLink({
       onClick={onClick}
     >
       <Icon name={icon} />
-      {open ? <span className="side-link-name">{label}</span> : null}
+      {shown ? <span className="side-link-name">{label}</span> : null}
     </button>
   )
 }

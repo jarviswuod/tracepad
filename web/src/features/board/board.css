@@ -6,13 +6,16 @@
 
 .board-shell {
   display: flex;
-  gap: 1.5rem;
+  gap: 16px;
   align-items: flex-start;
 }
 
+/* Keep's side list (task 37.7): 280px open, an 80px rail closed. The icons sit 36px from the page edge in both. */
 .side-list {
-  width: 15rem;
+  width: 280px;
   flex: none;
+  /* Cancels .notes-home's left padding, so the rows touch the page edge. */
+  margin-left: -1rem;
   position: sticky;
   /* Below the 64px sticky top bar. */
   top: calc(64px + 0.5rem);
@@ -25,28 +28,9 @@
   padding: 0;
 }
 
-.side-list button {
-  display: block;
-  width: 100%;
+.side-links {
   box-sizing: border-box;
-  border: 0;
-  background: transparent;
-  border-radius: 0 1.5rem 1.5rem 0;
-  padding: 0.6rem 1rem;
-  text-align: left;
-  font: inherit;
-  color: inherit;
-  cursor: pointer;
-}
-
-.side-label-list button {
-  padding-left: 2rem;
-}
-
-.side-list button[aria-current="page"] {
-  background: var(--tp-accent-container);
-  color: var(--tp-on-accent-container);
-  font-weight: 500;
+  width: 100%;
 }
 
 .board-column {
@@ -150,26 +134,34 @@
 .side-list button.side-link {
   display: flex;
   align-items: center;
-  gap: 1.25rem;
+  gap: 32px;
+  box-sizing: border-box;
   width: 100%;
-  height: auto;
-  min-height: 3rem;
-  justify-content: flex-start;
-  border-radius: 0 1.5rem 1.5rem 0;
-  padding: 0.4rem 1.5rem 0.4rem 0.75rem;
+  height: 48px;
+  margin: 0;
+  padding: 0 12px 0 24px;
+  border: 0;
+  border-radius: 0 24px 24px 0;
+  background: transparent;
   color: var(--tp-text);
+  font: inherit;
+  font-size: 0.875rem;
   font-weight: 500;
+  letter-spacing: 0.01785em;
+  text-align: left;
+  cursor: pointer;
 }
 
-.side-list .side-label-list button.side-link {
-  padding-left: 0.75rem;
+.side-list button.side-link .icon {
+  color: var(--tp-icon);
 }
 
 .side-list button.side-link:hover:not([aria-current="page"]) {
   background: var(--tp-hover);
 }
 
-.side-list button.side-link[aria-current="page"] {
+.side-list button.side-link[aria-current="page"],
+.side-list button.side-link[aria-current="page"] .icon {
   background: var(--tp-accent-container);
   color: var(--tp-on-accent-container);
 }
@@ -181,19 +173,41 @@
   white-space: nowrap;
 }
 
+/* Closed: 48px circles, 12px from the page edge. */
 .side-list.is-collapsed {
-  width: 4.5rem;
+  width: 80px;
 }
 
-.side-list.is-collapsed button.side-link {
+.side-list.is-collapsed .side-links {
+  width: 80px;
+  overflow-x: hidden;
+  transition: width 200ms ease;
+}
+
+.side-list.is-collapsed:not(.is-peeking) button.side-link {
   justify-content: center;
-  width: 3rem;
-  height: 3rem;
-  min-height: 3rem;
-  margin: 0.125rem auto;
+  width: 48px;
+  margin-left: 12px;
   padding: 0;
   border-radius: 50%;
   gap: 0;
+}
+
+/* Peeking: the full list slides out over the board; the rail keeps its 80px in the layout. */
+.side-list.is-collapsed.is-peeking {
+  z-index: 5;
+}
+
+.side-list.is-collapsed.is-peeking .side-links {
+  width: 280px;
+  background: var(--tp-surface-raised);
+  box-shadow: var(--tp-shadow-2);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .side-list.is-collapsed .side-links {
+    transition: none;
+  }
 }
 
 .layout-toggle button.icon-button {

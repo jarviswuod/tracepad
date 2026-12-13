@@ -115,7 +115,8 @@ test('note title, body, and label chips keep their sizes in the create box and t
   await expectChipBox(cardChip)
 
   const notes = page.getByRole('navigation', { name: 'Views' }).getByRole('button', { name: 'Notes', exact: true })
-  expect(await fontRem(notes)).toBeCloseTo(1, 2)
+  // Task 37.7: side rows are 0.875rem, as in Keep.
+  expect(await fontRem(notes)).toBeCloseTo(0.875, 2)
 
   await page.getByRole('button', { name: 'Edit labels', exact: true }).click()
   const editing = page.getByRole('dialog', { name: 'Edit labels' })
