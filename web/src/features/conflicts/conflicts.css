@@ -1,14 +1,8 @@
 .conflict-hint {
   margin: 0;
   color: var(--tp-text-secondary);
-}
-
-.conflict-outgoing {
-  border-top: 3px solid var(--tp-diff-removed-text);
-}
-
-.conflict-incoming {
-  border-top: 3px solid var(--tp-diff-added-text);
+  font-size: 0.875rem;
+  line-height: 1.25rem;
 }
 
 .history .conflict-pick {

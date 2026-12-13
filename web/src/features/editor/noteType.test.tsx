@@ -180,7 +180,7 @@ describe('note type and focus', () => {
     expectLinePx(createBody, 20)
   })
 
-  it('drops the focus outline on note and label fields, and keeps the selected color ring', async () => {
+  it('drops the focus outline on note and label fields, and rings the selected color in amber', async () => {
     const db = await open()
     const row = note()
     await db.put('noteVersions', version(row))
@@ -217,10 +217,10 @@ describe('note type and focus', () => {
     await waitFor(() => expect(yellow).toHaveAttribute('aria-pressed', 'true'))
     yellow.focus()
     const swatch = getComputedStyle(yellow)
-    expect(swatch.outlineStyle).toBe('solid')
-    expect(swatch.outlineWidth).toBe('2px')
-    // --tp-primary in light: navy #080D18.
-    expect(swatch.outlineColor.replaceAll(' ', '')).toBe('rgb(8,13,24)')
+    // Task 37.10: a 2px --tp-accent border (#F5A524) marks the chosen color.
+    expect(swatch.borderTopStyle).toBe('solid')
+    expect(swatch.borderTopWidth).toBe('2px')
+    expect(swatch.borderTopColor.replaceAll(' ', '')).toBe('rgb(245,165,36)')
 
     const close = within(dialog).getByRole('button', { name: 'Close' })
     close.focus()

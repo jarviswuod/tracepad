@@ -1,26 +1,45 @@
+/* Task 37.10: Keep's snackbar, 24px from the bottom-left corner. */
 .snackbar {
   position: fixed;
-  left: 50%;
-  bottom: 1.5rem;
-  transform: translateX(-50%);
+  left: 24px;
+  bottom: 24px;
   display: flex;
   align-items: center;
-  gap: 1rem;
-  max-width: calc(100% - 2rem);
+  gap: 8px;
   box-sizing: border-box;
+  min-width: 344px;
+  max-width: 672px;
+  min-height: 48px;
+  padding: 6px 8px 6px 16px;
   background: var(--tp-snackbar-bg);
   color: var(--tp-snackbar-text);
   border-radius: 4px;
-  padding: 0.75rem 0.75rem 0.75rem 1rem;
+  box-shadow: var(--tp-shadow-2);
+  font-family: var(--tp-font);
+  font-size: 0.875rem;
+  line-height: 1.25rem;
   z-index: 20;
 }
 
+.snackbar > span {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
 .snackbar button {
+  flex: none;
+  box-sizing: border-box;
+  height: 36px;
+  margin: 0;
+  padding: 0 8px;
   border: 0;
+  border-radius: 4px;
   background: transparent;
   color: var(--tp-snackbar-action);
-  font: inherit;
-  font-weight: 600;
+  font-family: var(--tp-font);
+  font-size: 0.875rem;
+  font-weight: 500;
+  line-height: 1.25rem;
   cursor: pointer;
 }
 
@@ -34,37 +53,65 @@
   z-index: 30;
 }
 
+/* Task 37.10: Keep's confirm dialog. */
 .dialog {
-  width: min(100% - 2rem, 24rem);
+  width: min(420px, calc(100vw - 32px));
   box-sizing: border-box;
+  padding: 24px;
   background: var(--tp-surface-raised);
   color: var(--tp-text);
   border-radius: 8px;
-  padding: 1.25rem 1.5rem;
   box-shadow: var(--tp-shadow-2);
+  font-family: var(--tp-font);
+  text-align: left;
 }
 
 .dialog h2 {
-  margin: 0 0 0.5rem;
-  font-size: 1.15rem;
+  margin: 0;
+  color: var(--tp-text);
+  font-size: 1rem;
+  font-weight: 500;
+  line-height: 1.5rem;
 }
 
 .dialog p {
-  margin: 0 0 1.25rem;
+  margin: 12px 0 0;
+  color: var(--tp-text-secondary);
+  font-size: 0.875rem;
+  line-height: 1.25rem;
 }
 
 .dialog-actions {
   display: flex;
   justify-content: flex-end;
-  gap: 0.5rem;
+  gap: 8px;
+  margin-top: 24px;
 }
 
 .dialog-actions button {
+  box-sizing: border-box;
+  height: 36px;
+  margin: 0;
+  padding: 0 16px;
   border: 0;
+  border-radius: 4px;
   background: transparent;
-  color: var(--tp-primary);
-  font: inherit;
-  font-weight: 600;
+  color: var(--tp-text);
+  font-family: var(--tp-font);
+  font-size: 0.875rem;
+  font-weight: 500;
+  line-height: 1.25rem;
   cursor: pointer;
-  padding: 0.4rem 0.6rem;
+}
+
+.dialog-actions button:hover {
+  background: var(--tp-hover);
+}
+
+.dialog-actions button.dialog-confirm {
+  color: var(--tp-accent-text);
+}
+
+.dialog-actions button.dialog-confirm.is-danger {
+  color: var(--tp-error);
 }

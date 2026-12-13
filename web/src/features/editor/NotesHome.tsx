@@ -689,6 +689,7 @@ export function NotesHome({
           confirmLabel={
             pendingDelete.kind === "note" ? "Delete forever" : "Empty trash"
           }
+          danger
           onConfirm={() => void confirmPending()}
           onCancel={() => setPendingDelete(null)}
         />

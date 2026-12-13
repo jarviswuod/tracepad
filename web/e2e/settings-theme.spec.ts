@@ -114,7 +114,8 @@ test('the menu sits under the gear, aligned to its right edge, styled as approve
   const menuBox = (await menu.boundingBox())!
   expect(Math.abs(menuBox.x + menuBox.width - (gearBox.x + gearBox.width))).toBeLessThan(1)
   expect(menuBox.y).toBeGreaterThanOrEqual(gearBox.y + gearBox.height - 1)
-  expect(menuBox.width).toBeGreaterThanOrEqual(200)
+  // Task 37.10: every menu is at least 180px.
+  expect(menuBox.width).toBeGreaterThanOrEqual(180)
   await expect(menu).toHaveCSS('border-radius', '4px')
   await expect(menu).toHaveCSS('padding-top', '6px')
   await expect(menu).toHaveCSS('padding-bottom', '6px')
@@ -124,9 +125,10 @@ test('the menu sits under the gear, aligned to its right edge, styled as approve
   await expect(heading).toHaveCSS('font-weight', '500')
   await expect(heading).toHaveCSS('padding', '8px 16px 4px')
   const system = menu.getByRole('menuitemradio', { name: 'System default' })
-  await expect(system).toHaveCSS('height', '36px')
+  // Task 37.10: 32px items padded 5px 16px; the left keeps room for the check.
+  await expect(system).toHaveCSS('height', '32px')
   await expect(system).toHaveCSS('font-size', '14px')
-  await expect(system).toHaveCSS('padding', '0px 16px 0px 48px')
+  await expect(system).toHaveCSS('padding', '5px 16px 5px 48px')
   const check = system.locator('svg')
   await expect(check).toHaveCSS('width', '20px')
   const checkBox = (await check.boundingBox())!

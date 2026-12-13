@@ -183,10 +183,12 @@ export function ReminderControl({
       aria-label="Reminder"
       onSubmit={(event) => void save(event)}
     >
-      <label>
+      <p className="reminder-heading">Remind me</p>
+      <label className="reminder-label">
         Date and time
         <input
           ref={inputRef}
+          className="reminder-input"
           type="datetime-local"
           step={60}
           value={value}
@@ -202,12 +204,17 @@ export function ReminderControl({
           {error}
         </p>
       ) : null}
-      <button type="submit">Save</button>
-      {reminder ? (
-        <button type="button" onClick={() => void remove()}>
-          Remove reminder
+      {/* Save stays first in the tab order; the row draws it at the right. */}
+      <div className="reminder-actions">
+        <button type="submit" className="reminder-save">
+          Save
         </button>
-      ) : null}
+        {reminder ? (
+          <button type="button" className="reminder-remove" onClick={() => void remove()}>
+            Remove reminder
+          </button>
+        ) : null}
+      </div>
     </form>
   ) : null
 

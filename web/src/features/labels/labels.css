@@ -54,39 +54,101 @@
   right: 0;
 }
 
+/* Task 37.10: Keep's pop-up panel. Menus, the label picker and the color picker share it. */
 .note-more-panel {
   position: absolute;
   bottom: calc(100% + 4px);
   left: 0;
   z-index: 3;
-  min-width: 220px;
-  max-width: 280px;
   box-sizing: border-box;
   background: var(--tp-surface-raised);
   color: var(--tp-text);
-  border-radius: 8px;
+  border-radius: 4px;
   box-shadow: var(--tp-shadow-2);
-  padding: 0.25rem 0;
+  font-family: var(--tp-font);
+  font-size: 0.875rem;
+  font-weight: 400;
+  text-align: left;
+}
+
+.note-more-panel[role="menu"] {
+  min-width: 180px;
+  padding: 6px 0;
+}
+
+/* Items are words only, as in Keep. The selector outranks the toolbars' own button rules. */
+.note-more-panel button.note-menu-item {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 32px;
+  margin: 0;
+  padding: 5px 16px 5px 17px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--tp-text);
+  font-family: var(--tp-font);
+  font-size: 0.875rem;
+  font-weight: 400;
+  line-height: 1.25rem;
+  text-align: left;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.note-more-panel button.note-menu-item:hover,
+.note-more-panel button.note-menu-item:focus-visible {
+  background: var(--tp-hover);
+}
+
+/* "Label note". */
+.note-more-panel.note-label-panel {
+  width: 225px;
+  padding: 0 0 6px;
 }
 
 .note-panel-heading {
   margin: 0;
-  padding: 0.45rem 1rem 0.15rem;
-  font-size: 0.95rem;
+  padding: 12px 12px 0;
+  color: var(--tp-text);
+  font-size: 0.875rem;
+  font-weight: 500;
+  line-height: 1.25rem;
 }
 
-.note-label-field {
+.note-label-search {
+  display: flex;
+  align-items: center;
+  border-bottom: 1px solid var(--tp-border);
+}
+
+.note-label-search .icon {
+  width: 16px;
+  height: 16px;
+  margin-right: 12px;
+  color: var(--tp-icon);
+}
+
+.note-more-panel input.note-label-field {
   display: block;
-  width: calc(100% - 2rem);
-  margin: 0.25rem 1rem 0.45rem;
+  flex: 1 1 auto;
+  min-width: 0;
+  width: auto;
+  margin: 0;
   box-sizing: border-box;
   border: 0;
-  border-bottom: 1px solid var(--tp-border);
-  padding: 0.35rem 0;
-  font: inherit;
-  color: inherit;
+  padding: 8px 12px;
+  font-family: var(--tp-font);
+  font-size: 0.8125rem;
+  line-height: 1.125rem;
+  color: var(--tp-text);
   background: transparent;
   outline: none;
+}
+
+.note-label-field::placeholder {
+  color: var(--tp-text-secondary);
 }
 
 .note-label-scroll {
@@ -97,7 +159,7 @@
   overscroll-behavior: contain;
   scrollbar-width: thin;
   scrollbar-color: var(--tp-outline) transparent;
-  padding: 0.15rem 0;
+  padding: 4px 0 0;
 }
 
 .note-label-scroll::-webkit-scrollbar {
@@ -112,142 +174,228 @@
 .note-label-scroll label {
   display: flex;
   align-items: center;
-  gap: 0.5rem;
-  padding: 0.35rem 1rem;
+  box-sizing: border-box;
+  height: 32px;
+  gap: 12px;
+  padding: 0 12px;
+  font-size: 0.8125rem;
+  line-height: 1.125rem;
+  overflow-wrap: anywhere;
   cursor: pointer;
+}
+
+.note-label-scroll label:hover {
+  background: var(--tp-hover);
+}
+
+.note-label-scroll input[type="checkbox"] {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  cursor: pointer;
+}
+
+.note-more-panel button.note-create-label {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 32px;
+  margin: 4px 0 0;
+  padding: 7px 12px;
+  border: 0;
+  border-top: 1px solid var(--tp-border);
+  border-radius: 0;
+  background: transparent;
+  color: var(--tp-text);
+  font-family: var(--tp-font);
+  font-size: 0.8125rem;
+  font-weight: 400;
+  line-height: 1.125rem;
+  text-align: left;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.note-more-panel button.note-create-label:hover {
+  background: var(--tp-hover);
+}
+
+.note-create-label .icon {
+  width: 18px;
+  height: 18px;
+  color: var(--tp-icon);
+}
+
+/* The color picker: one row of 32px circles. */
+.note-more-panel.note-color-panel {
+  padding: 8px;
 }
 
 .color-choices {
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   align-items: center;
-  gap: 0.5rem 0.75rem;
+  gap: 4px;
 }
 
-.note-color-panel {
-  padding: 0.75rem 1rem;
-}
-
-.note-modal-actions .note-menu-item,
-.note-modal-actions .note-create-label {
-  display: block;
-  width: 100%;
-  margin: 0;
-  border: 0;
-  border-radius: 0;
-  background: transparent;
-  color: var(--tp-text);
-  font: inherit;
-  font-weight: 400;
-  text-align: left;
-  cursor: pointer;
-  padding: 0.5rem 1rem;
-}
-
-.note-modal-actions .note-menu-item:hover,
-.note-modal-actions .note-create-label:hover,
-.editor-actions .note-more-panel button:hover,
-.note-card-actions .note-more-panel button:hover {
-  background: var(--tp-hover);
-}
-
-.editor-actions .note-more-panel button,
-.note-card-actions .note-more-panel button {
-  display: block;
-  width: 100%;
-  margin: 0;
-  border: 0;
-  border-radius: 0;
-  background: transparent;
-  color: var(--tp-text);
-  font: inherit;
-  font-weight: 400;
-  text-align: left;
-  cursor: pointer;
-  padding: 0.5rem 1rem;
-}
-
-.note-more-panel[role="menu"] {
-  min-width: 0;
-}
-
-.editor-actions .note-more-panel button.note-menu-item.icon-button,
-.note-modal-actions button.note-menu-item.icon-button,
-.note-card-actions .note-more-panel button.note-menu-item.icon-button {
-  display: flex;
-  width: 100%;
-  height: auto;
-  min-height: 40px;
-  margin: 0;
-  border: 0;
-  border-radius: 0;
-  justify-content: center;
-  padding: 8px 12px;
-  background: transparent;
-  color: var(--tp-icon);
-  font-weight: 400;
-}
-
-button.edit-label-delete.icon-button {
-  width: 40px;
-  height: 40px;
-  padding: 8px;
-  color: var(--tp-icon);
-}
-
-.note-modal-actions .color-swatch {
-  width: 1.75rem;
-  height: 1.75rem;
-  padding: 0;
-  border: 1px solid var(--tp-border);
-  border-radius: 50%;
-  font-weight: 400;
-}
-
+.note-more-panel button.color-swatch,
 .color-swatch {
-  width: 1.75rem;
-  height: 1.75rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 32px;
+  height: 32px;
   box-sizing: border-box;
-  border-radius: 50%;
-  border: 1px solid var(--tp-border);
+  margin: 0;
   padding: 0;
+  border: 2px solid var(--tp-border);
+  border-radius: 50%;
+  color: var(--tp-text);
+  line-height: 0;
   cursor: pointer;
 }
 
-.color-swatch[aria-pressed="true"] {
-  outline: 2px solid var(--tp-primary);
-  outline-offset: 2px;
+.note-more-panel button.color-swatch:hover {
+  border-color: var(--tp-text);
+}
+
+.note-more-panel button.color-swatch[aria-pressed="true"] {
+  border-color: var(--tp-accent);
+}
+
+.color-swatch .icon {
+  width: 16px;
+  height: 16px;
+}
+
+/* The default swatch's no-color mark. */
+.color-swatch[aria-pressed="false"] .icon {
+  color: var(--tp-icon);
+}
+
+/* Edit labels (task 12.2), restyled in task 37.10. */
+.edit-labels-title {
+  flex: none;
+  margin: 0;
+  padding: 16px 16px 8px;
+  color: var(--tp-text);
+  font-size: 1rem;
+  font-weight: 500;
+  line-height: 1.5rem;
+}
+
+.edit-labels-create,
+.edit-label-row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  box-sizing: border-box;
+  height: 44px;
+  gap: 8px;
+  padding: 0 8px;
 }
 
 .edit-labels-create {
-  display: flex;
   flex: none;
-  align-items: center;
-  gap: 0.35rem;
-  padding: 1rem 0.75rem 0.75rem 1rem;
 }
 
-.edit-labels-create input {
-  flex: 1;
-  min-width: 0;
+/* Every icon is 18px in a 32px circle. */
+.edit-label-lead,
+.edit-label-trail,
+.note-modal-labels button.icon-button {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
   box-sizing: border-box;
+  width: 32px;
+  height: 32px;
+  margin: 0;
+  padding: 0;
   border: 0;
-  border-bottom: 1px solid var(--tp-border);
-  padding: 0.4rem 0;
-  font: inherit;
-  color: inherit;
+  border-radius: 50%;
   background: transparent;
+  color: var(--tp-icon);
+  line-height: 0;
+}
+
+.edit-label-lead .icon,
+.edit-label-trail .icon,
+.note-modal-labels button.icon-button .icon {
+  width: 18px;
+  height: 18px;
+}
+
+.note-modal-labels button.icon-button {
+  cursor: pointer;
+}
+
+.note-modal-labels button.icon-button:hover,
+.edit-label-name:hover .edit-label-trail {
+  background: var(--tp-hover);
+}
+
+/* Cancel sits at the left, where the plus was. */
+.edit-labels-create button.edit-label-cancel {
+  order: -1;
+}
+
+.edit-label-trail {
+  cursor: pointer;
+}
+
+.edit-labels-create input,
+.edit-label-row input,
+.edit-label-name {
+  flex: 1 1 auto;
+  min-width: 0;
+  width: auto;
+  height: 28px;
+  box-sizing: border-box;
+  margin: 0;
+  border: 0;
+  border-bottom: 1px solid transparent;
+  border-radius: 0;
+  background: transparent;
+  color: var(--tp-text);
+  font-family: var(--tp-font);
+  font-size: 0.875rem;
+  font-weight: 500;
+  line-height: 1.25rem;
+  text-align: left;
+  padding: 0;
   outline: none;
 }
 
-.edit-labels-create button {
-  flex: none;
-  border: 0;
-  background: transparent;
-  color: var(--tp-primary);
-  font: inherit;
+.edit-labels-create input::placeholder {
+  color: var(--tp-text-secondary);
+}
+
+.edit-labels-create input:focus,
+.edit-label-row input:focus {
+  border-bottom-color: var(--tp-border);
+  outline: none;
+}
+
+/* The name and its pencil are one button: a press anywhere starts the rename. */
+.edit-label-name {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 32px;
   cursor: pointer;
-  padding: 0.25rem 0.35rem;
+}
+
+.edit-label-text {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .edit-labels-list {
@@ -255,7 +403,7 @@ button.edit-label-delete.icon-button {
   min-height: 0;
   max-height: calc(70vh - 8rem);
   margin: 0;
-  padding: 0.25rem 0;
+  padding: 0 0 8px;
   list-style: none;
   overflow-y: auto;
   overscroll-behavior: contain;
@@ -272,55 +420,43 @@ button.edit-label-delete.icon-button {
   border-radius: 6px;
 }
 
-.edit-label-row {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  min-height: 2.5rem;
-  padding: 0 0.75rem 0 1rem;
-}
-
-.edit-label-name,
-.edit-label-row input {
-  flex: 1 1 auto;
-  min-width: 0;
-  width: auto;
-  box-sizing: border-box;
-  border: 0;
-  background: transparent;
-  font: inherit;
-  color: inherit;
-  text-align: left;
-  padding: 0.45rem 0;
-}
-
-.edit-label-name {
-  cursor: pointer;
-}
-
-.edit-label-row input {
-  border-bottom: 1px solid var(--tp-primary);
-  outline: none;
-}
-
-.note-label-field:focus,
-.edit-labels-create input:focus,
-.edit-label-row input:focus {
-  outline: none;
-}
-
-.edit-label-delete {
-  flex: none;
+/* Delete takes the label icon's place on hover or focus, as in Keep. */
+.edit-label-row button.edit-label-delete.icon-button {
+  position: absolute;
+  top: 6px;
+  left: 8px;
   visibility: hidden;
-  border: 0;
-  background: transparent;
-  color: var(--tp-icon);
-  font: inherit;
-  cursor: pointer;
-  padding: 0.35rem 0.15rem;
 }
 
-.edit-label-row:hover .edit-label-delete,
-.edit-label-row:focus-within .edit-label-delete {
+.edit-label-row:hover button.edit-label-delete.icon-button,
+.edit-label-row:focus-within button.edit-label-delete.icon-button {
   visibility: visible;
+}
+
+.edit-label-row:hover .edit-label-lead,
+.edit-label-row:focus-within .edit-label-lead {
+  visibility: hidden;
+}
+
+/* "Done", over a 1px line. */
+.note-modal-labels > .note-modal-actions {
+  justify-content: flex-end;
+  padding: 8px;
+}
+
+.note-modal-labels > .note-modal-actions > button.note-modal-close {
+  box-sizing: border-box;
+  margin-left: auto;
+  padding: 8px 24px;
+  border-radius: 4px;
+  color: var(--tp-text);
+  font-family: var(--tp-font);
+  font-size: 0.875rem;
+  font-weight: 500;
+  line-height: 1.25rem;
+  letter-spacing: 0.0178em;
+}
+
+.note-modal-labels > .note-modal-actions > button.note-modal-close:hover {
+  background: var(--tp-hover);
 }

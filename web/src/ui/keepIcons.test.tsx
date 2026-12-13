@@ -92,6 +92,12 @@ function expectIconOnly(element: HTMLElement, name: string) {
   expect(element.textContent?.trim() ?? '').toBe('')
 }
 
+/** A menu row keeps its name as its visible word, with no icon. */
+function expectWordOnly(element: HTMLElement, name: string) {
+  expect(element).toHaveAccessibleName(name)
+  expect(element).toHaveTextContent(name)
+  expect(element.querySelector('svg')).toBeNull()
+}
 /** A side-list row keeps its name, shows a 24px icon, and shows that name beside the icon. */
 function expectSideLink(element: HTMLElement, name: string) {
   expect(element).toHaveAccessibleName(name)
@@ -183,13 +189,10 @@ describe('Keep icons', () => {
 
     fireEvent.click(within(dialog).getByRole('button', { name: 'More' }))
     const menu = within(dialog).getByRole('menu', { name: 'More' })
-    expectIconOnly(within(menu).getByRole('menuitem', { name: 'Remind me' }), 'Remind me')
-    expectIconOnly(within(menu).getByRole('menuitem', { name: 'Archive' }), 'Archive')
-    expectIconOnly(within(menu).getByRole('menuitem', { name: 'Change labels' }), 'Change labels')
-    expectIconOnly(within(menu).getByRole('menuitem', { name: 'Colors' }), 'Colors')
-    expectIconOnly(within(menu).getByRole('menuitem', { name: 'Version history' }), 'Version history')
-    expectIconOnly(within(menu).getByRole('menuitem', { name: 'Delete note' }), 'Delete note')
-
+    // Task 37.10: More's items are words only, as in Keep.
+    for (const name of ['Remind me', 'Archive', 'Change labels', 'Colors', 'Version history', 'Delete note']) {
+      expectWordOnly(within(menu).getByRole('menuitem', { name }), name)
+    }
     fireEvent.click(within(dialog).getByRole('button', { name: 'Pin' }))
     await waitFor(() => expectIconOnly(within(dialog).getByRole('button', { name: 'Unpin' }), 'Unpin'))
 
@@ -197,9 +200,7 @@ describe('Keep icons', () => {
     fireEvent.click(within(dialog).getByRole('menuitem', { name: 'Archive' }))
     await waitFor(() => expect(within(dialog).queryByRole('menu', { name: 'More' })).not.toBeInTheDocument())
     fireEvent.click(within(dialog).getByRole('button', { name: 'More' }))
-    await waitFor(() =>
-      expectIconOnly(within(dialog).getByRole('menuitem', { name: 'Unarchive' }), 'Unarchive'),
-    )
+    await waitFor(() => expectWordOnly(within(dialog).getByRole('menuitem', { name: 'Unarchive' }), 'Unarchive'))
   })
 
   it('draws restore and delete forever as icons on a trashed note', async () => {

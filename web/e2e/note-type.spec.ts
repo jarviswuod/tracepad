@@ -109,13 +109,14 @@ test('note title, body, and label chips have their sizes on the card, in the cre
   await yellow.click()
   await expect(yellow).toHaveAttribute('aria-pressed', 'true')
   await yellow.focus()
+  // Task 37.10: a 2px --tp-accent border marks the chosen color.
   const ring = await yellow.evaluate((el) => {
     const style = getComputedStyle(el)
-    return { style: style.outlineStyle, width: style.outlineWidth, color: style.outlineColor }
+    return { style: style.borderTopStyle, width: style.borderTopWidth, color: style.borderTopColor }
   })
   expect(ring.style).toBe('solid')
   expect(ring.width).toBe('2px')
-  expect(ring.color).toBe('rgb(8, 13, 24)')
+  expect(ring.color).toBe('rgb(245, 165, 36)')
 
   await dialog.getByRole('button', { name: 'Close', exact: true }).click()
   await expect(dialog).toHaveCount(0)

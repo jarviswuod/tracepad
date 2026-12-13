@@ -156,8 +156,8 @@ export function HistoryPage({
                 onOpen={() => onOpenVersion(entry.id)}
               >
                 <div className="history-meta">
-                  <time dateTime={entry.at}>{formatHistoryTime(entry.at)}</time>
-                  <span>{deviceLabel(entry.deviceId, localDeviceId)}</span>
+                  <time className="history-when" dateTime={entry.at}>{formatHistoryTime(entry.at)}</time>
+                  <span className="history-device">{deviceLabel(entry.deviceId, localDeviceId)}</span>
                   <label>
                     <input
                       type="checkbox"
@@ -173,8 +173,8 @@ export function HistoryPage({
             ) : (
               <li key={entry.id} className="history-event">
                 <span className="history-kind">{historyEventLabel(entry.event.type)}</span>
-                <time dateTime={entry.at}>{formatHistoryTime(entry.at)}</time>
-                <span>{deviceLabel(entry.deviceId, localDeviceId)}</span>
+                <time className="history-when" dateTime={entry.at}>{formatHistoryTime(entry.at)}</time>
+                <span className="history-device">{deviceLabel(entry.deviceId, localDeviceId)}</span>
               </li>
             ),
           )}

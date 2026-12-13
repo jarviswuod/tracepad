@@ -263,7 +263,7 @@ describe('board', () => {
     expect(screen.getByRole('button', { name: 'Remind me' })).toBeInTheDocument()
     const more = screen.getByRole('button', { name: 'More' })
     fireEvent.click(more)
-    expect(within(screen.getByRole('menu', { name: 'More' })).getAllByRole('menuitem').map((item) => item.getAttribute('aria-label'))).toEqual([
+    expect(within(screen.getByRole('menu', { name: 'More' })).getAllByRole('menuitem').map((item) => item.textContent)).toEqual([
       'Archive',
       'Change labels',
       'Colors',

@@ -50,98 +50,109 @@
   position: relative;
 }
 
+/* Task 37.10: the reminder panel has the label picker's look and type sizes.
+   .reminder-panel is the card's own pop-up; .reminder-fields sits in More's panel. */
 .reminder-panel {
   position: absolute;
   bottom: calc(100% + 4px);
   left: 0;
   z-index: 4;
-  width: 16rem;
   box-sizing: border-box;
+  width: 225px;
+  padding: 0 0 4px;
   background: var(--tp-surface-raised);
   color: var(--tp-text);
-  border-radius: 8px;
+  border-radius: 4px;
   box-shadow: var(--tp-shadow-2);
-  padding: 0.75rem 0.85rem 0.5rem;
-}
-
-.reminder-panel label {
-  display: block;
-  font-size: 0.85rem;
-}
-
-.reminder-panel input {
-  display: block;
-  width: 100%;
-  box-sizing: border-box;
-  margin-top: 0.3rem;
-  border: 0;
-  border-bottom: 1px solid var(--tp-border);
-  padding: 0.35rem 0;
-  font: inherit;
-  color: inherit;
-  background: transparent;
-}
-
-.reminder-error {
-  margin: 0.45rem 0 0;
-  color: var(--tp-error);
-  font-size: 0.85rem;
-}
-
-.note-modal-actions .reminder-panel button {
-  display: block;
-  width: 100%;
+  font-family: var(--tp-font);
+  font-size: 0.875rem;
   text-align: left;
-  padding: 0.45rem 0;
 }
 
-.note-card-actions .reminder-panel button {
-  display: block;
-  width: 100%;
-  text-align: left;
-  padding: 0.45rem 0;
-  border: 0;
-  background: transparent;
-  color: var(--tp-text);
-  font: inherit;
-  cursor: pointer;
+.note-more-panel.note-reminder-panel {
+  width: 225px;
+  padding: 0 0 4px;
 }
 
 .reminder-fields {
-  padding: 0.35rem 1rem 0.5rem;
+  margin: 0;
+  padding: 0;
 }
 
-.reminder-fields label {
+.reminder-heading {
+  margin: 0;
+  padding: 12px 12px 0;
+  color: var(--tp-text);
+  font-size: 0.875rem;
+  font-weight: 500;
+  line-height: 1.25rem;
+}
+
+.reminder-label {
   display: block;
-  font-size: 0.85rem;
+  padding: 8px 12px 0;
+  color: var(--tp-text-secondary);
+  font-size: 0.8125rem;
+  line-height: 1.125rem;
 }
 
-.reminder-fields input,
-.editor .reminder-fields input {
+.reminder-label input.reminder-input {
   display: block;
   width: 100%;
+  height: 36px;
   box-sizing: border-box;
-  margin-top: 0.3rem;
+  margin: 0;
+  padding: 0;
   border: 0;
   border-bottom: 1px solid var(--tp-border);
-  padding: 0.35rem 0;
-  font: inherit;
-  color: inherit;
-  background: transparent;
-}
-
-.note-modal-actions .reminder-fields button,
-.editor-actions .note-more-panel .reminder-fields button {
-  display: block;
-  width: 100%;
-  margin: 0;
-  border: 0;
   border-radius: 0;
   background: transparent;
   color: var(--tp-text);
-  font: inherit;
-  font-weight: 400;
-  text-align: left;
+  font-family: var(--tp-font);
+  font-size: 0.875rem;
+}
+
+.reminder-error {
+  margin: 8px 12px 0;
+  color: var(--tp-error);
+  font-size: 0.75rem;
+  line-height: 1rem;
+}
+
+/* Save is first in the DOM and drawn at the right. */
+.reminder-actions {
+  display: flex;
+  flex-direction: row-reverse;
+  justify-content: flex-start;
+  gap: 4px;
+  padding: 8px 8px 0;
+}
+
+.reminder-actions button.reminder-save,
+.reminder-actions button.reminder-remove {
+  box-sizing: border-box;
+  height: 36px;
+  margin: 0;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  font-family: var(--tp-font);
+  font-size: 0.875rem;
+  font-weight: 500;
+  line-height: 1.25rem;
   cursor: pointer;
-  padding: 0.45rem 0;
+}
+
+.reminder-actions button.reminder-save {
+  color: var(--tp-accent-text);
+}
+
+.reminder-actions button.reminder-remove {
+  color: var(--tp-text);
+}
+
+.reminder-actions button.reminder-save:hover,
+.reminder-actions button.reminder-remove:hover {
+  background: var(--tp-hover);
 }
