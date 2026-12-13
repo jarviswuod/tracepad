@@ -240,9 +240,12 @@ describe("delete account screen", () => {
   it("is reached from the account menu", async () => {
     replyWith(json(200, authBody));
     renderApp(await signedInDb(), "/home");
-    await userEvent
-      .setup()
-      .click(await screen.findByRole("link", { name: "Delete account" }));
+    const user = userEvent.setup();
+    await user.click(
+      await screen.findByRole("button", { name: "Account: ada@example.com" }),
+    );
+    const card = within(await screen.findByRole("dialog", { name: "Account" }));
+    await user.click(card.getByRole("link", { name: "Delete account" }));
     expect(
       await screen.findByRole("heading", { name: "Delete your account" }),
     ).toBeInTheDocument();
@@ -284,8 +287,12 @@ describe("delete account screen", () => {
     await user.type(await screen.findByLabelText("Password"), "correct horse");
     await user.click(screen.getByRole("button", { name: "Delete account" }));
     expect(await screen.findByText("Notes board")).toBeInTheDocument();
+    await user.click(await screen.findByRole("button", { name: "Account" }));
     expect(
-      await screen.findByRole("link", { name: "Log in" }),
+      within(await screen.findByRole("dialog", { name: "Account" })).getByRole(
+        "link",
+        { name: "Log in" },
+      ),
     ).toBeInTheDocument();
     const [, init] = requestsTo("/account/delete")[0];
     expect(init.method).toBe("POST");

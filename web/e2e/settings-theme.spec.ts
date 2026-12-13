@@ -97,8 +97,8 @@ test('the menu sits under the gear, aligned to its right edge, styled as approve
   await expect(gear).toHaveCSS('border-radius', '50%')
   await expect(gear.locator('svg')).toHaveCSS('width', '24px')
   // A guest has no sync status or Refresh, so Sort and the layout button follow the search box,
-  // and the gear comes just before Log in (task 37.5).
-  await expect(page.getByRole('link', { name: 'Log in' })).toBeVisible()
+  // and the gear comes just before the account button (task 37.6).
+  await expect(page.getByRole('button', { name: 'Account', exact: true })).toBeVisible()
   expect(await headerOrder(page)).toEqual([
     'main-menu',
     'H1',
@@ -182,8 +182,9 @@ test('the choice stays after log out: it belongs to the browser', async ({ page 
   const order = await headerOrder(page)
   expect(order.slice(-6)).toEqual(['sync-status', 'icon-button', 'sort-menu', 'icon-button', 'settings-menu', 'account-menu'])
   await chooseTheme(page, 'Dark')
-  await page.getByRole('button', { name: 'Log out' }).click()
-  await expect(page.getByRole('link', { name: 'Log in' })).toBeVisible()
+  await page.getByRole('button', { name: 'Account: ada@example.com' }).click()
+  await page.getByRole('dialog', { name: 'Account' }).getByRole('button', { name: 'Log out' }).click()
+  await expect(page.getByRole('button', { name: 'Account', exact: true })).toBeVisible()
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
   expect(await page.evaluate(() => localStorage.getItem('tracepad.theme'))).toBe('dark')
   await page.reload()

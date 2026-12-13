@@ -62,10 +62,19 @@ test("delete account: asks for the password, then logs out", async ({
   await page.getByLabel("Password").fill("correct horse");
   await page.getByRole("button", { name: "Create account" }).click();
   await expect(page).toHaveURL(/\/home$/);
-  await page.getByRole("link", { name: "Delete account" }).click();
+  await page.getByRole("button", { name: "Account: ada@example.com" }).click();
+  await page
+    .getByRole("dialog", { name: "Account" })
+    .getByRole("link", { name: "Delete account" })
+    .click();
   await page.getByLabel("Password").fill("correct horse");
   await page.getByRole("button", { name: "Delete account" }).click();
   await expect(page).toHaveURL(/\/home$/);
-  await expect(page.getByRole("link", { name: "Log in" })).toBeVisible();
+  await page.getByRole("button", { name: "Account" }).click();
+  await expect(
+    page
+      .getByRole("dialog", { name: "Account" })
+      .getByRole("link", { name: "Log in" }),
+  ).toBeVisible();
   expect(body).toEqual({ password: "correct horse" });
 });

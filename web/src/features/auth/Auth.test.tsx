@@ -83,6 +83,16 @@ afterEach(async () => {
   opened.splice(0).forEach((db) => db.close());
   await Promise.all(names.splice(0).map((name) => deleteDB(name)));
 });
+/** Opens the account card from the header's account button. */
+async function openAccount(user = userEvent.setup()) {
+  await user.click(await screen.findByRole("button", { name: /^Account/ }));
+  return within(await screen.findByRole("dialog", { name: "Account" }));
+}
+/** Waits until the header shows a guest, then opens the card at its Log in link. */
+async function guestLogInLink(user = userEvent.setup()) {
+  await screen.findByRole("button", { name: "Account" });
+  return (await openAccount(user)).findByRole("link", { name: "Log in" });
+}
 async function fill(email: string, password: string) {
   const user = userEvent.setup();
   if (email) await user.type(screen.getByLabelText("Email"), email);
@@ -119,7 +129,8 @@ describe("register screen", () => {
     });
     expect(init.credentials).toBe("include");
     expect(await getSignedInUserId(db)).toBe("u1");
-    expect(screen.getByText("ada@example.com")).toBeInTheDocument();
+    const card = await openAccount(user);
+    expect(card.getByText("ada@example.com")).toBeInTheDocument();
   });
   it("attaches guest notes and their pending outbox rows to the new account", async () => {
     replyWith(json(201, authBody));
@@ -302,9 +313,7 @@ describe("after a reload", () => {
   it("stays a guest, with no request, when no account was stored", async () => {
     replyWith();
     renderApp(await open(), "/home");
-    expect(
-      await screen.findByRole("link", { name: "Log in" }),
-    ).toBeInTheDocument();
+    expect(await guestLogInLink()).toBeInTheDocument();
     expect(fetchMock).not.toHaveBeenCalled();
   });
   it("restores the session quietly from the refresh cookie", async () => {
@@ -312,7 +321,9 @@ describe("after a reload", () => {
     await setSignedInUserId(db, "u1");
     replyWith(json(200, authBody));
     renderApp(db, "/home");
-    expect(await screen.findByText("ada@example.com")).toBeInTheDocument();
+    await screen.findByRole("button", { name: "Account: ada@example.com" });
+    const card = await openAccount();
+    expect(card.getByText("ada@example.com")).toBeInTheDocument();
     expect(requestsTo("/auth/refresh")).toHaveLength(1);
   });
   it("keeps working as the account when the server cannot be reached", async () => {
@@ -320,7 +331,9 @@ describe("after a reload", () => {
     await setSignedInUserId(db, "u1");
     replyWith(new TypeError("offline"));
     renderApp(db, "/home");
-    expect(await screen.findByText("Signed in")).toBeInTheDocument();
+    await screen.findByRole("button", { name: "Account: signed in" });
+    const card = await openAccount();
+    expect(card.getByText("Signed in")).toBeInTheDocument();
   });
   it("asks to log in again when the refresh token is refused, and keeps the notes", async () => {
     const db = await open();
@@ -330,9 +343,13 @@ describe("after a reload", () => {
       json(401, { code: "invalid_token", detail: "Please log in again." }),
     );
     renderApp(db, "/home");
-    expect(
-      await screen.findByRole("link", { name: "Please log in again" }),
-    ).toBeInTheDocument();
+    await screen.findByRole("button", { name: "Account: please log in again" });
+    const card = await openAccount();
+    expect(card.getByText("Please log in again")).toBeInTheDocument();
+    expect(card.getByRole("link", { name: "Log in" })).toHaveAttribute(
+      "href",
+      "/login",
+    );
     expect(await db.count("notes")).toBe(1);
     // A new note waits as its version row and its note row.
     expect(await countPendingOutbox(db)).toBe(2);
@@ -360,11 +377,10 @@ describe("log out", () => {
     replyWith(json(200, authBody), new Response(null, { status: 204 }));
     renderApp(db, "/home");
     const user = userEvent.setup();
-    await user.click(await screen.findByRole("button", { name: "Log out" }));
-    expect(
-      await screen.findByRole("link", { name: "Log in" }),
-    ).toBeInTheDocument();
+    await user.click((await openAccount(user)).getByRole("button", { name: "Log out" }));
+    await screen.findByRole("button", { name: "Account" });
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(await guestLogInLink(user)).toBeInTheDocument();
     expect(requestsTo("/auth/logout")).toHaveLength(1);
     expect(await db.count("notes")).toBe(0);
     expect(await getSignedInUserId(db)).toBeNull();
@@ -386,7 +402,7 @@ describe("log out", () => {
     replyWith(json(200, authBody));
     renderApp(db, "/home");
     const user = userEvent.setup();
-    await user.click(await screen.findByRole("button", { name: "Log out" }));
+    await user.click((await openAccount(user)).getByRole("button", { name: "Log out" }));
     expect(
       await screen.findByRole("dialog", { name: "3 changes haven't synced" }),
     ).toBeInTheDocument();
@@ -405,9 +421,8 @@ describe("log out", () => {
     });
     replyWith(json(200, authBody));
     renderApp(db, "/home");
-    await userEvent
-      .setup()
-      .click(await screen.findByRole("button", { name: "Log out" }));
+    const user = userEvent.setup();
+    await user.click((await openAccount(user)).getByRole("button", { name: "Log out" }));
     expect(
       await screen.findByRole("dialog", { name: "1 change hasn't synced" }),
     ).toBeInTheDocument();
@@ -418,9 +433,11 @@ describe("log out", () => {
     replyWith(json(200, authBody));
     renderApp(db, "/home");
     const user = userEvent.setup();
-    await user.click(await screen.findByRole("button", { name: "Log out" }));
+    await user.click((await openAccount(user)).getByRole("button", { name: "Log out" }));
     await user.click(await screen.findByRole("button", { name: "Cancel" }));
-    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("dialog", { name: /haven't synced/ }),
+    ).not.toBeInTheDocument();
     expect(await db.count("notes")).toBe(1);
     // A new note waits as its version row and its note row.
     expect(await countPendingOutbox(db)).toBe(2);
@@ -432,14 +449,12 @@ describe("log out", () => {
     replyWith(json(200, authBody), new TypeError("offline"));
     renderApp(db, "/home");
     const user = userEvent.setup();
-    await user.click(await screen.findByRole("button", { name: "Log out" }));
+    await user.click((await openAccount(user)).getByRole("button", { name: "Log out" }));
     await user.click(
       await screen.findByRole("button", { name: "Log out anyway" }),
     );
     await waitFor(async () => expect(await db.count("notes")).toBe(0));
-    expect(
-      await screen.findByRole("link", { name: "Log in" }),
-    ).toBeInTheDocument();
+    expect(await guestLogInLink(user)).toBeInTheDocument();
     expect(await countPendingOutbox(db)).toBe(0);
   });
 });
