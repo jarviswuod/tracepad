@@ -3,8 +3,17 @@ import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Note, NoteVersion } from '../domain/types'
 import { NoteCard } from '../features/board/Board'
-import { installThemeCss, setTestTheme } from '../test/themeCss'
-import { currentTheme, followSystemTheme, useTheme } from './theme'
+import { installThemeCss, setTestTheme, themeCssText } from '../test/themeCss'
+import {
+  THEME_COLORS,
+  THEME_KEY,
+  currentTheme,
+  getThemeChoice,
+  resolvedTheme,
+  setThemeChoice,
+  startTheme,
+  useTheme,
+} from './theme'
 
 type Listener = (event: MediaQueryListEvent) => void
 
@@ -82,31 +91,127 @@ afterEach(() => {
   setTestTheme(null)
 })
 
-describe('followSystemTheme', () => {
-  it('sets dark on <html> when the browser prefers dark', () => {
+/** The two theme-color metas index.html ships with. */
+function addThemeColorMetas() {
+  for (const [content, media] of [
+    ['#FFFFFF', '(prefers-color-scheme: light)'],
+    ['#080D18', '(prefers-color-scheme: dark)'],
+  ]) {
+    const meta = document.createElement('meta')
+    meta.name = 'theme-color'
+    meta.content = content
+    meta.media = media
+    meta.dataset.test = 'theme-color'
+    document.head.append(meta)
+  }
+}
+
+function themeColors() {
+  return [...document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]')].map((meta) => meta.content)
+}
+
+describe('the theme choice', () => {
+  afterEach(() => {
+    document.querySelectorAll('meta[data-test="theme-color"]').forEach((meta) => meta.remove())
+  })
+
+  it('reads "system" when nothing is stored', () => {
+    expect(localStorage.getItem(THEME_KEY)).toBeNull()
+    expect(getThemeChoice()).toBe('system')
+  })
+
+  it('reads "system" for an unknown value', () => {
+    localStorage.setItem(THEME_KEY, 'sepia')
+    expect(getThemeChoice()).toBe('system')
     mockColorScheme(true)
-    const stop = followSystemTheme()
-    expect(document.documentElement.dataset.theme).toBe('dark')
-    expect(currentTheme()).toBe('dark')
-    stop()
+    expect(resolvedTheme()).toBe('dark')
   })
 
-  it('sets light when the browser prefers light', () => {
+  it('stores the choice under tracepad.theme and draws it at once', () => {
     mockColorScheme(false)
-    const stop = followSystemTheme()
+    setThemeChoice('dark')
+    expect(localStorage.getItem('tracepad.theme')).toBe('dark')
+    expect(getThemeChoice()).toBe('dark')
+    expect(document.documentElement.dataset.theme).toBe('dark')
+    setThemeChoice('system')
+    expect(localStorage.getItem('tracepad.theme')).toBe('system')
     expect(document.documentElement.dataset.theme).toBe('light')
+  })
+
+  it('resolves "dark" to dark whatever the media query says, and keeps it when the browser changes', () => {
+    const scheme = mockColorScheme(false)
+    localStorage.setItem(THEME_KEY, 'dark')
+    expect(resolvedTheme()).toBe('dark')
+    const stop = startTheme()
+    expect(document.documentElement.dataset.theme).toBe('dark')
+    scheme.set(true)
+    scheme.set(false)
+    expect(document.documentElement.dataset.theme).toBe('dark')
     stop()
   })
 
-  it('switches live when the media query changes, and stops when asked', () => {
+  it('resolves "light" to light while the browser prefers dark', () => {
+    mockColorScheme(true)
+    localStorage.setItem(THEME_KEY, 'light')
+    const stop = startTheme()
+    expect(resolvedTheme()).toBe('light')
+    expect(currentTheme()).toBe('light')
+    stop()
+  })
+
+  it('follows a media query change while the choice is "system", and stops when asked', () => {
     const scheme = mockColorScheme(false)
-    const stop = followSystemTheme()
+    const stop = startTheme()
+    expect(document.documentElement.dataset.theme).toBe('light')
     scheme.set(true)
     expect(document.documentElement.dataset.theme).toBe('dark')
     scheme.set(false)
     expect(document.documentElement.dataset.theme).toBe('light')
     stop()
     expect(scheme.listeners.size).toBe(0)
+  })
+
+  it('starts following the browser again when the choice goes back to "system"', () => {
+    const scheme = mockColorScheme(false)
+    localStorage.setItem(THEME_KEY, 'light')
+    const stop = startTheme()
+    scheme.set(true)
+    expect(document.documentElement.dataset.theme).toBe('light')
+    setThemeChoice('system')
+    expect(document.documentElement.dataset.theme).toBe('dark')
+    stop()
+  })
+
+  it('sets both theme-color metas to the resolved theme\'s color', () => {
+    addThemeColorMetas()
+    const scheme = mockColorScheme(false)
+    const stop = startTheme()
+    expect(themeColors()).toEqual(['#FFFFFF', '#FFFFFF'])
+    scheme.set(true)
+    expect(themeColors()).toEqual(['#0E1628', '#0E1628'])
+    setThemeChoice('light')
+    expect(themeColors()).toEqual(['#FFFFFF', '#FFFFFF'])
+    setThemeChoice('dark')
+    expect(themeColors()).toEqual(['#0E1628', '#0E1628'])
+    stop()
+  })
+
+  it('uses theme.css\'s --tp-bg values for the browser bar', () => {
+    const bg = [...themeCssText.matchAll(/--tp-bg:\s*(#[0-9A-Fa-f]{6});/g)].map((match) => match[1])
+    expect(bg).toEqual([THEME_COLORS.light, THEME_COLORS.dark])
+  })
+
+  it('still applies the choice for this page when storage refuses to save', () => {
+    mockColorScheme(false)
+    const setItem = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new Error('blocked')
+    })
+    setThemeChoice('dark')
+    expect(document.documentElement.dataset.theme).toBe('dark')
+    expect(getThemeChoice()).toBe('dark')
+    setItem.mockRestore()
+    setThemeChoice('system')
+    expect(getThemeChoice()).toBe('system')
   })
 })
 
@@ -164,7 +269,7 @@ describe('theme.css', () => {
     setTestTheme('dark')
     expect(root().getPropertyValue('--tp-bg').trim()).toBe('#0E1628')
     expect(root().getPropertyValue('--tp-text').trim()).toBe('#F7F4EC')
-    expect(root().getPropertyValue('--tp-surface-raised').trim()).toBe('#18243F')
+    expect(root().getPropertyValue('--tp-surface-raised').trim()).toBe('#21252F')
     expect(root().getPropertyValue('color-scheme').trim()).toBe('dark')
   })
 

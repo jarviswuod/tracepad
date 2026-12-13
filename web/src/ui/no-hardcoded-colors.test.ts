@@ -34,13 +34,15 @@ describe('colors come from theme.css', () => {
     expect(offenders(sheets, [HEX, RGB])).toEqual([])
   })
 
-  it('leaves no hex color in a .ts or .tsx file but colors.ts', () => {
+  // theme.ts holds the browser bar colors for the theme-color metas; theme.test.tsx ties them to --tp-bg.
+  it('leaves no hex color in a .ts or .tsx file but colors.ts and theme.ts', () => {
     const code = files.filter(
       (path) =>
         /\.tsx?$/.test(path) &&
         !/\.(test|spec)\.tsx?$/.test(path) &&
         !path.startsWith('test/') &&
-        path !== 'features/labels/colors.ts',
+        path !== 'features/labels/colors.ts' &&
+        path !== 'ui/theme.ts',
     )
     expect(code.length).toBeGreaterThan(10)
     expect(offenders(code, [HEX])).toEqual([])

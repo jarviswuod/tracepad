@@ -12,6 +12,7 @@ import { ServiceWorkerUpdate } from "../sw/UpdatePrompt";
 import type { UpdateRegistration } from "../sw/updates";
 import { Icon } from "../ui/icons";
 import { LogoMark, LogoWordmark } from "../ui/Logo";
+import { SettingsMenu } from "../ui/SettingsMenu";
 import { SyncStatus } from "../ui/SyncStatus";
 import { SyncProvider } from "../sync/SyncProvider";
 import { SideNamesProvider, useSideNames } from "../ui/sideNames";
@@ -47,6 +48,7 @@ export function AppHeader({ db = null }: { db?: TracepadDatabase | null }) {
       </h1>
       <SearchControls />
       <SyncStatus />
+      <SettingsMenu />
       <AccountMenu db={db} />
     </header>
   );

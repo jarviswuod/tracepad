@@ -2,10 +2,26 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <link rel="icon" type="image/png" href="/icons/icon-192.png" />
+    <script>
+      // Sets the theme before the CSS paints, so a reload never flashes the wrong one.
+      // Same rules as src/ui/theme.ts, which takes over once the app starts.
+      (function () {
+        var choice = null;
+        try {
+          choice = localStorage.getItem("tracepad.theme");
+        } catch (e) {}
+        var dark = choice === "dark" || (choice !== "light" && !!window.matchMedia &&
+          window.matchMedia("(prefers-color-scheme: dark)").matches);
+        document.documentElement.setAttribute("data-theme", dark ? "dark" : "light");
+      })();
+    </script>
+    <link rel="icon" href="/favicon.ico" sizes="32x32" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <link rel="manifest" href="/manifest.webmanifest" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="theme-color" content="#ffffff" />
+    <meta name="theme-color" content="#FFFFFF" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#080D18" media="(prefers-color-scheme: dark)" />
     <title>Tracepad</title>
   </head>
   <body>

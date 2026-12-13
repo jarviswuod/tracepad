@@ -1,0 +1,83 @@
+/* Keep's Settings gear and its Theme menu (task 37.4). */
+.settings-menu {
+  position: relative;
+  flex: none;
+  margin-left: auto;
+}
+
+/* The gear and the account control sit together at the right end. */
+.settings-menu + .account-menu {
+  margin-left: 0;
+}
+
+.settings-menu button.settings-button {
+  width: 48px;
+  height: 48px;
+  padding: 12px;
+  color: var(--tp-icon);
+}
+
+.settings-menu button.settings-button:hover {
+  background: var(--tp-hover);
+}
+
+.settings-panel {
+  position: absolute;
+  top: 100%;
+  right: 0;
+  z-index: 5;
+  min-width: 200px;
+  box-sizing: border-box;
+  padding: 6px 0;
+  border-radius: 4px;
+  background: var(--tp-surface-raised);
+  box-shadow: var(--tp-shadow-2);
+  color: var(--tp-text);
+}
+
+.settings-heading {
+  margin: 0;
+  padding: 8px 16px 4px;
+  font-size: 0.75rem;
+  font-weight: 500;
+  color: var(--tp-text-secondary);
+}
+
+.settings-item {
+  position: relative;
+  display: flex;
+  align-items: center;
+  box-sizing: border-box;
+  width: 100%;
+  height: 36px;
+  margin: 0;
+  padding: 0 16px 0 48px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--tp-text);
+  font-family: var(--tp-font);
+  font-size: 0.875rem;
+  font-weight: 400;
+  text-align: left;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.settings-item:hover,
+.settings-item:focus-visible {
+  background: var(--tp-hover);
+}
+
+.settings-check {
+  position: absolute;
+  top: 50%;
+  left: 16px;
+  transform: translateY(-50%);
+  line-height: 0;
+}
+
+.settings-check .icon {
+  width: 20px;
+  height: 20px;
+}

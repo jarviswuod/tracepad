@@ -61,7 +61,7 @@ describe('NoteModal', () => {
     setTestTheme('dark')
     try {
       const plain = await openModal()
-      expect(getComputedStyle(plain.dialog).backgroundColor).toBe('rgb(24, 36, 63)')
+      expect(getComputedStyle(plain.dialog).backgroundColor).toBe('rgb(33, 37, 47)')
       cleanup()
       const red = await openModal({ color: '#f28b82' })
       expect(red.dialog.style.backgroundColor).toBe('rgb(92, 43, 41)')

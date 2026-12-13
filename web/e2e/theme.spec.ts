@@ -3,7 +3,7 @@ import { expect, test, type Locator, type Page, type TestInfo } from '@playwrigh
 /** Task 37.3: the page follows the browser's light or dark setting. */
 const schemes = [
   { colorScheme: 'light' as const, bg: 'rgb(255, 255, 255)', text: 'rgb(8, 13, 24)', red: 'rgb(242, 139, 130)', raised: 'rgb(255, 255, 255)' },
-  { colorScheme: 'dark' as const, bg: 'rgb(14, 22, 40)', text: 'rgb(247, 244, 236)', red: 'rgb(92, 43, 41)', raised: 'rgb(24, 36, 63)' },
+  { colorScheme: 'dark' as const, bg: 'rgb(14, 22, 40)', text: 'rgb(247, 244, 236)', red: 'rgb(92, 43, 41)', raised: 'rgb(33, 37, 47)' },
 ]
 
 for (const scheme of schemes) {

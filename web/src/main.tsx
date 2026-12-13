@@ -2,9 +2,9 @@ import './ui/theme.css'
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { App } from './app/App'
-import { followSystemTheme } from './ui/theme'
+import { startTheme } from './ui/theme'
 
-followSystemTheme()
+startTheme()
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
