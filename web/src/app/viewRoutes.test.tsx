@@ -211,7 +211,7 @@ describe('view routes', () => {
     renderAt(db, labelPath(name))
     await expectCurrent(name)
     expect(pathName()).toBe(labelPath(name))
-    expect(await screen.findByText('Take a note', { selector: '.empty-state' })).toBeInTheDocument()
+    expect(await screen.findByText('No notes with this label yet', { selector: '.empty-state' })).toBeInTheDocument()
   })
 
   it('uses /label/ for a label named trash or home, and shows an unknown name as an empty label', async () => {
@@ -241,7 +241,7 @@ describe('view routes', () => {
     renderAt(db, '/label/home')
     await expectCurrent('home')
     expect(within(views()).getByRole('button', { name: 'Notes' })).not.toHaveAttribute('aria-current')
-    expect(await screen.findByText('Take a note', { selector: '.empty-state' })).toBeInTheDocument()
+    expect(await screen.findByText('No notes with this label yet', { selector: '.empty-state' })).toBeInTheDocument()
 
     cleanup()
     renderAt(db, '/label/Missing')
@@ -249,7 +249,7 @@ describe('view routes', () => {
     expect(pathName()).toBe('/label/Missing')
     expect(within(views()).getByRole('button', { name: 'Notes' })).not.toHaveAttribute('aria-current')
     expect(within(views()).getByRole('button', { name: 'Trash' })).not.toHaveAttribute('aria-current')
-    expect(await screen.findByText('Take a note', { selector: '.empty-state' })).toBeInTheDocument()
+    expect(await screen.findByText('No notes with this label yet', { selector: '.empty-state' })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Kept, a' })).not.toBeInTheDocument()
     expect(screen.queryByText(/error/i)).not.toBeInTheDocument()
   })

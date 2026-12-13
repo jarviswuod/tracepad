@@ -136,7 +136,9 @@ describe('board', () => {
     await waitFor(() =>
       expect(within(nav).getByRole('button', { name: 'Reminders' })).toHaveAttribute('aria-current', 'page'),
     )
-    expect(await screen.findByText('Take a note', { selector: '.empty-state' })).toBeInTheDocument()
+    expect(
+      await screen.findByText('Notes with upcoming reminders appear here', { selector: '.empty-state' }),
+    ).toBeInTheDocument()
   })
 
   it('pins first, switches sort and layout, shows color, and opens the editor', async () => {
@@ -313,10 +315,12 @@ describe('board', () => {
     expect(getComputedStyle(actions!).display).toBe('flex')
     expect(getComputedStyle(actions!).display).not.toBe('none')
     expect(getComputedStyle(actions!).position).toBe('static')
-    expect(getComputedStyle(actions!).gap).toBe('8px')
+    // Task 37.8: Keep's 4px between the round buttons, and the 40px row closes the card.
+    expect(getComputedStyle(actions!).gap).toBe('4px')
+    expect(getComputedStyle(actions!).height).toBe('40px')
     expect(getComputedStyle(card).paddingTop).toBe('12px')
     expect(getComputedStyle(card).paddingRight).toBe('16px')
-    expect(getComputedStyle(card).paddingBottom).toBe('12px')
+    expect(getComputedStyle(card).paddingBottom).toBe('0px')
     expect(getComputedStyle(card).paddingLeft).toBe('16px')
 
     const title = card.querySelector('.note-title')

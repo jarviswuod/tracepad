@@ -14,19 +14,18 @@ type NotePackProps = {
   children: ReactNode
 }
 
-/** Column count matches the old grid: at least 15rem, with room for a 0.75rem gap. */
+/** Keep's grid (task 37.8): 240px cards with 8px of padding on each side of an item. */
+const CARD_WIDTH = 240
+const ITEM_GAP = 16
+/** As many 256px columns as fit. A pack narrower than one column gives its one card the room it has. */
 function applyPackWidth(host: HTMLElement) {
   const width = host.clientWidth || host.parentElement?.clientWidth || 0
   if (width <= 0) return
-  const rootFont = Number.parseFloat(getComputedStyle(document.documentElement).fontSize) || 16
-  const min = 15 * rootFont
-  const gap = 0.75 * rootFont
-  const columns = Math.max(1, Math.floor((width + gap) / (min + gap)))
-  const itemWidth = Math.floor(width / columns)
+  const columns = Math.max(1, Math.floor(width / (CARD_WIDTH + ITEM_GAP)))
+  const itemWidth = width < CARD_WIDTH + ITEM_GAP ? Math.max(0, width - ITEM_GAP) : CARD_WIDTH
   host.style.setProperty('--board-columns', String(columns))
   host.style.setProperty('--board-item-width', `${itemWidth}px`)
 }
-
 function syncGrid(grid: Muuri, host: HTMLElement) {
   applyPackWidth(host)
   const elements = [...host.querySelectorAll<HTMLElement>(':scope > .board-item')]

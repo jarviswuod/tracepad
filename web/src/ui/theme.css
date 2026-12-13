@@ -34,6 +34,8 @@
   --tp-shadow-1: 0 1px 2px 0 rgba(20, 33, 61, 0.3), 0 1px 3px 1px rgba(20, 33, 61, 0.15);
   --tp-shadow-2: 0 1px 3px 0 rgba(20, 33, 61, 0.3), 0 4px 8px 3px rgba(20, 33, 61, 0.15);
   --tp-chip-bg: rgba(20, 33, 61, 0.08);
+  /* Under a card's hover icons when the note has a color (task 37.8). */
+  --tp-hover-on-color: rgba(0, 0, 0, 0.08);
   --tp-empty-icon: #DAD5C8;
   --tp-saving-dot: #8A93A6;
   --tp-diff-added-text: #0B8043;
@@ -74,6 +76,7 @@
   --tp-shadow-1: 0 1px 2px 0 rgba(0, 0, 0, 0.6), 0 1px 3px 1px rgba(0, 0, 0, 0.3);
   --tp-shadow-2: 0 1px 3px 0 rgba(0, 0, 0, 0.6), 0 4px 8px 3px rgba(0, 0, 0, 0.3);
   --tp-chip-bg: rgba(247, 244, 236, 0.12);
+  --tp-hover-on-color: rgba(255, 255, 255, 0.12);
   --tp-empty-icon: #33405E;
   --tp-saving-dot: #8A93A6;
   --tp-diff-added-text: #81C995;

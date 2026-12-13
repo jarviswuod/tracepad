@@ -127,6 +127,20 @@ function expectChipBox(element: Element) {
   expect(style.paddingRight).toBe('8px')
 }
 
+/** Task 37.8: Keep's 12px chip on a card, 24px tall, padded 0 10px. */
+function expectCardChipBox(element: Element) {
+  expectFontRem(element, 0.75)
+  const style = getComputedStyle(element)
+  expect(style.fontWeight).toBe('500')
+  expect(style.height).toBe('24px')
+  expect(style.paddingTop).toBe('0px')
+  expect(style.paddingBottom).toBe('0px')
+  expect(style.paddingLeft).toBe('10px')
+  expect(style.paddingRight).toBe('10px')
+}
+function expectLinePx(element: Element, px: number) {
+  expect(Number.parseFloat(getComputedStyle(element).lineHeight)).toBeCloseTo(px, 2)
+}
 function expectNoFocusOutline(element: HTMLElement) {
   element.focus()
   expect(element).toHaveFocus()
@@ -134,7 +148,7 @@ function expectNoFocusOutline(element: HTMLElement) {
 }
 
 describe('note type and focus', () => {
-  it('uses a 1.2rem title and a 1.5 line-height while creating and while open, and 0.9rem chips', async () => {
+  it("uses Keep's card and create-box sizes, and keeps the open note's 1.2rem title and 0.9rem chips", async () => {
     const db = await open()
     const row = note()
     await db.put('noteVersions', version(row))
@@ -150,11 +164,13 @@ describe('note type and focus', () => {
     expect(cardTitle).not.toBeNull()
     expect(preview).not.toBeNull()
     expect(cardChip).not.toBeNull()
-    expectFontRem(cardTitle as Element, 1.2)
+    // Task 37.8: Keep's card type replaces task 17.4's sizes on the card.
+    expectFontRem(cardTitle as Element, 1)
     expect(getComputedStyle(cardTitle as Element).fontWeight).toBe('500')
-    expectFontRem(preview as Element, 1)
-    expectLineHeight(preview as Element, 1.5)
-    expectChipBox(cardChip as Element)
+    expectLinePx(cardTitle as Element, 24)
+    expectFontRem(preview as Element, 0.875)
+    expectLinePx(preview as Element, 20)
+    expectCardChipBox(cardChip as Element)
 
     fireEvent.click(card)
     const dialog = await screen.findByRole('dialog', { name: 'Note' })
@@ -174,10 +190,11 @@ describe('note type and focus', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Take a note' }))
     const createTitle = await screen.findByLabelText('Title')
     const createBody = await screen.findByLabelText('Body')
-    expectFontRem(createTitle, 1.2)
+    expectFontRem(createTitle, 1)
     expect(getComputedStyle(createTitle).fontWeight).toBe('500')
-    expectFontRem(createBody, 1)
-    expectLineHeight(createBody, 1.5)
+    expectLinePx(createTitle, 24)
+    expectFontRem(createBody, 0.875)
+    expectLinePx(createBody, 20)
   })
 
   it('drops the focus outline on note and label fields, and keeps the selected color ring', async () => {

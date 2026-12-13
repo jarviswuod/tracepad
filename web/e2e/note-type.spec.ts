@@ -23,12 +23,22 @@ async function expectChipBox(locator: Locator) {
   await expect(locator).toHaveCSS('padding-right', '8px')
 }
 
+/** Task 37.8: Keep's 12px chip on a card, 24px tall, padded 0 10px. */
+async function expectCardChipBox(locator: Locator) {
+  expect(await fontRem(locator)).toBeCloseTo(0.75, 2)
+  await expect(locator).toHaveCSS('font-weight', '500')
+  await expect(locator).toHaveCSS('height', '24px')
+  await expect(locator).toHaveCSS('padding-top', '0px')
+  await expect(locator).toHaveCSS('padding-left', '10px')
+  await expect(locator).toHaveCSS('padding-right', '10px')
+  await expect(locator).toHaveCSS('border-radius', '12px')
+}
 async function leaveNote(page: Page) {
   await page.getByRole('heading', { name: 'Tracepad' }).click()
   await expect(page.getByLabel('Title')).toHaveCount(0)
 }
 
-test('note title, body, and label chips keep their sizes in the create box and the open note', async ({
+test('note title, body, and label chips have their sizes on the card, in the create box and in the open note', async ({
   page,
 }) => {
   await page.goto('/')
@@ -37,10 +47,12 @@ test('note title, body, and label chips keep their sizes in the create box and t
   const createBody = page.getByLabel('Body')
   await expect(createTitle).toBeVisible()
 
-  expect(await fontRem(createTitle)).toBeCloseTo(1.2, 2)
+  // Task 37.8: the create box uses Keep's sizes. The open note keeps task 17.4's.
+  expect(await fontRem(createTitle)).toBeCloseTo(1, 2)
   await expect(createTitle).toHaveCSS('font-weight', '500')
-  expect(await fontRem(createBody)).toBeCloseTo(1, 2)
-  expect(await lineHeightRatio(createBody)).toBeCloseTo(1.5, 2)
+  await expect(createTitle).toHaveCSS('line-height', '24px')
+  expect(await fontRem(createBody)).toBeCloseTo(0.875, 2)
+  await expect(createBody).toHaveCSS('line-height', '20px')
 
   await createTitle.focus()
   expect(await createTitle.evaluate((el) => getComputedStyle(el).outlineStyle)).toBe('none')
@@ -62,10 +74,11 @@ test('note title, body, and label chips keep their sizes in the create box and t
   await expect(card).toBeVisible()
   const cardTitle = card.locator('.note-title')
   const preview = card.locator('.note-preview')
-  expect(await fontRem(cardTitle)).toBeCloseTo(1.2, 2)
+  expect(await fontRem(cardTitle)).toBeCloseTo(1, 2)
   await expect(cardTitle).toHaveCSS('font-weight', '500')
-  expect(await fontRem(preview)).toBeCloseTo(1, 2)
-  expect(await lineHeightRatio(preview)).toBeCloseTo(1.5, 2)
+  await expect(cardTitle).toHaveCSS('line-height', '24px')
+  expect(await fontRem(preview)).toBeCloseTo(0.875, 2)
+  await expect(preview).toHaveCSS('line-height', '20px')
 
   await card.click()
   const dialog = page.getByRole('dialog', { name: 'Note' })
@@ -112,7 +125,7 @@ test('note title, body, and label chips keep their sizes in the create box and t
 
   const cardChip = card.locator('.note-chip')
   await expect(cardChip).toHaveText('Work')
-  await expectChipBox(cardChip)
+  await expectCardChipBox(cardChip)
 
   const notes = page.getByRole('navigation', { name: 'Views' }).getByRole('button', { name: 'Notes', exact: true })
   // Task 37.7: side rows are 0.875rem, as in Keep.

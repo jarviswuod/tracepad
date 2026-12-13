@@ -16,7 +16,7 @@ import type {
 import { groupBoardByDay, type DayGroup } from "../../domain/boardDays";
 import type { Label, Uuid } from "../../domain/types";
 import { displayedBody } from "../../domain/versioning";
-import { IconButton } from "../../ui/icons";
+import { Icon, IconButton, type IconName } from "../../ui/icons";
 import { SideLink } from "../../ui/SideLink";
 import { SidePeekProvider, useSideNames } from "../../ui/sideNames";
 import { useTheme, type Theme } from "../../ui/theme";
@@ -116,6 +116,38 @@ function cardSurface(color: string | null, theme: Theme): CSSProperties {
   const fill = noteSurface(color, theme);
   return color == null ? { backgroundColor: fill } : { backgroundColor: fill, borderColor: fill };
 }
+/** Each empty page's large icon and line, as in Keep (task 37.8). Notes keeps section 6's words. */
+export function emptyPage(
+  view: BoardView,
+  searching: boolean,
+): { icon: IconName; text: string } {
+  if (searching) return { icon: "search", text: "No notes match" };
+  switch (view.kind) {
+    case "notes":
+      return { icon: "notes", text: "Take a note" };
+    case "reminders":
+      return { icon: "remind", text: "Notes with upcoming reminders appear here" };
+    case "label":
+      return { icon: "labels", text: "No notes with this label yet" };
+    case "archive":
+      return { icon: "archive", text: "Your archived notes appear here" };
+    case "trash":
+      return { icon: "delete", text: "No notes in Trash" };
+  }
+}
+
+function EmptyPage({ view, searching }: { view: BoardView; searching: boolean }) {
+  const { icon, text } = emptyPage(view, searching);
+  return (
+    <div className="board-empty">
+      <span className="board-empty-icon">
+        <Icon name={icon} />
+      </span>
+      <p className="empty-state">{text}</p>
+    </div>
+  );
+}
+
 function daysLeftLabel(days: number): string {
   return days === 1 ? "1 day left" : `${days} days left`;
 }
@@ -652,9 +684,7 @@ export function Board({
         ) : null}
       </div>
       {ready && cards.length === 0 && editor == null ? (
-        <p className="empty-state">
-          {searching ? "No notes match" : "Take a note"}
-        </p>
+        <EmptyPage view={view} searching={searching} />
       ) : null}
       <ul
         className={
