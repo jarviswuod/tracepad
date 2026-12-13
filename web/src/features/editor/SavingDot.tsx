@@ -15,7 +15,7 @@ const labelFor: Record<Exclude<SavingDotState, 'saved'>, string> = {
 }
 
 /** Filled while keystrokes are still unsaved. A hollow ring means the draft is saved but not synced. */
-const GREY = '#9aa0a6'
+const GREY = 'var(--tp-saving-dot)'
 
 export function SavingDot({ state }: { state: SavingDotState }) {
   if (state === 'saved') return null

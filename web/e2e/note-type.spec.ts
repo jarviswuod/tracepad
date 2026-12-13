@@ -105,7 +105,7 @@ test('note title, body, and label chips keep their sizes in the create box and t
   })
   expect(ring.style).toBe('solid')
   expect(ring.width).toBe('2px')
-  expect(ring.color).toBe('rgb(26, 115, 232)')
+  expect(ring.color).toBe('rgb(8, 13, 24)')
 
   await dialog.getByRole('button', { name: 'Close', exact: true }).click()
   await expect(dialog).toHaveCount(0)

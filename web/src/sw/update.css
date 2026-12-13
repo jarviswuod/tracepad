@@ -5,10 +5,10 @@
 }
 
 .update-ready button {
-  font-family: system-ui, sans-serif;
+  font-family: var(--tp-font);
   font-size: 0.95rem;
-  color: #202124;
-  background: #e8f0fe;
+  color: var(--tp-on-primary);
+  background: var(--tp-primary);
   border: 0;
   border-radius: 999px;
   padding: 0.45rem 0.9rem;

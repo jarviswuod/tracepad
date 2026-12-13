@@ -4,14 +4,14 @@
   margin: 0.75rem 1rem 0;
   padding: 0.65rem 0.85rem;
   border-radius: 8px;
-  color: #202124;
-  font-family: system-ui, sans-serif;
+  color: var(--tp-text);
+  font-family: var(--tp-font);
   font-size: 0.95rem;
 }
 
 .reminder-ask,
 .reminder-banner {
-  background: #fef7e0;
+  background: var(--tp-accent-container);
 }
 
 .reminder-ask p,
@@ -25,7 +25,7 @@
   border: 0;
   border-radius: 4px;
   background: transparent;
-  color: #1a73e8;
+  color: var(--tp-primary);
   font: inherit;
   font-weight: 500;
   cursor: pointer;
@@ -33,7 +33,7 @@
 }
 
 .reminder-notices {
-  background: #e8f0fe;
+  background: var(--tp-hover);
 }
 
 .reminder-notices ul {
@@ -57,12 +57,10 @@
   z-index: 4;
   width: 16rem;
   box-sizing: border-box;
-  background: #fff;
-  color: #202124;
+  background: var(--tp-surface-raised);
+  color: var(--tp-text);
   border-radius: 8px;
-  box-shadow:
-    0 1px 2px rgba(60, 64, 67, 0.3),
-    0 2px 6px 2px rgba(60, 64, 67, 0.15);
+  box-shadow: var(--tp-shadow-2);
   padding: 0.75rem 0.85rem 0.5rem;
 }
 
@@ -77,7 +75,7 @@
   box-sizing: border-box;
   margin-top: 0.3rem;
   border: 0;
-  border-bottom: 1px solid #dadce0;
+  border-bottom: 1px solid var(--tp-border);
   padding: 0.35rem 0;
   font: inherit;
   color: inherit;
@@ -86,7 +84,7 @@
 
 .reminder-error {
   margin: 0.45rem 0 0;
-  color: #c5221f;
+  color: var(--tp-error);
   font-size: 0.85rem;
 }
 
@@ -104,7 +102,7 @@
   padding: 0.45rem 0;
   border: 0;
   background: transparent;
-  color: #202124;
+  color: var(--tp-text);
   font: inherit;
   cursor: pointer;
 }
@@ -125,7 +123,7 @@
   box-sizing: border-box;
   margin-top: 0.3rem;
   border: 0;
-  border-bottom: 1px solid #dadce0;
+  border-bottom: 1px solid var(--tp-border);
   padding: 0.35rem 0;
   font: inherit;
   color: inherit;
@@ -140,7 +138,7 @@
   border: 0;
   border-radius: 0;
   background: transparent;
-  color: #202124;
+  color: var(--tp-text);
   font: inherit;
   font-weight: 400;
   text-align: left;

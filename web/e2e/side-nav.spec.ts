@@ -62,7 +62,7 @@ test('the top bar names the open menu, and Main menu hides the side names', asyn
 async function expectYellow(locator: Locator) {
   await expect
     .poll(async () => locator.evaluate((el) => getComputedStyle(el).backgroundColor))
-    .toBe('rgb(254, 239, 195)')
+    .toBe('rgb(253, 235, 200)')
 }
 
 async function expectClear(locator: Locator) {

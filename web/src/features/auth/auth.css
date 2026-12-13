@@ -16,9 +16,9 @@
   width: 100%;
   max-width: 22rem;
   padding: 1.5rem;
-  border: 1px solid #dadce0;
+  border: 1px solid var(--tp-border);
   border-radius: 8px;
-  background: #fff;
+  background: var(--tp-surface);
 }
 .auth-form h2 {
   margin: 0 0 0.5rem;
@@ -27,37 +27,37 @@
 }
 .auth-form input {
   padding: 0.6rem 0.7rem;
-  border: 1px solid #dadce0;
+  border: 1px solid var(--tp-border);
   border-radius: 4px;
   font: inherit;
 }
 .auth-form input[aria-invalid="true"] {
-  border-color: #c5221f;
+  border-color: var(--tp-error);
 }
 .auth-form > button {
   margin-top: 0.8rem;
   padding: 0.6rem;
   border: 0;
   border-radius: 4px;
-  background: #1a73e8;
-  color: #fff;
+  background: var(--tp-primary);
+  color: var(--tp-on-primary);
   font: inherit;
   cursor: pointer;
 }
 .auth-form > button:disabled {
-  background: #bdc1c6;
+  background: var(--tp-outline);
   cursor: default;
 }
 .auth-error,
 .auth-field-error {
   margin: 0;
-  color: #c5221f;
+  color: var(--tp-error);
   font-size: 0.875rem;
 }
 .auth-hint,
 .auth-footer {
   margin: 0.4rem 0 0;
-  color: #5f6368;
+  color: var(--tp-text-secondary);
   font-size: 0.875rem;
 }
 .account-menu {
@@ -65,13 +65,13 @@
   align-items: center;
   gap: 0.75rem;
   margin-left: auto;
-  color: #3c4043;
+  color: var(--tp-text);
   font-size: 0.875rem;
 }
 .account-menu button {
   border: 0;
   background: transparent;
-  color: #1a73e8;
+  color: var(--tp-primary);
   font: inherit;
   cursor: pointer;
 }

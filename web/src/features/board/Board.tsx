@@ -3,6 +3,7 @@ import {
   useLayoutEffect,
   useState,
   useRef,
+  type CSSProperties,
   type ReactNode,
 } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
@@ -18,6 +19,8 @@ import { displayedBody } from "../../domain/versioning";
 import { IconButton } from "../../ui/icons";
 import { SideLink } from "../../ui/SideLink";
 import { useSideNames } from "../../ui/sideNames";
+import { useTheme, type Theme } from "../../ui/theme";
+import { noteSurface } from "../labels/colors";
 import { LabelSection } from "../labels/LabelSection";
 import { NotePack } from "./NotePack";
 import {
@@ -107,6 +110,11 @@ export function cardHeading(
   return title || preview || UNTITLED;
 }
 
+/** A colored card's border matches its fill. A default card keeps its 1px border from board.css. */
+function cardSurface(color: string | null, theme: Theme): CSSProperties {
+  const fill = noteSurface(color, theme);
+  return color == null ? { backgroundColor: fill } : { backgroundColor: fill, borderColor: fill };
+}
 function daysLeftLabel(days: number): string {
   return days === 1 ? "1 day left" : `${days} days left`;
 }
@@ -137,6 +145,7 @@ export function NoteCard({
 }) {
   const [hover, setHover] = useState(false);
   const [focus, setFocus] = useState(false);
+  const theme = useTheme();
   const setCard = useNoteCardRef(card.note.id);
   const title = card.version.title;
   const preview = displayedBody(card.version);
@@ -161,7 +170,7 @@ export function NoteCard({
         data-pinned={card.note.isPinned ? "true" : "false"}
         data-color={card.note.color ?? "default"}
         aria-label={cardLabel(title, preview)}
-        style={{ backgroundColor: card.note.color ?? "#ffffff" }}
+        style={cardSurface(card.note.color, theme)}
         onClick={(event) => {
           const target = event.target;
           if (target instanceof Element && target.closest(".note-card-actions"))

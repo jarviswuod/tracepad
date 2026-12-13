@@ -1,7 +1,8 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import type { Label, NoteKind, Uuid } from "../../domain/types";
 import { IconButton } from "../../ui/icons";
-import { NOTE_COLORS } from "./colors";
+import { useTheme } from "../../ui/theme";
+import { NOTE_COLORS, noteSurface } from "./colors";
 import { formatEditedDate } from "./editedDate";
 import "./labels.css";
 
@@ -95,6 +96,7 @@ export function NoteToolbar(props: NoteToolbarProps) {
   const { isArchived, onArchive, renderReminder } = props;
   const [panel, setPanel] = useState<Panel>("closed");
   const [query, setQuery] = useState("");
+  const theme = useTheme();
   const rootRef = useRef<HTMLDivElement>(null);
   const labelInputRef = useRef<HTMLInputElement>(null);
   const open = panel !== "closed";
@@ -341,7 +343,7 @@ export function NoteToolbar(props: NoteToolbarProps) {
                 title={swatch.name}
                 aria-label={`${swatch.name} color`}
                 aria-pressed={note.color === swatch.value}
-                style={{ backgroundColor: swatch.value ?? "#ffffff" }}
+                style={{ backgroundColor: noteSurface(swatch.value, theme) }}
                 onClick={() => note.onColor(swatch.value)}
               />
             ))}

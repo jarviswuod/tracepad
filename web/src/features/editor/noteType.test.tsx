@@ -13,6 +13,7 @@ const here = dirname(fileURLToPath(import.meta.url))
 const editorCss = readFileSync(resolve(here, 'editor.css'), 'utf8')
 const boardCss = readFileSync(resolve(here, '../board/board.css'), 'utf8')
 const labelsCss = readFileSync(resolve(here, '../labels/labels.css'), 'utf8')
+const themeCss = readFileSync(resolve(here, '../../ui/theme.css'), 'utf8')
 
 /** A stand-in for the browser focus ring, so a missing outline:none fails the test. */
 const focusProbe = `
@@ -86,7 +87,7 @@ function installCss() {
   document.getElementById('tracepad-note-type-css')?.remove()
   const style = document.createElement('style')
   style.id = 'tracepad-note-type-css'
-  style.textContent = `${focusProbe}\n${editorCss}\n${boardCss}\n${labelsCss}`
+  style.textContent = `${themeCss}\n${focusProbe}\n${editorCss}\n${boardCss}\n${labelsCss}`
   document.head.appendChild(style)
 }
 
@@ -218,7 +219,8 @@ describe('note type and focus', () => {
     const swatch = getComputedStyle(yellow)
     expect(swatch.outlineStyle).toBe('solid')
     expect(swatch.outlineWidth).toBe('2px')
-    expect(swatch.outlineColor.replaceAll(' ', '')).toBe('rgb(26,115,232)')
+    // --tp-primary in light: navy #080D18.
+    expect(swatch.outlineColor.replaceAll(' ', '')).toBe('rgb(8,13,24)')
 
     const close = within(dialog).getByRole('button', { name: 'Close' })
     close.focus()

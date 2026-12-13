@@ -8,8 +8,8 @@
   gap: 1rem;
   max-width: calc(100% - 2rem);
   box-sizing: border-box;
-  background: #323232;
-  color: #fff;
+  background: var(--tp-snackbar-bg);
+  color: var(--tp-snackbar-text);
   border-radius: 4px;
   padding: 0.75rem 0.75rem 0.75rem 1rem;
   z-index: 20;
@@ -18,7 +18,7 @@
 .snackbar button {
   border: 0;
   background: transparent;
-  color: #8ab4f8;
+  color: var(--tp-snackbar-action);
   font: inherit;
   font-weight: 600;
   cursor: pointer;
@@ -30,18 +30,18 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  background: rgba(32, 33, 36, 0.4);
+  background: var(--tp-scrim);
   z-index: 30;
 }
 
 .dialog {
   width: min(100% - 2rem, 24rem);
   box-sizing: border-box;
-  background: #fff;
-  color: #202124;
+  background: var(--tp-surface-raised);
+  color: var(--tp-text);
   border-radius: 8px;
   padding: 1.25rem 1.5rem;
-  box-shadow: 0 8px 24px rgba(60, 64, 67, 0.3);
+  box-shadow: var(--tp-shadow-2);
 }
 
 .dialog h2 {
@@ -62,7 +62,7 @@
 .dialog-actions button {
   border: 0;
   background: transparent;
-  color: #1a73e8;
+  color: var(--tp-primary);
   font: inherit;
   font-weight: 600;
   cursor: pointer;

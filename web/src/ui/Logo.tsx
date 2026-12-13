@@ -1,3 +1,4 @@
+import { BRAND } from "../features/labels/colors";
 import "./logo.css";
 
 /**
@@ -16,15 +17,15 @@ export function LogoMark({ size, className }: { size: number; className?: string
       aria-hidden="true"
       focusable="false"
     >
-      <rect className="logo-mark-tile" width="64" height="64" rx="14" fill="#080D18" />
-      <rect x="13" y="10" width="38" height="44" rx="7" fill="#F7F4EC" />
-      <path d="M22 21 V43" stroke="#F5A524" strokeWidth="3" />
-      <circle cx="22" cy="21" r="4" fill="#F5A524" />
-      <circle cx="22" cy="32" r="4" fill="#F5A524" />
-      <circle cx="22" cy="43" r="4" fill="#F7F4EC" stroke="#F5A524" strokeWidth="3" />
+      <rect className="logo-mark-tile" width="64" height="64" rx="14" fill={BRAND.navy} />
+      <rect x="13" y="10" width="38" height="44" rx="7" fill={BRAND.cream} />
+      <path d="M22 21 V43" stroke={BRAND.amber} strokeWidth="3" />
+      <circle cx="22" cy="21" r="4" fill={BRAND.amber} />
+      <circle cx="22" cy="32" r="4" fill={BRAND.amber} />
+      <circle cx="22" cy="43" r="4" fill={BRAND.cream} stroke={BRAND.amber} strokeWidth="3" />
       <path
         d="M30 21 H43 M30 32 H40 M30 43 H37"
-        stroke="#080D18"
+        stroke={BRAND.navy}
         strokeWidth="3.5"
         strokeLinecap="round"
         fill="none"

@@ -1,6 +1,8 @@
 import { createContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { noteSurface } from '../features/labels/colors'
 import { IconButton } from './icons'
 import './note-modal.css'
+import { useTheme } from './theme'
 
 /** Set when this modal pins `.editor-actions` outside the scrolling body. */
 export type NoteModalFixedSlot = {
@@ -82,6 +84,7 @@ export function NoteModal({
   children,
 }: NoteModalProps) {
   const panelRef = useRef<HTMLDivElement>(null)
+  const theme = useTheme()
   const actionsHost = useRef<HTMLDivElement>(null)
   const [actionsEl, setActionsEl] = useState<HTMLDivElement | null>(null)
   const fixed = useMemo(() => (fixedBars ? { actionsEl } : null), [fixedBars, actionsEl])
@@ -164,7 +167,8 @@ export function NoteModal({
           aria-modal="true"
           aria-label={label}
           tabIndex={-1}
-          style={{ backgroundColor: color ?? '#ffffff' }}
+          // A default note's modal is raised off the page; in light that is the same white.
+          style={{ backgroundColor: color == null ? 'var(--tp-surface-raised)' : noteSurface(color, theme) }}
         >
           {archivedBar ? <span className="note-archived-bar" /> : null}
           <div className="note-modal-body">{children}</div>

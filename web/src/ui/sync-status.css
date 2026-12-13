@@ -3,14 +3,14 @@
   align-items: center;
   gap: 0.35rem;
   flex: none;
-  color: #5f6368;
+  color: var(--tp-text-secondary);
   font-size: 0.8125rem;
 }
 .sync-status-syncing svg {
   animation: sync-spin 1.2s linear infinite;
 }
 .sync-status-unreachable {
-  color: #c5221f;
+  color: var(--tp-error);
 }
 @keyframes sync-spin {
   to {

@@ -6,9 +6,9 @@
   width: min(100%, 36rem);
   margin: 0 auto 1rem;
   box-sizing: border-box;
-  border: 1px solid #dadce0;
+  border: 1px solid var(--tp-border);
   border-radius: 8px;
-  background: #fff;
+  background: var(--tp-surface);
   padding: 0.75rem 1.75rem 0.75rem 1rem;
 }
 
@@ -48,7 +48,7 @@
   flex: none;
   border: 0;
   background: transparent;
-  color: #3c4043;
+  color: var(--tp-icon);
   font: inherit;
   cursor: pointer;
   padding: 0.15rem 0.15rem;
@@ -129,12 +129,12 @@
 }
 
 .checklist-item button {
-  color: #5f6368;
+  color: var(--tp-icon);
 }
 
 .checklist-add {
   align-self: flex-start;
-  color: #1a73e8;
+  color: var(--tp-primary);
   padding: 0.2rem 0;
 }
 
@@ -154,7 +154,7 @@
   overflow-y: auto;
   overscroll-behavior: contain;
   scrollbar-width: thin;
-  scrollbar-color: #bdc1c6 transparent;
+  scrollbar-color: var(--tp-outline) transparent;
 }
 
 .editor-create > .editor-scroll > * {
@@ -166,7 +166,7 @@
 }
 
 .editor-create > .editor-scroll::-webkit-scrollbar-thumb {
-  background: #bdc1c6;
+  background: var(--tp-outline);
   border-radius: 6px;
 }
 
@@ -187,7 +187,7 @@
 .editor-actions button {
   border: 0;
   background: transparent;
-  color: #1a73e8;
+  color: var(--tp-primary);
   font: inherit;
   cursor: pointer;
   padding: 0.2rem 0;
@@ -197,7 +197,7 @@
 .checklist-item button.icon-button,
 button.checklist-add.icon-button,
 .editor-pin.icon-button {
-  color: #5f6368;
+  color: var(--tp-icon);
 }
 
 .editor-checklist-toggle.icon-button {
@@ -208,8 +208,8 @@ button.checklist-add.icon-button,
 .editor-other-draft {
   margin-top: 0.75rem;
   padding: 0.5rem 0.75rem;
-  border-left: 3px solid #dadce0;
-  color: #5f6368;
+  border-left: 3px solid var(--tp-border);
+  color: var(--tp-text-secondary);
 }
 
 .editor-other-draft-heading {

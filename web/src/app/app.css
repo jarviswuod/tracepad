@@ -16,12 +16,12 @@
   border: 0;
   border-radius: 50%;
   background: transparent;
-  color: #5f6368;
+  color: var(--tp-icon);
   cursor: pointer;
 }
 
 .main-menu:hover {
-  background: rgba(95, 99, 104, 0.08);
+  background: var(--tp-hover);
 }
 
 .top-bar h1 {
@@ -35,7 +35,7 @@
   font-size: 1.375rem;
   font-weight: 400;
   line-height: 1.2;
-  color: #3c4043;
+  color: var(--tp-text);
 }
 
 .top-bar-title {

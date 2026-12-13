@@ -27,7 +27,7 @@ test('the Tracepad logo shows on Notes only, links to Notes, and needs no reques
     wordmark: getComputedStyle(link.querySelector('.logo-wordmark')!).color,
   }))
   expect(colors.wordmark).toBe(colors.title)
-  expect(colors.title).toBe('rgb(60, 64, 67)')
+  expect(colors.title).toBe('rgb(8, 13, 24)')
 
   // A label page shows its name with no logo; Notes brings the logo back, and the logo goes to Notes.
   const nav = page.getByRole('navigation', { name: 'Views' })

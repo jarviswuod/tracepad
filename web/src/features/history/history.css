@@ -14,7 +14,7 @@
 .history-action {
   border: 0;
   background: transparent;
-  color: #1a73e8;
+  color: var(--tp-primary);
   font: inherit;
   cursor: pointer;
   padding: 0.2rem 0;
@@ -22,7 +22,7 @@
 
 .history button:disabled,
 .history-action:disabled {
-  color: #80868b;
+  color: var(--tp-text-secondary);
   cursor: default;
 }
 
@@ -31,14 +31,14 @@
 }
 
 .take-note.history-title {
-  color: #202124;
+  color: var(--tp-text);
   cursor: default;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
 
 .take-note.history-title:hover:not(:disabled) {
-  box-shadow: 0 1px 2px rgba(60, 64, 67, 0.15);
+  box-shadow: var(--tp-shadow-1);
 }
 
 .history-meta,
@@ -47,7 +47,7 @@
   flex-wrap: wrap;
   gap: 0.25rem 0.6rem;
   align-items: baseline;
-  color: #5f6368;
+  color: var(--tp-text-secondary);
   font-size: 0.85rem;
 }
 
@@ -56,14 +56,14 @@
 }
 
 .history-event {
-  border: 1px dashed #dadce0;
+  border: 1px dashed var(--tp-border);
   border-radius: 8px;
   padding: 0.35rem 0.6rem;
 }
 
 .history-kind {
   font-weight: 600;
-  color: #3c4043;
+  color: var(--tp-text);
 }
 
 .history-version-title,
@@ -92,18 +92,18 @@
 }
 
 .compare-pane {
-  border: 1px solid #e0e0e0;
+  border: 1px solid var(--tp-border);
   border-radius: 8px;
   padding: 0.6rem 0.75rem;
   min-width: 0;
 }
 
 .diff-added {
-  color: #0b8043;
-  background-color: #e6f4ea;
+  color: var(--tp-diff-added-text);
+  background-color: var(--tp-diff-added-bg);
 }
 
 .diff-removed {
-  color: #d93025;
-  background-color: #fce8e6;
+  color: var(--tp-diff-removed-text);
+  background-color: var(--tp-diff-removed-bg);
 }

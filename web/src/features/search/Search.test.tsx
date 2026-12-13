@@ -10,6 +10,7 @@ import { AppHeader } from '../../app/AppShell'
 import { AppRoutes } from '../../app/AppRoutes'
 import { openTracepadDb, type TracepadDatabase } from '../../data/db'
 import type { Note, NoteVersion, Reminder } from '../../domain/types'
+import { themeCssText } from '../../test/themeCss'
 
 const opened: TracepadDatabase[] = []
 const names: string[] = []
@@ -129,7 +130,7 @@ function installBoardCss() {
   if (document.getElementById('tracepad-board-css')) return
   const style = document.createElement('style')
   style.id = 'tracepad-board-css'
-  style.textContent = `${boardCssText}\n${modalCssText}`
+  style.textContent = `${themeCssText}\n${boardCssText}\n${modalCssText}`
   document.head.appendChild(style)
 }
 
@@ -139,7 +140,8 @@ function expectArchivedBar(parent: HTMLElement) {
   expect(bar).not.toBeNull()
   expect(parent.firstElementChild).toBe(bar)
   const style = getComputedStyle(bar!)
-  expect(style.backgroundColor).toBe('rgb(26, 115, 232)')
+  // --tp-accent: amber #F5A524.
+  expect(style.backgroundColor).toBe('rgb(245, 165, 36)')
   expect(style.height).toBe('3px')
   const barBox = bar!.getBoundingClientRect()
   const parentBox = parent.getBoundingClientRect()
@@ -467,7 +469,7 @@ describe('search', () => {
     }
   })
 
-  it('puts a blue bar across an archived search result and its open modal', async () => {
+  it('puts an amber bar across an archived search result and its open modal', async () => {
     const db = await open()
     await store(db, note('market'), { title: 'Market', body: 'Fresh apples' })
     await store(db, note('orchard', { isArchived: true }), { title: 'Orchard', body: 'Dried apples' })

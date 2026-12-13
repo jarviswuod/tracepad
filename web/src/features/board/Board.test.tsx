@@ -156,7 +156,7 @@ describe('board', () => {
     expect(pin.style.backgroundColor).toBe('yellow')
     expect(pin).toHaveAttribute('data-color', 'yellow')
     expect(edited).toHaveAttribute('data-color', 'default')
-    expect(edited.style.backgroundColor).toBe('rgb(255, 255, 255)')
+    expect(edited.style.backgroundColor).toBe('var(--tp-surface)')
     expect(screen.getByRole('button', { name: 'Pin, one' })).toHaveTextContent('one')
 
     fireEvent.change(screen.getByLabelText('Sort'), { target: { value: 'created' } })

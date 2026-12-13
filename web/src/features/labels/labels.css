@@ -16,7 +16,8 @@
 .note-open-chip {
   font-size: 0.9rem;
   line-height: 1.2;
-  border: 1px solid rgba(0, 0, 0, 0.38);
+  border: 1px solid var(--tp-chip-bg);
+  background: var(--tp-chip-bg);
   border-radius: 10px;
   padding: 4px 8px;
 }
@@ -24,7 +25,7 @@
 .note-edited {
   flex: none;
   margin-left: auto;
-  color: #5f6368;
+  color: var(--tp-text-secondary);
   font-size: 0.75rem;
   white-space: nowrap;
 }
@@ -50,12 +51,10 @@
   min-width: 220px;
   max-width: 280px;
   box-sizing: border-box;
-  background: #fff;
-  color: #202124;
+  background: var(--tp-surface-raised);
+  color: var(--tp-text);
   border-radius: 8px;
-  box-shadow:
-    0 1px 2px rgba(60, 64, 67, 0.3),
-    0 2px 6px 2px rgba(60, 64, 67, 0.15);
+  box-shadow: var(--tp-shadow-2);
   padding: 0.25rem 0;
 }
 
@@ -71,7 +70,7 @@
   margin: 0.25rem 1rem 0.45rem;
   box-sizing: border-box;
   border: 0;
-  border-bottom: 1px solid #dadce0;
+  border-bottom: 1px solid var(--tp-border);
   padding: 0.35rem 0;
   font: inherit;
   color: inherit;
@@ -86,7 +85,7 @@
   overflow-y: auto;
   overscroll-behavior: contain;
   scrollbar-width: thin;
-  scrollbar-color: #bdc1c6 transparent;
+  scrollbar-color: var(--tp-outline) transparent;
   padding: 0.15rem 0;
 }
 
@@ -95,7 +94,7 @@
 }
 
 .note-label-scroll::-webkit-scrollbar-thumb {
-  background: #bdc1c6;
+  background: var(--tp-outline);
   border-radius: 6px;
 }
 
@@ -126,7 +125,7 @@
   border: 0;
   border-radius: 0;
   background: transparent;
-  color: #202124;
+  color: var(--tp-text);
   font: inherit;
   font-weight: 400;
   text-align: left;
@@ -138,7 +137,7 @@
 .note-modal-actions .note-create-label:hover,
 .editor-actions .note-more-panel button:hover,
 .note-card-actions .note-more-panel button:hover {
-  background: rgba(95, 99, 104, 0.08);
+  background: var(--tp-hover);
 }
 
 .editor-actions .note-more-panel button,
@@ -149,7 +148,7 @@
   border: 0;
   border-radius: 0;
   background: transparent;
-  color: #202124;
+  color: var(--tp-text);
   font: inherit;
   font-weight: 400;
   text-align: left;
@@ -174,7 +173,7 @@
   justify-content: center;
   padding: 8px 12px;
   background: transparent;
-  color: #3c4043;
+  color: var(--tp-icon);
   font-weight: 400;
 }
 
@@ -182,14 +181,14 @@ button.edit-label-delete.icon-button {
   width: 40px;
   height: 40px;
   padding: 8px;
-  color: #5f6368;
+  color: var(--tp-icon);
 }
 
 .note-modal-actions .color-swatch {
   width: 1.75rem;
   height: 1.75rem;
   padding: 0;
-  border: 1px solid rgba(0, 0, 0, 0.2);
+  border: 1px solid var(--tp-border);
   border-radius: 50%;
   font-weight: 400;
 }
@@ -199,13 +198,13 @@ button.edit-label-delete.icon-button {
   height: 1.75rem;
   box-sizing: border-box;
   border-radius: 50%;
-  border: 1px solid rgba(0, 0, 0, 0.2);
+  border: 1px solid var(--tp-border);
   padding: 0;
   cursor: pointer;
 }
 
 .color-swatch[aria-pressed="true"] {
-  outline: 2px solid #1a73e8;
+  outline: 2px solid var(--tp-primary);
   outline-offset: 2px;
 }
 
@@ -222,7 +221,7 @@ button.edit-label-delete.icon-button {
   min-width: 0;
   box-sizing: border-box;
   border: 0;
-  border-bottom: 1px solid #dadce0;
+  border-bottom: 1px solid var(--tp-border);
   padding: 0.4rem 0;
   font: inherit;
   color: inherit;
@@ -234,7 +233,7 @@ button.edit-label-delete.icon-button {
   flex: none;
   border: 0;
   background: transparent;
-  color: #1a73e8;
+  color: var(--tp-primary);
   font: inherit;
   cursor: pointer;
   padding: 0.25rem 0.35rem;
@@ -250,7 +249,7 @@ button.edit-label-delete.icon-button {
   overflow-y: auto;
   overscroll-behavior: contain;
   scrollbar-width: thin;
-  scrollbar-color: #bdc1c6 transparent;
+  scrollbar-color: var(--tp-outline) transparent;
 }
 
 .edit-labels-list::-webkit-scrollbar {
@@ -258,7 +257,7 @@ button.edit-label-delete.icon-button {
 }
 
 .edit-labels-list::-webkit-scrollbar-thumb {
-  background: #bdc1c6;
+  background: var(--tp-outline);
   border-radius: 6px;
 }
 
@@ -289,7 +288,7 @@ button.edit-label-delete.icon-button {
 }
 
 .edit-label-row input {
-  border-bottom: 1px solid #1a73e8;
+  border-bottom: 1px solid var(--tp-primary);
   outline: none;
 }
 
@@ -304,7 +303,7 @@ button.edit-label-delete.icon-button {
   visibility: hidden;
   border: 0;
   background: transparent;
-  color: #5f6368;
+  color: var(--tp-icon);
   font: inherit;
   cursor: pointer;
   padding: 0.35rem 0.15rem;

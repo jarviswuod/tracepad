@@ -184,7 +184,7 @@ async function expectBarAcross(parent: Locator) {
   expect(Math.abs(barBox!.x - box!.x)).toBeLessThanOrEqual(1)
   expect(Math.abs(barBox!.y - box!.y)).toBeLessThanOrEqual(1)
   expect(Math.abs(barBox!.height - 3)).toBeLessThanOrEqual(1)
-  await expect(bar).toHaveCSS('background-color', 'rgb(26, 115, 232)')
+  await expect(bar).toHaveCSS('background-color', 'rgb(245, 165, 36)')
 }
 
 async function labelNote(page: Page, card: string, name: string) {

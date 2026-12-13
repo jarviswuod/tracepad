@@ -6,7 +6,7 @@
   align-items: flex-start;
   justify-content: center;
   padding-top: 48px;
-  background: rgba(32, 33, 36, 0.6);
+  background: var(--tp-scrim);
 }
 
 .note-modal {
@@ -16,12 +16,10 @@
   max-height: calc(100vh - 96px);
   box-sizing: border-box;
   border-radius: 8px;
-  box-shadow:
-    0 4px 8px 3px rgba(60, 64, 67, 0.15),
-    0 1px 3px rgba(60, 64, 67, 0.3);
+  box-shadow: var(--tp-shadow-2);
   overflow: visible;
-  font-family: system-ui, sans-serif;
-  color: #202124;
+  font-family: var(--tp-font);
+  color: var(--tp-text);
   outline: none;
 }
 
@@ -32,7 +30,7 @@
   width: 100%;
   height: 3px;
   margin: 0;
-  background: #1a73e8;
+  background: var(--tp-accent);
 }
 
 .note-modal-body {
@@ -42,7 +40,7 @@
   overflow-y: auto;
   overscroll-behavior: contain;
   scrollbar-width: thin;
-  scrollbar-color: #bdc1c6 transparent;
+  scrollbar-color: var(--tp-outline) transparent;
 }
 
 .note-modal-body::-webkit-scrollbar {
@@ -50,7 +48,7 @@
 }
 
 .note-modal-body::-webkit-scrollbar-thumb {
-  background: #bdc1c6;
+  background: var(--tp-outline);
   border-radius: 6px;
 }
 
@@ -82,7 +80,7 @@
   border: 0;
   border-radius: 4px;
   background: transparent;
-  color: #202124;
+  color: var(--tp-text);
   font: inherit;
   font-weight: 500;
   cursor: pointer;
@@ -90,7 +88,7 @@
 }
 
 .note-modal-actions button:hover {
-  background: rgba(95, 99, 104, 0.157);
+  background: var(--tp-pressed);
 }
 
 .note-modal-actions button.icon-button {
@@ -99,7 +97,7 @@
   padding: 8px;
   border-radius: 50%;
   font-weight: 400;
-  color: #5f6368;
+  color: var(--tp-icon);
 }
 
 /* Edit labels: narrow, near the top, only as tall as its rows. */
@@ -123,5 +121,5 @@
 
 .note-modal-labels .note-modal-actions {
   flex: none;
-  border-top: 1px solid #e0e0e0;
+  border-top: 1px solid var(--tp-border);
 }

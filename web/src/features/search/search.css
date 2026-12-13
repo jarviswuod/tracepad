@@ -11,13 +11,13 @@
   flex: 1 1 12rem;
   min-width: 0;
   box-sizing: border-box;
-  border: 1px solid #e0e0e0;
+  border: 1px solid var(--tp-border);
   border-radius: 8px;
-  background: #fff;
-  box-shadow: 0 1px 2px rgba(60, 64, 67, 0.15);
+  background: var(--tp-surface-container);
+  box-shadow: var(--tp-shadow-1);
   padding: 0.6rem 0.85rem;
   font: inherit;
-  color: #202124;
+  color: var(--tp-text);
 }
 
 .search-row label {
@@ -25,5 +25,5 @@
   align-items: center;
   gap: 0.4rem;
   white-space: nowrap;
-  color: #5f6368;
+  color: var(--tp-text-secondary);
 }

@@ -268,7 +268,7 @@ test("two offline edits of one note: the first to sync merges, the later gets a 
     await expect(incoming.locator(".diff-added")).toHaveText("Tea");
     await expect(outgoing.locator(".diff-removed")).toHaveCSS(
       "color",
-      "rgb(217, 48, 37)",
+      "rgb(197, 34, 31)",
     );
     await expect(incoming.locator(".diff-added")).toHaveCSS(
       "color",
