@@ -45,7 +45,7 @@ test('the top bar names the open menu, and Main menu hides the side names', asyn
   await expect(nav).toHaveClass(/is-collapsed/)
   await expect(label).not.toContainText('6 mths')
   await expect(notes).not.toContainText('Notes')
-  await expect(page.getByRole('button', { name: 'Grid', exact: true })).not.toContainText('Grid')
+  await expect(page.getByRole('button', { name: 'List view', exact: true })).not.toContainText('List')
   await expect(heading).toHaveAccessibleName('6 mths daily coding TODO')
   await expectYellow(label)
   const box = await label.boundingBox()

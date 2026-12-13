@@ -89,7 +89,6 @@ type NotesHomeProps = {
   /** Open this note in the editor on arrival, as "Back to note" from history does. */
   openNoteId: Uuid | null;
   onSort: (sort: BoardSort) => void;
-  onLayout: (layout: BoardLayout) => void;
   onHistory: (noteId: Uuid) => void;
   /** The conflict badge on a card opens the compare screen. */
   onConflict?: (noteId: Uuid) => void;
@@ -102,7 +101,6 @@ export function NotesHome({
   layout,
   openNoteId,
   onSort,
-  onLayout,
   onHistory,
   onConflict,
 }: NotesHomeProps) {
@@ -580,8 +578,6 @@ export function NotesHome({
         openNoteId={opened?.noteId ?? null}
         createDisabled={deviceId == null}
         ready={ready}
-        onSort={onSort}
-        onLayout={onLayout}
         onOpen={(noteId) => void openNote(noteId)}
         onCreate={startNote}
         onRestore={(noteId) => void restore(noteId)}

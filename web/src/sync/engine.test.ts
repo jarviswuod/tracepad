@@ -390,6 +390,44 @@ describe("a dropped pull", () => {
 });
 
 describe("backoff", () => {
+  it('runs one push then pull on "manual", like the other triggers', async () => {
+    const first = exchange("push", "first push");
+    const db = await openDevice(LAPTOP);
+    await queue(db, first.request.body!.rows.map(outboxFromWire));
+    const seen = stubServer((request) =>
+      request.path === "/sync/push"
+        ? json(200, first.response.body)
+        : json(200, { changes: [], bookmark: 0, has_more: false }),
+    );
+    const { engine } = engineFor(db);
+    await engine.sync("manual");
+    expect(seen.map((request) => request.path)).toEqual([
+      "/sync/push",
+      "/sync/pull",
+    ]);
+    expect((await db.getAll("outbox")).every((row) => row.status === "sent")).toBe(true);
+    expect(syncStatus(engine.getState())).toEqual({ kind: "synced" });
+  });
+
+  it('does not wait out a backoff on "manual": the Refresh button syncs now', async () => {
+    const db = await openDevice(PHONE);
+    const clock = 1_000_000;
+    let up = false;
+    const seen = stubServer((request) =>
+      up
+        ? pullFromFixtures(request)!
+        : problem(503, { status: 503, detail: "down" }),
+    );
+    const { engine } = engineFor(db, { now: () => clock });
+    await engine.sync("open");
+    await engine.sync("interval");
+    expect(seen).toHaveLength(1);
+    up = true;
+    await engine.sync("manual");
+    expect(seen.length).toBeGreaterThan(1);
+    expect(syncStatus(engine.getState())).toEqual({ kind: "synced" });
+  });
+
   it("doubles the wait each time, up to a cap", () => {
     expect([1, 2, 3, 4, 5].map((n) => backoffDelay(n))).toEqual([
       1000, 2000, 4000, 8000, 16000,

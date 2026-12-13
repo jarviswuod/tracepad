@@ -129,7 +129,7 @@ test('the create box and the open note grow, and a card shows its action row', a
 
 test('a one-line preview keeps its gap and hover does not move the card below', async ({ page }) => {
   await page.goto('/')
-  await page.getByRole('button', { name: 'List', exact: true }).click()
+  await page.getByRole('button', { name: 'List view', exact: true }).click()
   await expect(page.getByRole('list', { name: 'Board' })).toHaveAttribute('data-layout', 'list')
 
   await saveNote(page, 'Below', null)

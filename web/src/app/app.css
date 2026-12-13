@@ -1,18 +1,32 @@
+/* Keep's top bar (task 37.5): 64px, a line along the bottom, and a shadow once the page scrolls. */
 .top-bar {
+  position: sticky;
+  top: 0;
+  z-index: 10;
   display: flex;
   align-items: center;
-  gap: 1rem;
-  padding: 0.75rem 1rem 0;
+  gap: 4px;
+  box-sizing: border-box;
+  height: 64px;
+  padding: 8px;
+  border-bottom: 1px solid var(--tp-border);
+  background: var(--tp-bg);
+}
+
+.top-bar.is-scrolled {
+  box-shadow: var(--tp-shadow-1);
 }
 
 .main-menu {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 3rem;
-  height: 3rem;
+  box-sizing: border-box;
+  width: 48px;
+  height: 48px;
   flex: none;
-  margin-left: -0.35rem;
+  margin: 0 0 0 4px;
+  padding: 12px;
   border: 0;
   border-radius: 50%;
   background: transparent;
@@ -28,17 +42,21 @@
   display: flex;
   align-items: center;
   gap: 0.7rem;
-  margin: 0;
+  box-sizing: border-box;
+  width: 232px;
+  min-width: 0;
   flex: none;
-  min-width: 15rem;
-  max-width: 24rem;
+  margin: 0;
+  padding-left: 4px;
   font-size: 1.375rem;
   font-weight: 400;
   line-height: 1.2;
   color: var(--tp-text);
 }
 
+/* A page name in place of the logo. The logo keeps the h1's color (task 37.2). */
 .top-bar-title {
+  color: var(--tp-text-secondary);
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -54,10 +72,32 @@
   text-decoration: none;
 }
 
+/* The search fills the middle; the round buttons sit together at the right end. */
 .top-bar .search-row {
-  margin: 0;
   flex: 1 1 auto;
-  width: auto;
-  max-width: 48rem;
   min-width: 0;
+  margin: 0 auto 0 0;
+  padding-right: 16px;
+}
+
+.top-bar .settings-menu,
+.top-bar .account-menu {
+  margin-left: 0;
+}
+
+.sort-menu {
+  position: relative;
+  flex: none;
+}
+
+.top-bar button.header-button {
+  width: 48px;
+  height: 48px;
+  padding: 12px;
+  flex: none;
+  color: var(--tp-icon);
+}
+
+.top-bar button.header-button:hover:not(:disabled) {
+  background: var(--tp-hover);
 }

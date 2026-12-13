@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
 import {
   Navigate,
   Outlet,
@@ -9,9 +9,12 @@ import {
   useParams,
 } from "react-router-dom";
 import type { TracepadDatabase } from "../data/db";
-import type { BoardSort, TimeSort } from "../data/notes";
 import type { Uuid } from "../domain/types";
-import type { BoardLayout } from "../features/board/Board";
+import {
+  BoardSettingsProvider,
+  useBoardSettings,
+  type BoardSettings,
+} from "../features/board/boardSettings";
 import { boardReturnPath } from "../features/board/viewPath";
 import { DeleteAccountPage } from "../features/auth/DeleteAccountPage";
 import { ForgotPasswordPage } from "../features/auth/ForgotPasswordPage";
@@ -21,38 +24,6 @@ import { ResetPasswordPage } from "../features/auth/ResetPasswordPage";
 import { NotesHome } from "../features/editor/NotesHome";
 import { ConflictPage } from "../features/conflicts/ConflictPage";
 import { HistoryPage } from "../features/history/History";
-
-const BOARD_SORT_KEY = "tracepad.boardSort";
-const BOARD_CUSTOM_BASE_KEY = "tracepad.boardCustomBase";
-
-function storedSort(): BoardSort {
-  try {
-    const value = localStorage.getItem(BOARD_SORT_KEY);
-    if (value === "edited" || value === "created" || value === "custom")
-      return value;
-  } catch {
-    // A blocked storage API leaves the default sort.
-  }
-  return "edited";
-}
-
-function storedCustomBase(): TimeSort {
-  try {
-    if (localStorage.getItem(BOARD_CUSTOM_BASE_KEY) === "created")
-      return "created";
-  } catch {
-    // A blocked storage API leaves recently edited as the custom base.
-  }
-  return "edited";
-}
-
-type BoardSettings = {
-  sort: BoardSort;
-  customBase: TimeSort;
-  layout: BoardLayout;
-  onSort: (sort: BoardSort) => void;
-  onLayout: (layout: BoardLayout) => void;
-};
 
 type BoardLocationState = { openNoteId?: Uuid } | null;
 type HistoryLocationState = {
@@ -65,41 +36,16 @@ type HistoryLocationState = {
  * and a note's conflict compare screen at `/conflict/<note>`.
  */
 export function AppRoutes({ db }: { db: TracepadDatabase }) {
-  // Sort and layout stay here, off the URL, so history keeps the board's layout.
-  // Sort is remembered so a drag's custom order is still there after a reload.
-  const [sort, setSort] = useState<BoardSort>(storedSort);
-  const [customBase, setCustomBase] = useState<TimeSort>(storedCustomBase);
-  const [layout, setLayout] = useState<BoardLayout>("grid");
+  // The header's Sort and layout buttons share these. Outside the app shell, this provides its own.
+  return (
+    <BoardSettingsProvider>
+      <RoutesWithSettings db={db} />
+    </BoardSettingsProvider>
+  );
+}
 
-  function changeSort(next: BoardSort) {
-    if (next === "custom" && sort !== "custom") setCustomBase(sort);
-    setSort(next);
-  }
-
-  useEffect(() => {
-    try {
-      localStorage.setItem(BOARD_SORT_KEY, sort);
-    } catch {
-      // The order still applies for this visit.
-    }
-  }, [sort]);
-
-  useEffect(() => {
-    try {
-      localStorage.setItem(BOARD_CUSTOM_BASE_KEY, customBase);
-    } catch {
-      // The order still applies for this visit.
-    }
-  }, [customBase]);
-
-  const settings: BoardSettings = {
-    sort,
-    customBase,
-    layout,
-    onSort: changeSort,
-    onLayout: setLayout,
-  };
-
+function RoutesWithSettings({ db }: { db: TracepadDatabase }) {
+  const settings = useBoardSettings()!;
   return (
     <Routes>
       <Route path="/" element={<Navigate to="/home" replace />} />
@@ -156,7 +102,6 @@ function BoardRoute({
         layout={settings.layout}
         openNoteId={openNoteId}
         onSort={settings.onSort}
-        onLayout={settings.onLayout}
         onHistory={(noteId) =>
           navigate(`/history/${noteId}`, {
             state: { boardPath: location.pathname },

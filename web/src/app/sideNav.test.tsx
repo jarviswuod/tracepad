@@ -6,6 +6,7 @@ import { openTracepadDb, type TracepadDatabase } from '../data/db'
 import { SideNamesProvider } from '../ui/sideNames'
 import { AppHeader } from './AppShell'
 import { AppRoutes } from './AppRoutes'
+import { BoardSettingsProvider } from '../features/board/boardSettings'
 
 const opened: TracepadDatabase[] = []
 const names: string[] = []
@@ -28,8 +29,10 @@ async function renderHome(db: TracepadDatabase) {
   render(
     <MemoryRouter initialEntries={['/home']}>
       <SideNamesProvider>
-        <AppHeader />
-        <AppRoutes db={db} />
+        <BoardSettingsProvider>
+          <AppHeader />
+          <AppRoutes db={db} />
+        </BoardSettingsProvider>
       </SideNamesProvider>
     </MemoryRouter>,
   )
@@ -101,8 +104,8 @@ describe('side navigation', () => {
     expect(notes.querySelector('.side-link-name')).toHaveTextContent('Notes')
     expect(work.querySelector('.side-link-name')).toHaveTextContent('Work')
     expect(edit.querySelector('.side-link-name')).toHaveTextContent('Edit labels')
-    expect(screen.getByRole('button', { name: 'Grid' }).textContent?.trim() ?? '').toBe('')
-    expect(screen.getByRole('button', { name: 'List' }).textContent?.trim() ?? '').toBe('')
+    expect(screen.getByRole('button', { name: 'List view' }).textContent?.trim() ?? '').toBe('')
+    expect(screen.getByRole('button', { name: 'Sort' }).textContent?.trim() ?? '').toBe('')
 
     fireEvent.click(menu)
     expect(menu).toHaveAttribute('aria-expanded', 'false')
@@ -114,7 +117,7 @@ describe('side navigation', () => {
     expect(work).toHaveAccessibleName('Work')
     expect(notes.querySelector('svg')).not.toBeNull()
     expect(notes).toHaveAttribute('aria-current', 'page')
-    expect(screen.getByRole('button', { name: 'Grid' }).textContent?.trim() ?? '').toBe('')
+    expect(screen.getByRole('button', { name: 'List view' }).textContent?.trim() ?? '').toBe('')
 
     fireEvent.click(menu)
     expect(menu).toHaveAttribute('aria-expanded', 'true')

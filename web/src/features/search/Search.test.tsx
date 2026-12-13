@@ -8,6 +8,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { MemoryRouter, Router, UNSAFE_createMemoryHistory, useLocation } from 'react-router-dom'
 import { AppHeader } from '../../app/AppShell'
 import { AppRoutes } from '../../app/AppRoutes'
+import { BoardSettingsProvider } from '../board/boardSettings'
 import { openTracepadDb, type TracepadDatabase } from '../../data/db'
 import type { Note, NoteVersion, Reminder } from '../../domain/types'
 import { themeCssText } from '../../test/themeCss'
@@ -72,8 +73,10 @@ async function store(db: TracepadDatabase, row: Note, text: { title: string; bod
 async function renderHome(db: TracepadDatabase, path = '/home') {
   render(
     <MemoryRouter initialEntries={[path]}>
-      <AppHeader />
-      <AppRoutes db={db} />
+      <BoardSettingsProvider>
+        <AppHeader />
+        <AppRoutes db={db} />
+      </BoardSettingsProvider>
     </MemoryRouter>,
   )
   await waitFor(() => expect(screen.getByRole('button', { name: 'Take a note' })).toBeEnabled())
@@ -486,7 +489,7 @@ describe('search', () => {
     expect(normal.querySelector('.note-archived-bar')).toBeNull()
     expect(normal).not.toHaveTextContent('Archived')
 
-    fireEvent.click(screen.getByRole('button', { name: 'List' }))
+    fireEvent.click(screen.getByRole('button', { name: 'List view' }))
     expect(screen.getByRole('list', { name: 'Board' })).toHaveAttribute('data-layout', 'list')
     expectArchivedBar(screen.getByRole('button', { name: 'Orchard, Dried apples' }))
     expect(screen.getByRole('button', { name: 'Market, Fresh apples' }).querySelector('.note-archived-bar')).toBeNull()

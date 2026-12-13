@@ -14,7 +14,8 @@
   width: 15rem;
   flex: none;
   position: sticky;
-  top: 0.5rem;
+  /* Below the 64px sticky top bar. */
+  top: calc(64px + 0.5rem);
 }
 
 .side-links,
@@ -82,12 +83,15 @@
   margin: 0 0 0.75rem;
 }
 
+/* The only control left in the board toolbar (task 37.5): a text button on Trash. */
 .empty-trash {
   margin-right: auto;
   border: 0;
   background: transparent;
-  color: var(--tp-primary);
-  font: inherit;
+  color: var(--tp-accent-text);
+  font-family: var(--tp-font);
+  font-size: 0.875rem;
+  font-weight: 500;
   cursor: pointer;
   padding: 0.35rem 0.2rem;
 }

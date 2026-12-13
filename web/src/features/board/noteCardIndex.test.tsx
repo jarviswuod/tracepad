@@ -3,6 +3,8 @@ import { deleteDB } from 'idb'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { AppRoutes } from '../../app/AppRoutes'
+import { AppHeader } from '../../app/AppShell'
+import { BoardSettingsProvider } from './boardSettings'
 import { openTracepadDb, type TracepadDatabase } from '../../data/db'
 import type { Note, NoteVersion } from '../../domain/types'
 import { noteCardElement } from './noteCardIndex'
@@ -122,8 +124,10 @@ async function store(db: TracepadDatabase, row: Note, title: string, body: strin
 async function renderHome(db: TracepadDatabase) {
   render(
     <MemoryRouter>
-      <h1>Tracepad</h1>
-      <AppRoutes db={db} />
+      <BoardSettingsProvider>
+        <AppHeader />
+        <AppRoutes db={db} />
+      </BoardSettingsProvider>
     </MemoryRouter>,
   )
   await waitFor(() => expect(screen.getByRole('button', { name: 'Take a note' })).toBeEnabled())
@@ -155,7 +159,7 @@ describe('note ids stay off the page', () => {
     expect(noteCardElement(alphaId)).toBeInstanceOf(HTMLElement)
     expect(noteCardElement(betaId)).toBeInstanceOf(HTMLElement)
 
-    fireEvent.click(screen.getByRole('button', { name: 'List' }))
+    fireEvent.click(screen.getByRole('button', { name: 'List view' }))
     expect(screen.getByRole('list', { name: 'Board' })).toHaveAttribute('data-layout', 'list')
     expectBoardHides(alphaId, betaId)
     expect(noteCardElement(alphaId)?.querySelector('.note-card')).toHaveAccessibleName('Alpha, one')

@@ -14,6 +14,8 @@ import {
   UNKNOWN_LABEL_ID,
 } from '../features/board/viewPath'
 import { AppRoutes } from './AppRoutes'
+import { AppHeader } from './AppShell'
+import { BoardSettingsProvider } from '../features/board/boardSettings'
 
 const opened: TracepadDatabase[] = []
 const names: string[] = []
@@ -77,6 +79,19 @@ function renderAt(db: TracepadDatabase, path: string) {
     <MemoryRouter initialEntries={[path]}>
       <PathProbe />
       <AppRoutes db={db} />
+    </MemoryRouter>,
+  )
+}
+
+/** The real top bar too, for its Sort and layout buttons. */
+function renderWithHeaderAt(db: TracepadDatabase, path: string) {
+  render(
+    <MemoryRouter initialEntries={[path]}>
+      <PathProbe />
+      <BoardSettingsProvider>
+        <AppHeader />
+        <AppRoutes db={db} />
+      </BoardSettingsProvider>
     </MemoryRouter>,
   )
 }
@@ -148,7 +163,7 @@ describe('view routes', () => {
   it('sends / to /home and maps each path to its view', async () => {
     const db = await open()
     await db.put('labels', { id: 'work', userId: null, name: 'Work', updatedAt: now })
-    renderAt(db, '/')
+    renderWithHeaderAt(db, '/')
 
     await waitFor(() => expect(pathName()).toBe('/home'))
     await expectCurrent('Notes')
@@ -171,10 +186,12 @@ describe('view routes', () => {
     await expectCurrent('Work')
     expect(within(views()).getByRole('button', { name: 'Notes' })).not.toHaveAttribute('aria-current')
 
-    fireEvent.change(screen.getByLabelText('Sort'), { target: { value: 'created' } })
-    fireEvent.click(screen.getByRole('button', { name: 'List' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Sort' }))
+    fireEvent.click(screen.getByRole('menuitemradio', { name: 'Newest created' }))
+    fireEvent.click(screen.getByRole('button', { name: 'List view' }))
     expect(pathName()).toBe('/label/Work')
-    expect(screen.getByLabelText('Sort')).toHaveValue('created')
+    fireEvent.click(screen.getByRole('button', { name: 'Sort' }))
+    expect(screen.getByRole('menuitemradio', { name: 'Newest created' })).toHaveAttribute('aria-checked', 'true')
     expect(screen.getByRole('list', { name: 'Board' })).toHaveAttribute('data-layout', 'list')
   })
 

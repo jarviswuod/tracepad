@@ -96,9 +96,18 @@ test('the menu sits under the gear, aligned to its right edge, styled as approve
   await expect(gear).toHaveCSS('height', '48px')
   await expect(gear).toHaveCSS('border-radius', '50%')
   await expect(gear.locator('svg')).toHaveCSS('width', '24px')
-  // A guest has no sync status, so the gear follows the search box and comes just before Log in.
+  // A guest has no sync status or Refresh, so Sort and the layout button follow the search box,
+  // and the gear comes just before Log in (task 37.5).
   await expect(page.getByRole('link', { name: 'Log in' })).toBeVisible()
-  expect(await headerOrder(page)).toEqual(['main-menu', 'H1', 'search-row', 'settings-menu', 'account-menu'])
+  expect(await headerOrder(page)).toEqual([
+    'main-menu',
+    'H1',
+    'search-row',
+    'sort-menu',
+    'icon-button',
+    'settings-menu',
+    'account-menu',
+  ])
   await gear.click()
   const menu = page.getByRole('menu', { name: 'Settings' })
   const gearBox = (await gear.boundingBox())!
@@ -168,10 +177,10 @@ test('the choice stays after log out: it belongs to the browser', async ({ page 
   await page.getByLabel('Password').fill('correct horse')
   await page.getByRole('button', { name: 'Create account' }).click()
   await expect(page).toHaveURL(/\/home$/)
-  // Signed in, the gear sits after the sync status and just before the account control.
+  // Signed in: the sync status, Refresh, Sort, the layout button, the gear, then the account control.
   await expect(page.locator('.sync-status')).toBeVisible()
   const order = await headerOrder(page)
-  expect(order.slice(-3)).toEqual(['sync-status', 'settings-menu', 'account-menu'])
+  expect(order.slice(-6)).toEqual(['sync-status', 'icon-button', 'sort-menu', 'icon-button', 'settings-menu', 'account-menu'])
   await chooseTheme(page, 'Dark')
   await page.getByRole('button', { name: 'Log out' }).click()
   await expect(page.getByRole('link', { name: 'Log in' })).toBeVisible()

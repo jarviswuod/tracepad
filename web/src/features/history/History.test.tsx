@@ -4,6 +4,8 @@ import { deleteDB } from 'idb'
 import { MemoryRouter, Router, UNSAFE_createMemoryHistory } from 'react-router-dom'
 import { afterEach, describe, expect, it } from 'vitest'
 import { AppRoutes } from '../../app/AppRoutes'
+import { AppHeader } from '../../app/AppShell'
+import { BoardSettingsProvider } from '../board/boardSettings'
 import type { HistoryEvent, Label, Note, NoteVersion } from '../../domain/types'
 import { openTracepadDb, type TracepadDatabase } from '../../data/db'
 import { formatHistoryTime } from './timeline'
@@ -103,6 +105,18 @@ function renderAt(db: TracepadDatabase, path: string) {
     <MemoryRouter initialEntries={[path]}>
       <h1>Tracepad</h1>
       <AppRoutes db={db} />
+    </MemoryRouter>,
+  )
+}
+
+/** The real top bar too, for the board's layout button. */
+function renderWithHeaderAt(db: TracepadDatabase, path: string) {
+  render(
+    <MemoryRouter initialEntries={[path]}>
+      <BoardSettingsProvider>
+        <AppHeader />
+        <AppRoutes db={db} />
+      </BoardSettingsProvider>
     </MemoryRouter>,
   )
 }
@@ -218,13 +232,16 @@ describe('history page', () => {
 
   it('opens in the board’s current layout and toggles grid and list', async () => {
     const db = await seed()
-    renderAt(db, '/')
-    fireEvent.click(await screen.findByRole('button', { name: 'List' }))
+    renderWithHeaderAt(db, '/')
+    fireEvent.click(await screen.findByRole('button', { name: 'List view' }))
     fireEvent.click(await screen.findByRole('button', { name: 'Groceries, beta' }))
     await openVersionHistory()
 
     const list = await historyList()
     expect(list).toHaveAttribute('data-layout', 'list')
+    // The header's Sort and layout buttons belong to the board, not history.
+    expect(screen.queryByRole('button', { name: 'Sort' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Grid view' })).toBeNull()
     expect(screen.getByRole('button', { name: 'List' })).toHaveAttribute('aria-pressed', 'true')
     fireEvent.click(screen.getByRole('button', { name: 'Grid' }))
     expect(list).toHaveAttribute('data-layout', 'grid')

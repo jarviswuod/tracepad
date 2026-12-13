@@ -166,7 +166,7 @@ test('clears search on Archive, then searches archived notes, and marks them on 
   await expect(page.getByRole('button', { name: 'Kitchen, Apples', exact: true }).locator('.note-archived-bar')).toHaveCount(0)
   await expectBarAcross(archived)
 
-  await page.getByRole('button', { name: 'List', exact: true }).click()
+  await page.getByRole('button', { name: 'List view', exact: true }).click()
   await expectBarAcross(archived)
 
   await archived.click()

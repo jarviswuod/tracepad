@@ -27,14 +27,15 @@ export const MAX_DELAY_MS = 5 * 60_000;
 /** A save is followed by a short pause, so a burst of saves makes one sync. */
 const AFTER_SAVE_DELAY_MS = 300;
 
-/** Why a sync was asked for. Coming online skips any backoff wait. */
+/** Why a sync was asked for. Coming online and the Refresh button skip any backoff wait. */
 export type SyncTrigger =
   | "open"
   | "online"
   | "interval"
   | "save"
   | "editor-closed"
-  | "retry";
+  | "retry"
+  | "manual";
 
 export type SyncEngineOptions = {
   db: TracepadDatabase;
@@ -244,7 +245,7 @@ export function createSyncEngine(options: SyncEngineOptions): SyncEngine {
     if (trigger === "online") {
       failures = 0;
       retryAt = 0;
-    } else if (now() < retryAt) {
+    } else if (trigger !== "manual" && now() < retryAt) {
       return Promise.resolve();
     }
     running = runOnce().finally(() => {

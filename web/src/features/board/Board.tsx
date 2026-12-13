@@ -47,8 +47,6 @@ type BoardProps = {
   openNoteId: Uuid | null;
   createDisabled: boolean;
   ready: boolean;
-  onSort: (sort: BoardSort) => void;
-  onLayout: (layout: BoardLayout) => void;
   onOpen: (noteId: Uuid) => void;
   onCreate: () => void;
   onRestore: (noteId: Uuid) => void;
@@ -520,8 +518,6 @@ export function Board({
   openNoteId,
   createDisabled,
   ready,
-  onSort,
-  onLayout,
   onOpen,
   onCreate,
   onRestore,
@@ -610,27 +606,6 @@ export function Board({
             Empty trash
           </button>
         ) : null}
-        <label htmlFor="board-sort">
-          Sort
-          <select
-            id="board-sort"
-            value={sort}
-            onChange={(event) => {
-              const value = event.target.value;
-              if (
-                value === "edited" ||
-                value === "created" ||
-                value === "custom"
-              )
-                onSort(value);
-            }}
-          >
-            <option value="edited">Recently edited</option>
-            <option value="created">Newest created</option>
-            <option value="custom">Custom</option>
-          </select>
-        </label>
-        <LayoutToggle layout={layout} onLayout={onLayout} />
       </div>
       {ready && cards.length === 0 && editor == null ? (
         <p className="empty-state">

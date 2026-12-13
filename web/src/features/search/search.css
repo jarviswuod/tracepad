@@ -1,29 +1,70 @@
+/* Keep's search box in the top bar (task 37.5). */
 .search-row {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
   gap: 0.75rem;
-  width: min(100%, 36rem);
-  margin: 0 auto 0.75rem;
+  min-width: 0;
 }
 
-.search-row input[type='search'] {
-  flex: 1 1 12rem;
+.search-box {
+  display: flex;
+  align-items: center;
+  flex: 1 1 auto;
   min-width: 0;
+  max-width: 720px;
+  height: 48px;
   box-sizing: border-box;
-  border: 1px solid var(--tp-border);
+  padding: 0 4px;
+  border: 0;
   border-radius: 8px;
   background: var(--tp-surface-container);
+}
+
+.search-box:focus-within {
+  background: var(--tp-surface-raised);
   box-shadow: var(--tp-shadow-1);
-  padding: 0.6rem 0.85rem;
-  font: inherit;
+}
+
+.search-box button.icon-button {
+  width: 40px;
+  height: 40px;
+  padding: 8px;
+  flex: none;
+  color: var(--tp-icon);
+}
+
+.search-box input[type='search'] {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 100%;
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0 8px;
+  border: 0;
+  outline: none;
+  background: transparent;
+  font-family: var(--tp-font);
+  font-size: 1rem;
   color: var(--tp-text);
+  appearance: none;
+}
+
+.search-box input[type='search']::placeholder {
+  color: var(--tp-text-secondary);
+  opacity: 1;
+}
+
+/* The clear button is ours; hide the browser's own. */
+.search-box input[type='search']::-webkit-search-cancel-button {
+  appearance: none;
 }
 
 .search-row label {
   display: inline-flex;
   align-items: center;
   gap: 0.4rem;
+  flex: none;
   white-space: nowrap;
+  font-size: 0.875rem;
   color: var(--tp-text-secondary);
 }

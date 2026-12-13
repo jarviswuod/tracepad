@@ -3,6 +3,8 @@ import { deleteDB } from 'idb'
 import { afterEach, describe, expect, it } from 'vitest'
 import { MemoryRouter } from 'react-router-dom'
 import { AppRoutes } from '../app/AppRoutes'
+import { AppHeader } from '../app/AppShell'
+import { BoardSettingsProvider } from '../features/board/boardSettings'
 import { openTracepadDb, type TracepadDatabase } from '../data/db'
 import type { Note, NoteVersion } from '../domain/types'
 import { ReminderControl } from '../features/reminders/ReminderControl'
@@ -68,8 +70,10 @@ function version(row: Note, title = 'Shopping', body = 'Milk'): NoteVersion {
 async function renderHome(db: TracepadDatabase) {
   render(
     <MemoryRouter>
-      <h1>Tracepad</h1>
-      <AppRoutes db={db} />
+      <BoardSettingsProvider>
+        <AppHeader />
+        <AppRoutes db={db} />
+      </BoardSettingsProvider>
     </MemoryRouter>,
   )
   await waitFor(() => expect(screen.getByRole('button', { name: 'Take a note' })).toBeEnabled())
@@ -118,9 +122,10 @@ describe('Keep icons', () => {
     expectSideLink(within(nav).getByRole('button', { name: 'Edit labels' }), 'Edit labels')
     expect(within(nav).getByRole('button', { name: 'Notes' })).toHaveAttribute('aria-current', 'page')
 
-    expectIconOnly(screen.getByRole('button', { name: 'Grid' }), 'Grid')
-    expectIconOnly(screen.getByRole('button', { name: 'List' }), 'List')
-    expect(screen.getByRole('button', { name: 'Grid' })).toHaveAttribute('aria-pressed', 'true')
+    expectIconOnly(screen.getByRole('button', { name: 'List view' }), 'List view')
+    fireEvent.click(screen.getByRole('button', { name: 'List view' }))
+    expectIconOnly(screen.getByRole('button', { name: 'Grid view' }), 'Grid view')
+    fireEvent.click(screen.getByRole('button', { name: 'Grid view' }))
 
     fireEvent.click(within(nav).getByRole('button', { name: 'Edit labels' }))
     const dialog = await screen.findByRole('dialog', { name: 'Edit labels' })
