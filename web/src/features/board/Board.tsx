@@ -17,7 +17,7 @@ import type {
 import { groupBoardByDay, type DayGroup } from "../../domain/boardDays";
 import type { Label, Uuid } from "../../domain/types";
 import { displayedBody } from "../../domain/versioning";
-import { useScreenWidth } from "../../ui/breakpoints";
+import { useScreenWidth, useTouchScreen } from "../../ui/breakpoints";
 import { Icon, IconButton, type IconName } from "../../ui/icons";
 import { LogoMark, LogoWordmark } from "../../ui/Logo";
 import { focusables, lockPageScroll } from "../../ui/NoteModal";
@@ -80,24 +80,6 @@ export function editedAfterTrashText(
 ): string {
   const where = editedBy === localDeviceId ? "this device" : "another device";
   return `Edited on ${where} after being trashed.`;
-}
-
-const NARROW_BOARD = "(max-width: 720px)";
-
-function useNarrowBoard(): boolean {
-  const [narrow, setNarrow] = useState(() => {
-    if (typeof window.matchMedia !== "function") return false;
-    return window.matchMedia(NARROW_BOARD).matches;
-  });
-  useEffect(() => {
-    if (typeof window.matchMedia !== "function") return;
-    const media = window.matchMedia(NARROW_BOARD);
-    const apply = () => setNarrow(media.matches);
-    apply();
-    media.addEventListener("change", apply);
-    return () => media.removeEventListener("change", apply);
-  }, []);
-  return narrow;
 }
 
 function cardLabel(title: string | null, preview: string | null): string {
@@ -516,6 +498,7 @@ function DayCards({
   onReorder,
   cardActions,
   actionsAlways,
+  touch,
   onConflict,
   localDeviceId,
 }: {
@@ -532,13 +515,17 @@ function DayCards({
   onReorder: (noteId: Uuid, orderedIds: readonly Uuid[]) => void;
   cardActions?: (card: BoardCard) => ReactNode;
   actionsAlways: boolean;
+  /** A touch screen has no hover, so the card shows no actions; the open note has them all. */
+  touch: boolean;
   onConflict?: (noteId: Uuid) => void;
   localDeviceId?: Uuid | null;
 }) {
   const items = day.cards.map((card) => {
     const label = cardLabel(card.version.title, displayedBody(card.version));
     const actions =
-      inTrash || card.note.trashedAt != null ? undefined : cardActions?.(card);
+      touch || inTrash || card.note.trashedAt != null
+        ? undefined
+        : cardActions?.(card);
     return (
       <NoteCard
         key={card.note.id}
@@ -597,6 +584,7 @@ function DayCards({
           <NotePack
             layoutKey={layoutKey(day.cards, openNoteId)}
             dragEnabled={dragEnabled}
+            touch={touch}
             label={packLabel}
             onReorder={onReorder}
           >
@@ -630,6 +618,7 @@ function DaySection({
   onReorder: (noteId: Uuid, orderedIds: readonly Uuid[]) => void;
   cardActions?: (card: BoardCard) => ReactNode;
   actionsAlways: boolean;
+  touch: boolean;
   onConflict?: (noteId: Uuid) => void;
   localDeviceId?: Uuid | null;
 }) {
@@ -678,7 +667,9 @@ export function Board({
   onConflict,
   localDeviceId,
 }: BoardProps) {
-  const narrow = useNarrowBoard();
+  // Task 37.12: a narrow mouse screen keeps the action row shown; a touch screen has none.
+  const narrow = useScreenWidth() === "narrow";
+  const touch = useTouchScreen();
   const grouped = groupBoardByDay(cards, sort, new Date(), customBase);
   // Trash keeps the pin flag but does not show it. Search is not the trash list.
   const inTrash = view.kind === "trash" && !searching;
@@ -698,6 +689,7 @@ export function Board({
     onReorder,
     cardActions,
     actionsAlways: narrow,
+    touch,
     onConflict,
     localDeviceId,
   };

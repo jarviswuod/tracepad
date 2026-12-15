@@ -3,6 +3,7 @@ import { SORT_ITEMS } from "../features/board/BoardHeaderButtons";
 import type { BoardSettings } from "../features/board/boardSettings";
 import type { BoardLayout } from "../features/board/Board";
 import { Icon, IconButton } from "../ui/icons";
+import { useFitPopup } from "../ui/popupPlacement";
 import { THEME_ITEMS } from "../ui/SettingsMenu";
 import { getThemeChoice, setThemeChoice, type ThemeChoice } from "../ui/theme";
 import "../ui/settings-menu.css";
@@ -23,6 +24,7 @@ export function HeaderMoreMenu({ board }: { board: BoardSettings | null }) {
   const [open, setOpen] = useState(false);
   const [theme, setTheme] = useState<ThemeChoice>(getThemeChoice);
   const rootRef = useRef<HTMLDivElement>(null);
+  useFitPopup(rootRef, ":scope > .settings-panel", open);
 
   /** Focus goes back to ⋮ whenever the menu closes. */
   function close() {

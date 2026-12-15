@@ -108,7 +108,6 @@
 
 .compare-sides {
   display: grid;
-  grid-template-columns: 1fr 1fr;
   gap: 0.75rem;
   align-items: start;
 }
@@ -129,4 +128,23 @@
 .diff-removed {
   color: var(--tp-diff-removed-text);
   background-color: var(--tp-diff-removed-bg);
+}
+/*
+ * Task 37.12: the compare panes stack, each full width and the older one first, below 840px
+ * (COMPARE_SIDE_BY_SIDE_QUERY in src/ui/breakpoints.ts), and sit side by side from there.
+ */
+.compare-sides {
+  grid-template-columns: minmax(0, 1fr);
+}
+@media (min-width: 840px) {
+  .compare-sides {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+}
+/* Timeline rows wrap their words rather than scroll sideways. */
+.history-cards > li,
+.history-meta,
+.history-event {
+  min-width: 0;
+  overflow-wrap: anywhere;
 }

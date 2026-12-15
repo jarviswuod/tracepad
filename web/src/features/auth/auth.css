@@ -272,3 +272,9 @@
 .account-delete:hover {
   text-decoration: underline;
 }
+/* Task 37.12, narrow (under 600px; src/ui/breakpoints.ts): the account card is the screen less 8px at each side. */
+@media (max-width: 599.98px) {
+  .account-card {
+    width: calc(100vw - 16px);
+  }
+}

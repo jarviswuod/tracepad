@@ -460,3 +460,29 @@
 .note-modal-labels > .note-modal-actions > button.note-modal-close:hover {
   background: var(--tp-hover);
 }
+/*
+ * Task 37.12: the color row wraps onto a second line when the screen is too narrow for it.
+ * The panel is as wide as the row, but never wider than the screen less 8px at each side.
+ */
+.note-more-panel.note-color-panel {
+  width: max-content;
+  max-width: calc(100vw - 16px);
+}
+.note-more-panel.note-color-panel .color-choices {
+  flex-wrap: wrap;
+}
+/* Task 37.12, touch screens (TOUCH_QUERY in src/ui/breakpoints.ts): 40px targets. */
+@media (hover: none), (pointer: coarse) {
+  .note-more-panel button.color-swatch {
+    width: 40px;
+    height: 40px;
+  }
+  .note-modal-labels button.icon-button {
+    width: 40px;
+    height: 40px;
+  }
+  .edit-label-row button.edit-label-delete.icon-button {
+    top: 2px;
+    left: 4px;
+  }
+}

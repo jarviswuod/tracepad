@@ -4,6 +4,7 @@ import type { TracepadDatabase } from '../../data/db'
 import { PAST_TIME_MESSAGE, refusalForFireAt } from '../../domain/reminders'
 import type { Reminder, Uuid } from '../../domain/types'
 import { IconButton } from '../../ui/icons'
+import { useFitPopup } from '../../ui/popupPlacement'
 import { primeReminderAudio } from './tone'
 import './reminders.css'
 
@@ -79,6 +80,8 @@ export function ReminderControl({
   const rootRef = useRef<HTMLDivElement>(null)
   const inputRef = useRef<HTMLInputElement>(null)
   const touched = useRef(false)
+  // Task 37.12: the card's own reminder panel stays on screen. In More, NoteToolbar fits it.
+  useFitPopup(rootRef, ':scope > .reminder-panel', open && !embedded)
 
   useEffect(() => {
     let active = true

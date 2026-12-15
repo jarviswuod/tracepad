@@ -598,6 +598,70 @@
   }
 }
 
+/*
+ * Task 37.12, narrow (under 600px; the numbers live in src/ui/breakpoints.ts): 8px at each side,
+ * two equal grid columns 8px apart, a full-width list, and smaller empty pages.
+ */
+@media (max-width: 599.98px) {
+  .notes-home {
+    padding-right: 8px;
+    padding-left: 8px;
+  }
+
+  /* 16px from each side of the screen and 16px from the top, closed or open. */
+  .take-note,
+  .editor.editor-create {
+    width: calc(100% - 16px);
+    margin: 16px auto 16px;
+  }
+
+  .board-cards.board-packs {
+    width: 100%;
+  }
+
+  /* The pack reaches 4px past the column, so the items' 4px padding puts the cards on its edges. */
+  .board-pack {
+    width: auto;
+    margin: 0 -4px;
+  }
+
+  .board-item {
+    padding: 4px;
+  }
+
+  .board-heading h2,
+  .board-heading.board-date h2 {
+    margin-left: 0;
+  }
+
+  .note-card {
+    min-height: 0;
+  }
+
+  .board-empty {
+    margin-top: 15vh;
+  }
+
+  .board-empty-icon .icon {
+    width: 96px;
+    height: 96px;
+  }
+
+  .empty-state {
+    font-size: 1.125rem;
+  }
+}
+
+/*
+ * Task 37.12, touch screens (TOUCH_QUERY in src/ui/breakpoints.ts): a card has no hover actions,
+ * so it closes its bottom with padding instead of the action row.
+ */
+@media (hover: none), (pointer: coarse) {
+  .note-card {
+    padding-bottom: 12px;
+  }
+}
+
 .note-conflict-badge {
   align-self: flex-start;
   margin-top: 0.35rem;

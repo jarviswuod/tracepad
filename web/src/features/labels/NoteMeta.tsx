@@ -1,6 +1,7 @@
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { Label, NoteKind, Uuid } from "../../domain/types";
 import { Icon, IconButton } from "../../ui/icons";
+import { useFitPopup } from "../../ui/popupPlacement";
 import { useTheme } from "../../ui/theme";
 import { NOTE_COLORS, noteSurface } from "./colors";
 import { formatEditedDate } from "./editedDate";
@@ -106,18 +107,8 @@ export function NoteToolbar(props: NoteToolbarProps) {
     labelInputRef.current?.focus();
   }, [panel]);
 
-  useLayoutEffect(() => {
-    if (!open) return;
-    const popup = rootRef.current?.querySelector<HTMLElement>(".note-more-panel");
-    if (!popup) return;
-    popup.style.maxHeight = "";
-    popup.style.overflowY = "";
-    const box = popup.getBoundingClientRect();
-    if (box.top < 8) {
-      popup.style.maxHeight = `${Math.max(80, box.bottom - 8)}px`;
-      popup.style.overflowY = "auto";
-    }
-  }, [open, panel]);
+  // Task 37.12: each panel stays on screen, flipping to the other side of More if it must.
+  useFitPopup(rootRef, ":scope > .note-more-panel", open ? panel : null);
 
   useEffect(() => {
     if (!open) return;

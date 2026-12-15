@@ -317,7 +317,9 @@ describe('color picker', () => {
     expect(style(panel).padding).toBe('8px')
     const row = panel.querySelector('.color-choices') as HTMLElement
     expect(style(row).gap).toBe('4px')
-    expect(style(row).flexWrap).toBe('nowrap')
+    // Task 37.12: one row while it fits, a second line on a screen too narrow for it.
+    expect(style(row).flexWrap).toBe('wrap')
+    expect(style(panel).width).toBe('max-content')
     const swatches = within(panel).getAllByRole('button')
     expect(swatches.map((swatch) => swatch.getAttribute('aria-label'))).toEqual([
       'Default color',

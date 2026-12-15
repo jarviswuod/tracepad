@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { Icon, IconButton } from "./icons";
+import { useFitPopup } from "./popupPlacement";
 import { getThemeChoice, setThemeChoice, type ThemeChoice } from "./theme";
 import "./settings-menu.css";
 
@@ -15,6 +16,7 @@ export function SettingsMenu() {
   const [choice, setChoice] = useState<ThemeChoice>(getThemeChoice);
   const rootRef = useRef<HTMLDivElement>(null);
   const itemRefs = useRef<(HTMLButtonElement | null)[]>([]);
+  useFitPopup(rootRef, ":scope > .settings-panel", open);
 
   /** Focus goes back to the gear whenever the menu closes. */
   function focusGear() {

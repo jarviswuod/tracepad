@@ -15,25 +15,32 @@ function widthMatches(query: string, width: number): boolean {
   })
 }
 
+/** Task 37.12's touch query, "(hover: none), (pointer: coarse)", or either half of it. */
+function isTouchQuery(query: string): boolean {
+  return /hover:\s*none|pointer:\s*coarse/.test(query)
+}
+
 /**
  * A matchMedia stand-in that answers width queries for a window the test can resize.
  * jsdom draws @media rules at a fixed width, so CSS at each width is checked in Playwright.
- * Anything else (prefers-color-scheme, reduced motion) doesn't match.
+ * `touch` answers task 37.12's touch query. Anything else (prefers-color-scheme, reduced
+ * motion) doesn't match.
  */
-export function mockScreenWidth(initial: number) {
+export function mockScreenWidth(initial: number, { touch = false }: { touch?: boolean } = {}) {
   let width = initial
+  const answer = (query: string, at: number) => (isTouchQuery(query) ? touch : widthMatches(query, at))
   const lists = new Map<string, { listeners: Set<Listener>; matches: boolean }>()
   vi.stubGlobal('matchMedia', (query: string) => {
     let entry = lists.get(query)
     if (!entry) {
-      entry = { listeners: new Set(), matches: widthMatches(query, width) }
+      entry = { listeners: new Set(), matches: answer(query, width) }
       lists.set(query, entry)
     }
     const listeners = entry.listeners
     return {
       media: query,
       get matches() {
-        return widthMatches(query, width)
+        return answer(query, width)
       },
       addEventListener: (_: string, listener: Listener) => listeners.add(listener),
       removeEventListener: (_: string, listener: Listener) => listeners.delete(listener),
@@ -47,7 +54,7 @@ export function mockScreenWidth(initial: number) {
       act(() => {
         width = next
         for (const [query, entry] of lists) {
-          const matches = widthMatches(query, next)
+          const matches = answer(query, next)
           if (matches === entry.matches) continue
           entry.matches = matches
           for (const listener of entry.listeners) listener({ matches, media: query } as MediaQueryListEvent)

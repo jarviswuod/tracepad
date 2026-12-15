@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import type { BoardSort } from "../../data/notes";
 import { Icon, IconButton } from "../../ui/icons";
+import { useFitPopup } from "../../ui/popupPlacement";
 import type { BoardLayout } from "./Board";
 import "../../ui/settings-menu.css";
 
@@ -21,6 +22,7 @@ export function SortMenu({
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
   const itemRefs = useRef<(HTMLButtonElement | null)[]>([]);
+  useFitPopup(rootRef, ":scope > .settings-panel", open);
 
   /** Focus goes back to the Sort button whenever the menu closes. */
   function close() {

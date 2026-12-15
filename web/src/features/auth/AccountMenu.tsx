@@ -11,6 +11,7 @@ import { countPendingOutbox } from "../../data/outbox";
 import { useSyncStatus } from "../../sync/SyncProvider";
 import { syncLabel } from "../../sync/status";
 import { Icon, IconButton } from "../../ui/icons";
+import { useFitPopup } from "../../ui/popupPlacement";
 import { ConfirmDialog } from "../trash/TrashUi";
 import { useAuth } from "./AuthContext";
 
@@ -58,6 +59,8 @@ export function AccountMenu({ db }: { db: TracepadDatabase | null }) {
   const rootRef = useRef<HTMLDivElement>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
   const cardRef = useRef<HTMLDivElement>(null);
+  // Task 37.12: the card stays on screen, 8px in from each edge.
+  useFitPopup(rootRef, ":scope > .account-card", open);
 
   function close() {
     setOpen(false);

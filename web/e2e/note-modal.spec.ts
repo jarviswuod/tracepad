@@ -37,17 +37,26 @@ test('opens a card in a modal without moving the board, and Esc saves the edit',
   await expect(card).toBeFocused()
 })
 
-test('fills the width minus margins on a narrow screen', async ({ page }) => {
-  await page.setViewportSize({ width: 375, height: 700 })
+test('fills the width minus margins at medium, and the whole screen when narrow', async ({ page }) => {
+  // 600px is the narrowest medium width (task 37.11): the 600px card is 100vw minus 32px there.
+  await page.setViewportSize({ width: 600, height: 700 })
   await page.goto('/')
   await createNote(page, 'Narrow', 'Phone')
   await page.getByRole('button', { name: 'Narrow, Phone', exact: true }).click()
   const box = await page.getByRole('dialog', { name: 'Note' }).boundingBox()
   expect(box).not.toBeNull()
-  expect(Math.abs((box?.width ?? 0) - 343)).toBeLessThanOrEqual(1)
+  expect(Math.abs((box?.width ?? 0) - 568)).toBeLessThanOrEqual(1)
   expect(Math.abs((box?.x ?? 0) - 16)).toBeLessThanOrEqual(1)
 
   await page.getByTestId('note-modal-backdrop').click({ position: { x: 5, y: 5 } })
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+
+  // Task 37.12: under 600px the open note fills the screen, with no backdrop gap; Close leaves it.
+  await page.setViewportSize({ width: 375, height: 700 })
+  await page.getByRole('button', { name: 'Narrow, Phone', exact: true }).click()
+  const dialog = page.getByRole('dialog', { name: 'Note' })
+  expect(await dialog.boundingBox()).toEqual({ x: 0, y: 0, width: 375, height: 700 })
+  await dialog.getByRole('button', { name: 'Close', exact: true }).click()
   await expect(page.getByRole('dialog')).toHaveCount(0)
 })
 

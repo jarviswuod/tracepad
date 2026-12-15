@@ -369,3 +369,24 @@ button.checklist-add.icon-button,
   margin: 0;
   padding-left: 1.25rem;
 }
+/*
+ * Task 37.12, touch screens (TOUCH_QUERY in src/ui/breakpoints.ts): the checklist's arrows and
+ * remove button are 40px targets, and in the open note they show on the focused item, since a
+ * finger can't hover.
+ */
+@media (hover: none), (pointer: coarse) {
+  .checklist-item button.icon-button,
+  button.checklist-add.icon-button {
+    min-width: 40px;
+    min-height: 40px;
+  }
+  .note-modal .editor .checklist-item button.icon-button {
+    width: 40px;
+    height: 40px;
+    padding: 11px;
+  }
+  .note-modal .editor .checklist-item:hover:not(:focus-within) button.icon-button,
+  .note-modal .editor .checklist-item:hover:not(:focus-within) button.icon-button:disabled {
+    opacity: 0;
+  }
+}

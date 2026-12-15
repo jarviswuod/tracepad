@@ -15,6 +15,19 @@ export const NARROW_QUERY = `(max-width: ${MEDIUM_MIN_PX - 0.02}px)`
 export const MEDIUM_QUERY = `(min-width: ${MEDIUM_MIN_PX}px) and (max-width: ${WIDE_MIN_PX - 0.02}px)`
 export const WIDE_QUERY = `(min-width: ${WIDE_MIN_PX}px)`
 
+/**
+ * Task 37.12: the history and conflict compare panes sit side by side from this width and stack
+ * below it. The CSS uses @media (min-width: 840px) and points back here.
+ */
+export const COMPARE_SIDE_BY_SIDE_MIN_PX = 840
+export const COMPARE_SIDE_BY_SIDE_QUERY = `(min-width: ${COMPARE_SIDE_BY_SIDE_MIN_PX}px)`
+
+/**
+ * Task 37.12: a touch screen, which has no hover or only a coarse pointer. The CSS uses
+ * @media (hover: none), (pointer: coarse) and points back here.
+ */
+export const TOUCH_QUERY = '(hover: none), (pointer: coarse)'
+
 export type ScreenWidth = 'narrow' | 'medium' | 'wide'
 
 function matches(query: string): boolean {
@@ -42,4 +55,21 @@ export function watchScreenWidth(onChange: () => void): () => void {
 /** The current layout, re-rendering when the width crosses a breakpoint. */
 export function useScreenWidth(): ScreenWidth {
   return useSyncExternalStore(watchScreenWidth, currentScreenWidth, () => 'wide')
+}
+
+/** True on a touch screen (task 37.12). Without matchMedia (tests, old browsers) it is false. */
+export function isTouchScreen(): boolean {
+  return matches(TOUCH_QUERY)
+}
+
+function watchTouchScreen(onChange: () => void): () => void {
+  if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return () => {}
+  const list = window.matchMedia(TOUCH_QUERY)
+  list.addEventListener?.('change', onChange)
+  return () => list.removeEventListener?.('change', onChange)
+}
+
+/** Whether this is a touch screen, re-rendering if that changes (a tablet's keyboard cover). */
+export function useTouchScreen(): boolean {
+  return useSyncExternalStore(watchTouchScreen, isTouchScreen, () => false)
 }

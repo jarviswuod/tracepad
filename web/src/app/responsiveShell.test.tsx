@@ -15,6 +15,7 @@ import {
   NARROW_QUERY,
   WIDE_MIN_PX,
   WIDE_QUERY,
+  COMPARE_SIDE_BY_SIDE_QUERY,
 } from '../ui/breakpoints'
 import { SIDE_LIST_OPENED_KEY, SideNamesProvider } from '../ui/sideNames'
 import { mockScreenWidth, restoreScreenWidth } from '../test/screenWidth'
@@ -142,7 +143,8 @@ describe('breakpoints', () => {
       }
     }
     walk(resolve(here, '..'))
-    const allowed = [NARROW_QUERY, MEDIUM_QUERY, WIDE_QUERY]
+    // Task 37.12 adds the compare panes' 840px, also from breakpoints.ts.
+    const allowed = [NARROW_QUERY, MEDIUM_QUERY, WIDE_QUERY, COMPARE_SIDE_BY_SIDE_QUERY]
     let widthRules = 0
     for (const file of files) {
       const css = readFileSync(file, 'utf8')
