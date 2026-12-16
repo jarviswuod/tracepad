@@ -1,12 +1,12 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
 import { chooseSort, currentSort } from './boardHeader'
 
-test.use({ viewport: { width: 900, height: 1000 } })
+test.use({ viewport: { width: 1000, height: 1000 } })
 
 test('grid packs by height, drag order survives reload, and list stays one column', async ({ page }) => {
   test.setTimeout(90_000)
   await page.goto('/')
-  // 900px is medium (task 37.11), where the side list starts on the rail. Opening it keeps two columns.
+  // 1000px is medium (task 37.11), where the side list starts on the rail. Opening it keeps two columns.
   await page.getByRole('button', { name: 'Main menu', exact: true }).click()
 
   const longBody = 'Alpha long note. '.repeat(30).trim()

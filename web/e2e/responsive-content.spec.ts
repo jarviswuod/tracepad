@@ -354,6 +354,37 @@ test.describe('a phone: 360×740, touch', () => {
   })
 })
 
+test.describe('the grid keeps two columns where two 240px cards do not fit', () => {
+  for (const { width, openList } of [
+    { width: 631, openList: false },
+    { width: 700, openList: true },
+  ]) {
+    test(`${width}px wide${openList ? ', side list open' : ''}`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 964 })
+      await seed(page, notes(5))
+      if (openList) {
+        await page.getByRole('button', { name: 'Main menu', exact: true }).click()
+        await expect(page.locator('.side-list')).not.toHaveClass(/is-collapsed/)
+      }
+      await expect
+        .poll(async () => new Set((await cardBoxes(page)).map((box) => Math.round(box.left))).size)
+        .toBe(2)
+      const boxes = await cardBoxes(page)
+      const lefts = [...new Set(boxes.map((box) => Math.round(box.left)))].sort((a, b) => a - b)
+      const left = boxes.find((box) => Math.round(box.left) === lefts[0])!
+      const right = boxes.find((box) => Math.round(box.left) === lefts[1])!
+      for (const box of boxes) expect(box.width).toBeCloseTo(left.width, 0)
+      expect(left.width).toBeLessThan(240)
+      // 16px apart, and together they fill the pack less its items' 8px outer padding.
+      expect(right.left - left.right).toBeCloseTo(16, 0)
+      const pack = await page.locator('.board-pack').first().boundingBox()
+      expect(left.left - pack!.x).toBeCloseTo(8, 0)
+      expect(pack!.x + pack!.width - right.right).toBeLessThanOrEqual(9)
+      await expectNoSideScroll(page, `${width}px grid`)
+    })
+  }
+})
+
 test.describe('compare panes at 840px and up', () => {
   for (const width of [839, 840]) {
     test(`${width}px wide`, async ({ page }) => {

@@ -90,12 +90,14 @@ type NotePackProps = {
 /** Keep's grid (task 37.8): 240px cards with 8px of padding on each side of an item. */
 const CARD_WIDTH = 240
 const ITEM_GAP = 16
+/** The grid never has fewer columns than this, at any width. */
+const MIN_COLUMNS = 2
 /** Task 37.12: on a narrow screen two columns, 8px apart (4px of padding on each side of an item). */
 const NARROW_COLUMNS = 2
 const NARROW_ITEM_GAP = 8
 /**
- * Wide and medium: as many 256px columns as fit. A pack narrower than one column gives its one
- * card the room it has. Narrow: exactly two equal columns. The pack reaches 4px past the board
+ * Wide and medium: as many 256px columns as fit, and never fewer than two. Where two 240px cards
+ * don't fit, two equal columns share the pack, 16px apart. Narrow: exactly two equal columns. The pack reaches 4px past the board
  * column on each side (board.css), so each item is half the pack and its card half the column
  * less half the 8px gap: the cards fill the column with 8px between them.
  */
@@ -106,9 +108,11 @@ export function packItemWidth(packWidth: number, narrow: boolean): { columns: nu
       itemWidth: Math.max(0, Math.floor(packWidth / NARROW_COLUMNS) - NARROW_ITEM_GAP),
     }
   }
+  const fit = Math.floor(packWidth / (CARD_WIDTH + ITEM_GAP))
+  if (fit >= MIN_COLUMNS) return { columns: fit, itemWidth: CARD_WIDTH }
   return {
-    columns: Math.max(1, Math.floor(packWidth / (CARD_WIDTH + ITEM_GAP))),
-    itemWidth: packWidth < CARD_WIDTH + ITEM_GAP ? Math.max(0, packWidth - ITEM_GAP) : CARD_WIDTH,
+    columns: MIN_COLUMNS,
+    itemWidth: Math.max(0, Math.floor(packWidth / MIN_COLUMNS) - ITEM_GAP),
   }
 }
 function applyPackWidth(host: HTMLElement) {

@@ -6,14 +6,21 @@ import { useSyncExternalStore } from 'react'
  *   narrow  under 600px          @media (max-width: 599.98px)
  *   medium  600px to 1023px      @media (min-width: 600px) and (max-width: 1023.98px)
  *   wide    1024px and up        @media (min-width: 1024px)
+ * The header has one more step of its own, FULL_HEADER_MIN_PX below.
  * The .98 keeps a fractional width (a zoomed page) from falling between two layouts.
  */
 export const MEDIUM_MIN_PX = 600
 export const WIDE_MIN_PX = 1024
+/**
+ * The full header (search box, the archived switch, Sort, layout and Settings as buttons) needs
+ * about 880px signed in. Below this it uses the compact controls: a Search icon and More options.
+ */
+export const FULL_HEADER_MIN_PX = 960
 
 export const NARROW_QUERY = `(max-width: ${MEDIUM_MIN_PX - 0.02}px)`
 export const MEDIUM_QUERY = `(min-width: ${MEDIUM_MIN_PX}px) and (max-width: ${WIDE_MIN_PX - 0.02}px)`
 export const WIDE_QUERY = `(min-width: ${WIDE_MIN_PX}px)`
+export const COMPACT_HEADER_QUERY = `(max-width: ${FULL_HEADER_MIN_PX - 0.02}px)`
 
 /**
  * Task 37.12: the history and conflict compare panes sit side by side from this width and stack
@@ -50,6 +57,23 @@ export function watchScreenWidth(onChange: () => void): () => void {
   return () => {
     for (const list of lists) list.removeEventListener?.('change', onChange)
   }
+}
+
+/** True below FULL_HEADER_MIN_PX, where the header uses its compact controls. */
+export function compactHeader(): boolean {
+  return matches(COMPACT_HEADER_QUERY)
+}
+
+function watchCompactHeader(onChange: () => void): () => void {
+  if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return () => {}
+  const list = window.matchMedia(COMPACT_HEADER_QUERY)
+  list.addEventListener?.('change', onChange)
+  return () => list.removeEventListener?.('change', onChange)
+}
+
+/** The header's compact controls, re-rendering when the width crosses FULL_HEADER_MIN_PX. */
+export function useCompactHeader(): boolean {
+  return useSyncExternalStore(watchCompactHeader, compactHeader, () => false)
 }
 
 /** The current layout, re-rendering when the width crosses a breakpoint. */

@@ -9,7 +9,9 @@ import { openTracepadDb, type TracepadDatabase } from '../data/db'
 import type { Note, NoteVersion } from '../domain/types'
 import { BoardSettingsProvider } from '../features/board/boardSettings'
 import {
+  compactHeader,
   currentScreenWidth,
+  FULL_HEADER_MIN_PX,
   MEDIUM_MIN_PX,
   MEDIUM_QUERY,
   NARROW_QUERY,
@@ -129,7 +131,13 @@ describe('breakpoints', () => {
     expect(at(1023)).toBe('medium')
     expect(at(1024)).toBe('wide')
     expect(at(1920)).toBe('wide')
+    expect(FULL_HEADER_MIN_PX).toBe(960)
+    mockScreenWidth(959)
+    expect(compactHeader()).toBe(true)
+    mockScreenWidth(960)
+    expect(compactHeader()).toBe(false)
     restoreScreenWidth()
+    expect(compactHeader()).toBe(false)
     expect(currentScreenWidth()).toBe('wide')
   })
 
@@ -181,9 +189,6 @@ describe('medium, 600px to 1023px', () => {
     expect(menuButton()).toHaveAttribute('aria-expanded', 'false')
     expect(nav()).toHaveClass('side-list', 'is-collapsed')
     expect(nav()).not.toHaveClass('is-drawer')
-    expect(screen.getByRole('searchbox', { name: 'Search' })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Sort' })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Settings' })).toBeInTheDocument()
     fireEvent.click(menuButton())
     expect(nav()).not.toHaveClass('is-collapsed')
     expect(sessionStorage.getItem(SIDE_LIST_OPENED_KEY)).toBe('1')
@@ -193,6 +198,38 @@ describe('medium, 600px to 1023px', () => {
     expect(nav()).not.toHaveClass('is-collapsed')
     fireEvent.click(menuButton())
     expect(sessionStorage.getItem(SIDE_LIST_OPENED_KEY)).toBeNull()
+  })
+
+  it('uses the compact header below 960px, keeping the logo and wordmark', async () => {
+    await renderAt(768)
+    const header = screen.getByRole('banner')
+    expect(header).toHaveClass('is-compact')
+    expect(header).not.toHaveClass('is-narrow')
+    expect(screen.queryByRole('searchbox')).toBeNull()
+    expect(within(header).getByRole('button', { name: 'Search' })).toBeInTheDocument()
+    expect(within(header).getByRole('button', { name: 'More options' })).toBeInTheDocument()
+    for (const name of ['Sort', 'List view', 'Settings']) {
+      expect(within(header).queryByRole('button', { name })).toBeNull()
+    }
+    expect(within(header).queryByRole('switch')).toBeNull()
+    const logo = within(screen.getByRole('heading', { level: 1 })).getByRole('link', { name: 'Tracepad' })
+    expect(logo.querySelector('.logo-wordmark')).not.toBeNull()
+    fireEvent.click(within(header).getByRole('button', { name: 'Search' }))
+    expect(screen.getByRole('banner')).toHaveClass('is-searching')
+    expect(screen.getByRole('switch', { name: 'Include archived' })).toBeInTheDocument()
+  })
+
+  it('shows the full header from 960px, with the list on the rail', async () => {
+    await renderAt(980)
+    const header = screen.getByRole('banner')
+    expect(header).not.toHaveClass('is-compact')
+    expect(screen.getByRole('searchbox', { name: 'Search' })).toBeInTheDocument()
+    expect(screen.getByRole('switch', { name: 'Include archived' })).toBeInTheDocument()
+    for (const name of ['Sort', 'List view', 'Settings']) {
+      expect(within(header).getByRole('button', { name })).toBeInTheDocument()
+    }
+    expect(within(header).queryByRole('button', { name: 'More options' })).toBeNull()
+    expect(nav()).toHaveClass('is-collapsed')
   })
 
   it('starts open at wide', async () => {
@@ -401,8 +438,14 @@ describe('changing width', () => {
 
     resize(768)
     expect(screen.getByRole('banner')).not.toHaveClass('is-narrow')
+    expect(screen.getByRole('banner')).toHaveClass('is-compact', 'is-searching')
     expect(screen.getByRole('searchbox', { name: 'Search' })).toHaveValue('apple')
     expect(nav()).toHaveClass('is-collapsed')
+    expect(path()).toBe('/archive?text=apple')
+
+    resize(980)
+    expect(screen.getByRole('banner')).not.toHaveClass('is-compact')
+    expect(screen.getByRole('searchbox', { name: 'Search' })).toHaveValue('apple')
     expect(path()).toBe('/archive?text=apple')
 
     resize(1280)

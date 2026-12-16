@@ -20,7 +20,7 @@ import { readSearchQuery } from "../features/search/searchUrl";
 import { reloadForUpdate, watchAppShell } from "../sw/register";
 import { ServiceWorkerUpdate } from "../sw/UpdatePrompt";
 import type { UpdateRegistration } from "../sw/updates";
-import { useScreenWidth } from "../ui/breakpoints";
+import { useCompactHeader, useScreenWidth } from "../ui/breakpoints";
 import { Icon, IconButton } from "../ui/icons";
 import { LogoMark, LogoWordmark } from "../ui/Logo";
 import { RefreshButton } from "../ui/RefreshButton";
@@ -47,8 +47,8 @@ function usePageScrolled(): boolean {
 /**
  * Keep's top bar: the menu button, the logo on Notes or the open view's name, the search box,
  * then the round buttons. Refresh, Sort and the layout toggle show only where the board shows.
- * Under 600px (task 37.11) the box becomes a Search icon that opens a search row over the bar,
- * and Sort, layout and Theme move into More options.
+ * Below 960px (task 37.11) the box becomes a Search icon that opens a search row over the bar,
+ * and Sort, layout and Theme move into More options. Under 600px the logo is the mark alone.
  */
 export function AppHeader({ db = null }: { db?: TracepadDatabase | null }) {
   const { pathname, search } = useLocation();
@@ -56,24 +56,26 @@ export function AppHeader({ db = null }: { db?: TracepadDatabase | null }) {
   const board = useBoardSettings();
   const scrolled = usePageScrolled();
   const narrow = useScreenWidth() === "narrow";
+  // Below 960px the full header doesn't fit, so it takes the narrow screen's controls.
+  const compact = useCompactHeader();
   const title = barTitle(pathname);
   const onBoard = viewFromPath(pathname, []) != null;
   const urlText = readSearchQuery(search).text;
   // Search words in the address (a reload, a shared link, or a wider screen's search) open the row with them.
   const [searchOpen, setSearchOpen] = useState(urlText !== "");
-  const [seenNarrow, setSeenNarrow] = useState(narrow);
+  const [seenCompact, setSeenCompact] = useState(compact);
   const [seenUrlText, setSeenUrlText] = useState(urlText);
   const refocusSearch = useRef(false);
   const searchButtonRef = useRef<HTMLButtonElement>(null);
-  if (seenNarrow !== narrow) {
-    setSeenNarrow(narrow);
+  if (seenCompact !== compact) {
+    setSeenCompact(compact);
     setSearchOpen(urlText !== "");
   }
   if (seenUrlText !== urlText) {
     setSeenUrlText(urlText);
     if (urlText !== "") setSearchOpen(true);
   }
-  const searching = narrow && searchOpen;
+  const searching = compact && searchOpen;
   useEffect(() => {
     if (searching || !refocusSearch.current) return;
     refocusSearch.current = false;
@@ -82,6 +84,7 @@ export function AppHeader({ db = null }: { db?: TracepadDatabase | null }) {
   const className = [
     "top-bar",
     scrolled ? "is-scrolled" : null,
+    compact ? "is-compact" : null,
     narrow ? "is-narrow" : null,
     searching ? "is-searching" : null,
   ]
@@ -129,7 +132,7 @@ export function AppHeader({ db = null }: { db?: TracepadDatabase | null }) {
           <span className="top-bar-title">{title}</span>
         )}
       </h1>
-      {narrow ? (
+      {compact ? (
         <>
           <IconButton
             ref={searchButtonRef}

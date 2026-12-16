@@ -61,6 +61,7 @@
 
 .search-row label {
   display: inline-flex;
+  font-family: var(--tp-font);
   align-items: center;
   gap: 0.4rem;
   flex: none;

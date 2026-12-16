@@ -193,7 +193,13 @@ describe('narrow grid', () => {
   it('keeps 240px cards in as many columns as fit at medium and wide', () => {
     expect(packItemWidth(784, false)).toEqual({ columns: 3, itemWidth: 240 })
     expect(packItemWidth(1536, false)).toEqual({ columns: 6, itemWidth: 240 })
-    expect(packItemWidth(200, false)).toEqual({ columns: 1, itemWidth: 184 })
+    expect(packItemWidth(512, false)).toEqual({ columns: 2, itemWidth: 240 })
+  })
+
+  it('never drops below two columns: narrower packs split into two equal columns 16px apart', () => {
+    // 631px with the 80px rail leaves a 503px pack: two 235px cards, each with 8px either side.
+    expect(packItemWidth(503, false)).toEqual({ columns: 2, itemWidth: 235 })
+    expect(packItemWidth(272, false)).toEqual({ columns: 2, itemWidth: 120 })
   })
 })
 

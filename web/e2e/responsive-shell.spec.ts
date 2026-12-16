@@ -122,9 +122,6 @@ for (const size of SIZES) {
     test.use({ viewport: size })
 
     test('the header fits on Notes and on a long page name, as a guest and signed in', async ({ page }) => {
-      // Open question for the owner (task 37.11): medium keeps every header control and a 200px
-      // search box, which needs 776px as a guest and 852px signed in, so 768 overlaps.
-      test.fixme(size.width === 768, 'Medium header does not fit below 776px; waiting on the owner')
       await page.goto('/')
       await expect(page.getByRole('button', { name: 'Take a note' })).toBeEnabled()
       await expectBarFits(page)
@@ -305,9 +302,21 @@ test.describe('768×1024 medium', () => {
     const brand = await h1.locator('.brand-link').boundingBox()
     const heading = await h1.boundingBox()
     expect(Math.abs((heading?.width ?? 0) - (brand?.width ?? 0) - 4)).toBeLessThanOrEqual(1)
-    await expect(page.locator('.search-box')).toHaveCSS('min-width', '200px')
+    await expect(page.locator('header.top-bar')).toHaveClass(/is-compact/)
+    await expect(page.getByRole('searchbox')).toHaveCount(0)
     await page.goto('/label/A%20rather%20long%20label%20name%20for%20the%20bar')
     await expect(h1.locator('.top-bar-title')).toHaveCSS('max-width', '160px')
+  })
+
+  test('the compact search row opens from the icon and keeps the 64px bar', async ({ page }) => {
+    await page.goto('/')
+    await page.getByRole('button', { name: 'Search', exact: true }).click()
+    await expect(page.locator('.search-row.is-open')).toHaveCSS('height', '64px')
+    await expect(page.getByRole('searchbox', { name: 'Search' })).toBeFocused()
+    await expect(page.getByRole('switch', { name: 'Include archived' })).toBeVisible()
+    await expectBarFits(page)
+    await page.keyboard.press('Escape')
+    await expect(page.locator('header.top-bar')).not.toHaveClass(/is-searching/)
   })
 
   test('the menu button opens the list, and it stays open after a reload in this tab', async ({ page }) => {
@@ -317,6 +326,32 @@ test.describe('768×1024 medium', () => {
     await expect(nav).not.toHaveClass(/is-collapsed/)
     await page.reload()
     await expect(nav).not.toHaveClass(/is-collapsed/)
+  })
+})
+
+test.describe('every width between the layouts', () => {
+  // The full header starts at 960px (FULL_HEADER_MIN_PX); 664 and 828 are the owner's screenshots.
+  const widths = [600, 664, 768, 828, 959, 960, 971, 1023, 1024]
+
+  test('the bar fits signed in, and the label uses the app font', async ({ page }) => {
+    test.setTimeout(60_000)
+    await page.setViewportSize({ width: 1280, height: 800 })
+    await signIn(page)
+    for (const width of widths) {
+      await page.setViewportSize({ width, height: 800 })
+      const bar = page.locator('header.top-bar')
+      if (width < 960) await expect(bar).toHaveClass(/is-compact/)
+      else await expect(bar).not.toHaveClass(/is-compact/)
+      await expectBarFits(page)
+      // The account button ends the bar at its right padding.
+      const account = await page.locator('header.top-bar .account-menu').boundingBox()
+      expect(Math.abs((account?.x ?? 0) + (account?.width ?? 0) - (width - 8))).toBeLessThanOrEqual(1)
+      if (width >= 960) {
+        const font = await page.locator('.search-row label').evaluate((el) => getComputedStyle(el).fontFamily)
+        const app = await page.locator('.search-box input').evaluate((el) => getComputedStyle(el).fontFamily)
+        expect(font).toBe(app)
+      }
+    }
   })
 })
 

@@ -282,13 +282,14 @@
 }
 
 /* Grid packs are positioned by Muuri. History keeps the plain grid above.
-   The packs, with their headings, are as wide as the 256px columns that fit, and centered. */
+   The packs, with their headings, are as wide as the 256px columns that fit, and centered.
+   Below two columns' 512px they take the whole width, which two narrower columns share. */
 .board-cards.board-packs {
   display: flex;
   flex-direction: column;
   gap: 0;
   width: 100%;
-  width: max(round(down, 100%, 256px), min(100%, 256px));
+  width: max(round(down, 100%, 256px), min(100%, 512px));
   margin: 0 auto;
 }
 
