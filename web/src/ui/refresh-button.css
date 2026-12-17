@@ -1,0 +1,21 @@
+/* The Refresh icon turns once a second while a sync runs (task 37.5). */
+.refresh-button.is-syncing .icon {
+  animation: refresh-spin 1s linear infinite;
+}
+
+@keyframes refresh-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .refresh-button.is-syncing .icon {
+    animation: none;
+  }
+}
+
+/* Disabled while it syncs, but the turning icon stays at full strength. */
+.top-bar button.refresh-button.is-syncing:disabled {
+  opacity: 1;
+}

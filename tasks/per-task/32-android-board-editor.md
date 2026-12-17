@@ -18,6 +18,7 @@ Always write tests for the feature you're building, before or alongside the code
 ```
 
 **Done when:**
+
 - Room tests for the draft-to-version path, crash recovery and the trash rules.
 - Compose UI tests (emulator) for the board, editor and history.
 - `./tests/run-all.sh` exits 0.

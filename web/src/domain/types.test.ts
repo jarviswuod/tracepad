@@ -8,6 +8,7 @@ import type {
   ChecklistItem,
   ChecklistTick,
   Conflict,
+  Device,
   Draft,
   EntityType,
   HistoryEvent,
@@ -70,6 +71,8 @@ const draft = {
   checklistItems: null,
   updatedAt: at,
 } satisfies Draft
+
+const device = { id, name: 'Laptop' } satisfies Device
 
 const conflict = {
   id,
@@ -210,6 +213,11 @@ describe('domain types', () => {
     ['reminders', reminder],
   ])('has one field per v1 column of %s', (table, row) => {
     expect(keys(row)).toEqual(sorted(sqlColumns(table)))
+  })
+
+  it('keeps only columns of devices for other devices', () => {
+    const columns = sqlColumns('devices')
+    for (const field of keys(device)) expect(columns).toContain(field)
   })
 
   it('matches the device-only outbox table', () => {

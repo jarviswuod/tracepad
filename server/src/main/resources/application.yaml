@@ -6,7 +6,7 @@ spring:
     name: tracepad
 
   datasource:
-    url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://localhost:5432/tracepad}
+    url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://localhost:5441/tracepad}
     username: ${SPRING_DATASOURCE_USERNAME:tracepad}
     password: ${SPRING_DATASOURCE_PASSWORD:tracepad}
     driver-class-name: org.postgresql.Driver
@@ -36,7 +36,41 @@ spring:
           starttls:
             enable: false
 
+tracepad:
+  jwt:
+    # At least 32 characters. Required: the server will not start without it.
+    secret: ${TRACEPAD_JWT_SECRET:}
+    issuer: tracepad
+    access-ttl: 15m
+  auth:
+    refresh-ttl: 30d
+    cookie-secure: ${TRACEPAD_COOKIE_SECURE:true}
+    login-max-attempts: 5
+    login-lockout: 5m
+    # How long an emailed reset link works.
+    reset-ttl: 1h
+  mail:
+    from: ${TRACEPAD_MAIL_FROM:no-reply@tracepad.local}
+    # Where the web app runs. The reset link in the email points here.
+    web-base-url: ${TRACEPAD_WEB_URL:http://localhost:5173}
+  cors:
+    allowed-origins: ${TRACEPAD_CORS_ORIGINS:http://localhost:5173,http://localhost:4173}
+  purge:
+    # When the daily job runs, in UTC: removes notes trashed over 30 days ago
+    # and tombstones over 60 days old. "-" turns it off.
+    cron: ${TRACEPAD_PURGE_CRON:0 0 3 * * *}
+  push:
+    # VAPID keys for the backup reminder push (base64url). Make a pair with
+    # `npx web-push generate-vapid-keys`. Left empty, the server sends no pushes.
+    vapid-public-key: ${TRACEPAD_VAPID_PUBLIC_KEY:}
+    vapid-private-key: ${TRACEPAD_VAPID_PRIVATE_KEY:}
+    # A contact for the push services: mailto: or https:.
+    subject: ${TRACEPAD_VAPID_SUBJECT:mailto:admin@tracepad.local}
+    # How often the job looks for due reminders, in UTC. "-" turns it off.
+    cron: ${TRACEPAD_PUSH_CRON:*/15 * * * * *}
 logging:
   level:
     com.tracepad: INFO
     org.flywaydb: INFO
+    # Prints the database's error text, which repeats the email on a duplicate.
+    org.hibernate.engine.jdbc.spi.SqlExceptionHelper: "OFF"

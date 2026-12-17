@@ -1,0 +1,265 @@
+{
+  "info": {
+    "name": "Tracepad",
+    "description": "The refresh token arrives as an httpOnly cookie named refresh_token.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:8080", "type": "string" }
+  ],
+  "item": [
+    {
+      "name": "POST /auth/register",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json", "type": "text" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"ada@example.com\",\n  \"password\": \"correct-horse-battery\",\n  \"device_id\": \"b7e1c0a4-3d52-4f8e-a6c9-1d2e3f4a5b6c\",\n  \"device_name\": \"Postman\",\n  \"platform\": \"web\"\n}",
+          "options": { "raw": { "language": "json" } }
+        },
+        "url": {
+          "raw": "{{baseUrl}}/auth/register",
+          "host": ["{{baseUrl}}"],
+          "path": ["auth", "register"]
+        },
+        "description": "Creates an account and signs in. Edit email, password and device_id. A password of only spaces is rejected. Responses: 201, 400, 409, 415. See contract/postman/endpoints/post-auth-register.md."
+      }
+    },
+    {
+      "name": "POST /auth/login",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json", "type": "text" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"ada@example.com\",\n  \"password\": \"correct-horse-battery\",\n  \"device_id\": \"b7e1c0a4-3d52-4f8e-a6c9-1d2e3f4a5b6c\",\n  \"device_name\": \"Postman\",\n  \"platform\": \"web\"\n}",
+          "options": { "raw": { "language": "json" } }
+        },
+        "url": {
+          "raw": "{{baseUrl}}/auth/login",
+          "host": ["{{baseUrl}}"],
+          "path": ["auth", "login"]
+        },
+        "description": "Signs in. Edit email, password and device_id. A password over 72 bytes is rejected, and signing in again revokes this device's previous refresh token. Responses: 200, 400, 401, 415, 429. See contract/postman/endpoints/post-auth-login.md."
+      }
+    },
+    {
+      "name": "POST /auth/refresh",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Cookie",
+            "value": "refresh_token=<refresh-token>",
+            "type": "text",
+            "disabled": true
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/auth/refresh",
+          "host": ["{{baseUrl}}"],
+          "path": ["auth", "refresh"]
+        },
+        "description": "No body. Reads the refresh_token cookie. Enable the Cookie header and edit its value if Postman does not send the cookie. Responses: 200, 401. See contract/postman/endpoints/post-auth-refresh.md."
+      }
+    },
+    {
+      "name": "POST /auth/logout",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Cookie",
+            "value": "refresh_token=<refresh-token>",
+            "type": "text",
+            "disabled": true
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/auth/logout",
+          "host": ["{{baseUrl}}"],
+          "path": ["auth", "logout"]
+        },
+        "description": "No body. Revokes the refresh_token cookie. Enable the Cookie header and edit its value if Postman does not send the cookie. Response: 204. See contract/postman/endpoints/post-auth-logout.md."
+      }
+    },
+    {
+      "name": "POST /auth/password-reset/request",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json", "type": "text" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"ada@example.com\"\n}",
+          "options": { "raw": { "language": "json" } }
+        },
+        "url": {
+          "raw": "{{baseUrl}}/auth/password-reset/request",
+          "host": ["{{baseUrl}}"],
+          "path": ["auth", "password-reset", "request"]
+        },
+        "description": "Emails a one-time reset link. Always 202, whether or not the email has an account. Locally the email is in Mailpit at http://localhost:8025. Responses: 202, 400, 415. See contract/postman/endpoints/post-auth-password-reset-request.md."
+      }
+    },
+    {
+      "name": "POST /auth/password-reset/confirm",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json", "type": "text" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"token\": \"<token-from-the-email-link>\",\n  \"new_password\": \"a-new-correct-horse\"\n}",
+          "options": { "raw": { "language": "json" } }
+        },
+        "url": {
+          "raw": "{{baseUrl}}/auth/password-reset/confirm",
+          "host": ["{{baseUrl}}"],
+          "path": ["auth", "password-reset", "confirm"]
+        },
+        "description": "Sets a new password with the emailed token. The token works once, and every device is logged out. Responses: 204, 400, 410, 415. See contract/postman/endpoints/post-auth-password-reset-confirm.md."
+      }
+    },
+    {
+      "name": "POST /account/delete",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json",
+            "type": "text"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer <access-token>",
+            "type": "text"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"password\": \"correct-horse-battery\"\n}",
+          "options": { "raw": { "language": "json" } }
+        },
+        "url": {
+          "raw": "{{baseUrl}}/account/delete",
+          "host": ["{{baseUrl}}"],
+          "path": ["account", "delete"]
+        },
+        "description": "Soft-deletes the signed-in account after asking for the password. Edit the Authorization header with your access token. Responses: 204, 400, 401, 403, 415. See contract/postman/endpoints/post-account-delete.md."
+      }
+    },
+    {
+      "name": "POST /sync/push",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json",
+            "type": "text"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer <access-token>",
+            "type": "text"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"device_id\": \"11111111-1111-4111-8111-111111111111\",\n  \"rows\": [\n    {\n      \"id\": \"eeeeeeee-eeee-4eee-8eee-000000000001\",\n      \"entity_type\": \"label\",\n      \"entity_id\": \"cccccccc-cccc-4ccc-8ccc-cccccccccccc\",\n      \"op\": \"create\",\n      \"payload\": {\n        \"id\": \"cccccccc-cccc-4ccc-8ccc-cccccccccccc\",\n        \"name\": \"Home\",\n        \"updated_at\": \"2025-03-01T08:01:00Z\"\n      },\n      \"client_at\": \"2025-03-01T08:01:00Z\"\n    }\n  ]\n}",
+          "options": { "raw": { "language": "json" } }
+        },
+        "url": {
+          "raw": "{{baseUrl}}/sync/push",
+          "host": ["{{baseUrl}}"],
+          "path": ["sync", "push"]
+        },
+        "description": "Uploads up to 100 outbox rows. A row sent twice is applied once. A version whose parent is no longer the note's current version is listed under conflicts; a conflict row sent as update picks a version; a draft row writes only the pushing device's draft. Edit the Authorization header with your access token and device_id with your device. Responses: 200, 400, 401, 415. See contract/postman/endpoints/post-sync-push.md."
+      }
+    },
+    {
+      "name": "GET /sync/pull",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer <access-token>",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/sync/pull",
+          "host": ["{{baseUrl}}"],
+          "path": ["sync", "pull"],
+          "query": [
+            {
+              "key": "device_id",
+              "value": "22222222-2222-4222-8222-222222222222"
+            },
+            { "key": "since", "value": "0" },
+            { "key": "limit", "value": "200", "disabled": true }
+          ]
+        },
+        "description": "Downloads the signed-in user's change_log rows after the bookmark (since), oldest first, in pages. Delete-forever rows come back as op purge. Each row carries device_name, the device that pushed it. Edit the Authorization header with your access token and device_id with your device. Responses: 200, 400, 401, 410. See contract/postman/endpoints/get-sync-pull.md."
+      }
+    },
+    {
+      "name": "GET /push/vapid-key",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer <access-token>",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/push/vapid-key",
+          "host": ["{{baseUrl}}"],
+          "path": ["push", "vapid-key"]
+        },
+        "description": "Returns the server's VAPID public key for pushManager.subscribe. Edit the Authorization header with your access token. Responses: 200, 401, 503. See contract/postman/endpoints/get-push-vapid-key.md."
+      }
+    },
+    {
+      "name": "POST /push/subscriptions",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json",
+            "type": "text"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer <access-token>",
+            "type": "text"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"device_id\": \"22222222-2222-4222-8222-222222222222\",\n  \"endpoint\": \"https://fcm.googleapis.com/fcm/send/example-subscription-id\",\n  \"keys\": {\n    \"p256dh\": \"BNcRdreALRFXTkOOUHK1EtK2wtaz5Ry4YfYCA_0QTpQtUbVlUls0VJXg7A8u-Ts1XbjhazAkj7I99e8QcYP7DkM\",\n    \"auth\": \"tBHItJI5svbpez7KI4CCXg\"\n  }\n}",
+          "options": { "raw": { "language": "json" } }
+        },
+        "url": {
+          "raw": "{{baseUrl}}/push/subscriptions",
+          "host": ["{{baseUrl}}"],
+          "path": ["push", "subscriptions"]
+        },
+        "description": "Saves this browser's Web Push subscription for the device, so a due reminder reaches it while no tab is open. Edit the Authorization header with your access token and device_id with your device. Responses: 204, 400, 401, 415, 503. See contract/postman/endpoints/post-push-subscriptions.md."
+      }
+    }
+  ]
+}

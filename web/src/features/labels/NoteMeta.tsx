@@ -1,7 +1,9 @@
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { Label, NoteKind, Uuid } from "../../domain/types";
-import { IconButton } from "../../ui/icons";
-import { NOTE_COLORS } from "./colors";
+import { Icon, IconButton } from "../../ui/icons";
+import { useFitPopup } from "../../ui/popupPlacement";
+import { useTheme } from "../../ui/theme";
+import { NOTE_COLORS, noteSurface } from "./colors";
 import { formatEditedDate } from "./editedDate";
 import "./labels.css";
 
@@ -95,6 +97,7 @@ export function NoteToolbar(props: NoteToolbarProps) {
   const { isArchived, onArchive, renderReminder } = props;
   const [panel, setPanel] = useState<Panel>("closed");
   const [query, setQuery] = useState("");
+  const theme = useTheme();
   const rootRef = useRef<HTMLDivElement>(null);
   const labelInputRef = useRef<HTMLInputElement>(null);
   const open = panel !== "closed";
@@ -104,18 +107,8 @@ export function NoteToolbar(props: NoteToolbarProps) {
     labelInputRef.current?.focus();
   }, [panel]);
 
-  useLayoutEffect(() => {
-    if (!open) return;
-    const popup = rootRef.current?.querySelector<HTMLElement>(".note-more-panel");
-    if (!popup) return;
-    popup.style.maxHeight = "";
-    popup.style.overflowY = "";
-    const box = popup.getBoundingClientRect();
-    if (box.top < 8) {
-      popup.style.maxHeight = `${Math.max(80, box.bottom - 8)}px`;
-      popup.style.overflowY = "auto";
-    }
-  }, [open, panel]);
+  // Task 37.12: each panel stays on screen, flipping to the other side of More if it must.
+  useFitPopup(rootRef, ":scope > .note-more-panel", open ? panel : null);
 
   useEffect(() => {
     if (!open) return;
@@ -202,19 +195,10 @@ export function NoteToolbar(props: NoteToolbarProps) {
       {panel === "menu" ? (
         <div className="note-more-panel" role="menu" aria-label="More">
           {showRemind ? (
-            <IconButton
-              role="menuitem"
-              className="note-menu-item"
-              label="Remind me"
-              icon="remind"
-              onClick={() => setPanel("reminder")}
-            />
+            <MenuItem label="Remind me" onClick={() => setPanel("reminder")} />
           ) : null}
-          <IconButton
-            role="menuitem"
-            className="note-menu-item"
+          <MenuItem
             label={isArchived ? "Unarchive" : "Archive"}
-            icon={isArchived ? "unarchive" : "archive"}
             onClick={() => {
               closePanel();
               onArchive(!isArchived);
@@ -222,33 +206,17 @@ export function NoteToolbar(props: NoteToolbarProps) {
           />
           {props.scope === "note" ? (
             <>
-              <IconButton
-                role="menuitem"
-                className="note-menu-item"
+              <MenuItem
                 label="Change labels"
-                icon="labels"
                 onClick={() => setPanel("labels")}
               />
-              <IconButton
-                role="menuitem"
-                className="note-menu-item"
-                label="Colors"
-                icon="colors"
-                onClick={() => setPanel("colors")}
-              />
+              <MenuItem label="Colors" onClick={() => setPanel("colors")} />
               {props.onChecklist ? (
-                <IconButton
-                  role="menuitem"
-                  className="note-menu-item"
+                <MenuItem
                   label={
                     props.checklistKind === "checklist"
                       ? "Hide checkboxes"
                       : "Show checkboxes"
-                  }
-                  icon={
-                    props.checklistKind === "checklist"
-                      ? "checklistOff"
-                      : "checklistOn"
                   }
                   onClick={() => {
                     closePanel();
@@ -256,21 +224,15 @@ export function NoteToolbar(props: NoteToolbarProps) {
                   }}
                 />
               ) : null}
-              <IconButton
-                role="menuitem"
-                className="note-menu-item"
+              <MenuItem
                 label="Version history"
-                icon="history"
                 onClick={() => {
                   closePanel();
                   props.onHistory();
                 }}
               />
-              <IconButton
-                role="menuitem"
-                className="note-menu-item"
+              <MenuItem
                 label="Delete note"
-                icon="delete"
                 onClick={() => {
                   closePanel();
                   props.onDelete();
@@ -286,16 +248,19 @@ export function NoteToolbar(props: NoteToolbarProps) {
         </div>
       ) : null}
       {note && panel === "labels" ? (
-        <div className="note-more-panel" role="group" aria-label="Label note">
+        <div className="note-more-panel note-label-panel" role="group" aria-label="Label note">
           <p className="note-panel-heading">Label note</p>
-          <input
-            ref={labelInputRef}
-            className="note-label-field"
-            aria-label="Enter label name"
-            placeholder="Enter label name"
-            value={query}
-            onChange={(event) => setQuery(event.target.value)}
-          />
+          <div className="note-label-search">
+            <input
+              ref={labelInputRef}
+              className="note-label-field"
+              aria-label="Enter label name"
+              placeholder="Enter label name"
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+            />
+            <Icon name="search" />
+          </div>
           <ul className="note-label-scroll">
             {filtered.map((label) => (
               <li key={label.id}>
@@ -321,6 +286,7 @@ export function NoteToolbar(props: NoteToolbarProps) {
                 note.onAddLabel(trimmed);
               }}
             >
+              <Icon name="add" />
               {`Create "${trimmed}"`}
             </button>
           ) : null}
@@ -333,21 +299,44 @@ export function NoteToolbar(props: NoteToolbarProps) {
           aria-label="Colors"
         >
           <div className="color-choices">
-            {NOTE_COLORS.map((swatch) => (
-              <button
-                key={swatch.name}
-                type="button"
-                className="color-swatch"
-                title={swatch.name}
-                aria-label={`${swatch.name} color`}
-                aria-pressed={note.color === swatch.value}
-                style={{ backgroundColor: swatch.value ?? "#ffffff" }}
-                onClick={() => note.onColor(swatch.value)}
-              />
-            ))}
+            {NOTE_COLORS.map((swatch) => {
+              const chosen = note.color === swatch.value;
+              return (
+                <button
+                  key={swatch.name}
+                  type="button"
+                  className="color-swatch"
+                  title={swatch.name}
+                  aria-label={`${swatch.name} color`}
+                  aria-pressed={chosen}
+                  style={{ backgroundColor: noteSurface(swatch.value, theme) }}
+                  onClick={() => note.onColor(swatch.value)}
+                >
+                  {chosen ? (
+                    <Icon name="check" />
+                  ) : swatch.value == null ? (
+                    <Icon name="noColor" />
+                  ) : null}
+                </button>
+              );
+            })}
           </div>
         </div>
       ) : null}
     </div>
+  );
+}
+
+/** A More menu row: the word only, as in Keep (task 37.10). */
+function MenuItem({ label, onClick }: { label: string; onClick: () => void }) {
+  return (
+    <button
+      type="button"
+      role="menuitem"
+      className="note-menu-item"
+      onClick={onClick}
+    >
+      {label}
+    </button>
   );
 }

@@ -2,6 +2,7 @@ import { openDB, type DBSchema, type IDBPDatabase } from 'idb'
 import type {
   ChecklistTick,
   Conflict,
+  Device,
   Draft,
   HistoryEvent,
   IsoTimestamp,
@@ -17,7 +18,7 @@ import type {
 } from '../domain/types'
 
 export const DB_NAME = 'tracepad'
-export const DB_VERSION = 2
+export const DB_VERSION = 3
 
 // IndexedDB leaves a row out of an index when any part of its key is null, and
 // booleans are not valid keys. So the schema's (user_id, ...) indexes drop user_id
@@ -49,6 +50,11 @@ export interface TracepadDB extends DBSchema {
     key: [Uuid, Uuid]
     value: Draft
     indexes: { byDeviceId: Uuid }
+  }
+  // Names of the other devices, for "Laptop is editing".
+  devices: {
+    key: Uuid
+    value: Device
   }
   conflicts: {
     key: Uuid
@@ -135,6 +141,10 @@ export function openTracepadDb(name: string = DB_NAME): Promise<TracepadDatabase
           }
           cursor = await cursor.continue()
         }
+      }
+      // Draft sync: drafts from other devices show that device's name.
+      if (oldVersion < 3) {
+        db.createObjectStore('devices', { keyPath: 'id' })
       }
     },
   })

@@ -96,7 +96,7 @@ test('history page: open by address, layout, sort, open a card, back, and compar
   const added = newer.locator('.diff-added')
   await expect(removed).toHaveText('alpha')
   await expect(added).toHaveText('beta')
-  await expect(removed).toHaveCSS('color', 'rgb(217, 48, 37)')
+  await expect(removed).toHaveCSS('color', 'rgb(197, 34, 31)')
   await expect(added).toHaveCSS('color', 'rgb(11, 128, 67)')
   await expect(older.locator('.diff-added')).toHaveCount(0)
   await expect(newer.locator('.diff-removed')).toHaveCount(0)

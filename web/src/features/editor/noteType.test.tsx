@@ -13,6 +13,7 @@ const here = dirname(fileURLToPath(import.meta.url))
 const editorCss = readFileSync(resolve(here, 'editor.css'), 'utf8')
 const boardCss = readFileSync(resolve(here, '../board/board.css'), 'utf8')
 const labelsCss = readFileSync(resolve(here, '../labels/labels.css'), 'utf8')
+const themeCss = readFileSync(resolve(here, '../../ui/theme.css'), 'utf8')
 
 /** A stand-in for the browser focus ring, so a missing outline:none fails the test. */
 const focusProbe = `
@@ -86,7 +87,7 @@ function installCss() {
   document.getElementById('tracepad-note-type-css')?.remove()
   const style = document.createElement('style')
   style.id = 'tracepad-note-type-css'
-  style.textContent = `${focusProbe}\n${editorCss}\n${boardCss}\n${labelsCss}`
+  style.textContent = `${themeCss}\n${focusProbe}\n${editorCss}\n${boardCss}\n${labelsCss}`
   document.head.appendChild(style)
 }
 
@@ -108,24 +109,20 @@ function expectFontRem(element: Element, rem: number) {
   expect(Number.parseFloat(getComputedStyle(element).fontSize)).toBeCloseTo(rootPx() * rem, 2)
 }
 
-function expectLineHeight(element: Element, ratio: number) {
+/** Task 37.8: Keep's 12px chip on a card, 24px tall, padded 0 10px. */
+function expectCardChipBox(element: Element) {
+  expectFontRem(element, 0.75)
   const style = getComputedStyle(element)
-  const fontSize = Number.parseFloat(style.fontSize)
-  const line = style.lineHeight
-  if (line === String(ratio)) return
-  expect(Number.parseFloat(line)).toBeCloseTo(fontSize * ratio, 2)
+  expect(style.fontWeight).toBe('500')
+  expect(style.height).toBe('24px')
+  expect(style.paddingTop).toBe('0px')
+  expect(style.paddingBottom).toBe('0px')
+  expect(style.paddingLeft).toBe('10px')
+  expect(style.paddingRight).toBe('10px')
 }
-
-function expectChipBox(element: Element) {
-  expectFontRem(element, 0.9)
-  expectLineHeight(element, 1.2)
-  const style = getComputedStyle(element)
-  expect(style.paddingTop).toBe('4px')
-  expect(style.paddingBottom).toBe('4px')
-  expect(style.paddingLeft).toBe('8px')
-  expect(style.paddingRight).toBe('8px')
+function expectLinePx(element: Element, px: number) {
+  expect(Number.parseFloat(getComputedStyle(element).lineHeight)).toBeCloseTo(px, 2)
 }
-
 function expectNoFocusOutline(element: HTMLElement) {
   element.focus()
   expect(element).toHaveFocus()
@@ -133,7 +130,7 @@ function expectNoFocusOutline(element: HTMLElement) {
 }
 
 describe('note type and focus', () => {
-  it('uses a 1.2rem title and a 1.5 line-height while creating and while open, and 0.9rem chips', async () => {
+  it("uses Keep's card and create-box sizes, and Keep's open-note title and chips (task 37.9)", async () => {
     const db = await open()
     const row = note()
     await db.put('noteVersions', version(row))
@@ -149,11 +146,13 @@ describe('note type and focus', () => {
     expect(cardTitle).not.toBeNull()
     expect(preview).not.toBeNull()
     expect(cardChip).not.toBeNull()
-    expectFontRem(cardTitle as Element, 1.2)
+    // Task 37.8: Keep's card type replaces task 17.4's sizes on the card.
+    expectFontRem(cardTitle as Element, 1)
     expect(getComputedStyle(cardTitle as Element).fontWeight).toBe('500')
-    expectFontRem(preview as Element, 1)
-    expectLineHeight(preview as Element, 1.5)
-    expectChipBox(cardChip as Element)
+    expectLinePx(cardTitle as Element, 24)
+    expectFontRem(preview as Element, 0.875)
+    expectLinePx(preview as Element, 20)
+    expectCardChipBox(cardChip as Element)
 
     fireEvent.click(card)
     const dialog = await screen.findByRole('dialog', { name: 'Note' })
@@ -161,11 +160,12 @@ describe('note type and focus', () => {
     const openBody = within(dialog).getByLabelText('Body')
     const openChip = await within(dialog).findByText('Work')
     expect(openChip).toHaveClass('note-open-chip')
-    expectFontRem(openTitle, 1.2)
-    expect(getComputedStyle(openTitle).fontWeight).toBe('500')
+    expectFontRem(openTitle, 1.375)
+    expect(getComputedStyle(openTitle).fontWeight).toBe('400')
+    expectLinePx(openTitle, 28)
     expectFontRem(openBody, 1)
-    expectLineHeight(openBody, 1.5)
-    expectChipBox(openChip)
+    expectLinePx(openBody, 24)
+    expectCardChipBox(openChip)
 
     fireEvent.click(within(dialog).getByRole('button', { name: 'Close' }))
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
@@ -173,13 +173,14 @@ describe('note type and focus', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Take a note' }))
     const createTitle = await screen.findByLabelText('Title')
     const createBody = await screen.findByLabelText('Body')
-    expectFontRem(createTitle, 1.2)
+    expectFontRem(createTitle, 1)
     expect(getComputedStyle(createTitle).fontWeight).toBe('500')
-    expectFontRem(createBody, 1)
-    expectLineHeight(createBody, 1.5)
+    expectLinePx(createTitle, 24)
+    expectFontRem(createBody, 0.875)
+    expectLinePx(createBody, 20)
   })
 
-  it('drops the focus outline on note and label fields, and keeps the selected color ring', async () => {
+  it('drops the focus outline on note and label fields, and rings the selected color in amber', async () => {
     const db = await open()
     const row = note()
     await db.put('noteVersions', version(row))
@@ -216,9 +217,10 @@ describe('note type and focus', () => {
     await waitFor(() => expect(yellow).toHaveAttribute('aria-pressed', 'true'))
     yellow.focus()
     const swatch = getComputedStyle(yellow)
-    expect(swatch.outlineStyle).toBe('solid')
-    expect(swatch.outlineWidth).toBe('2px')
-    expect(swatch.outlineColor.replaceAll(' ', '')).toBe('rgb(26,115,232)')
+    // Task 37.10: a 2px --tp-accent border (#F5A524) marks the chosen color.
+    expect(swatch.borderTopStyle).toBe('solid')
+    expect(swatch.borderTopWidth).toBe('2px')
+    expect(swatch.borderTopColor.replaceAll(' ', '')).toBe('rgb(245,165,36)')
 
     const close = within(dialog).getByRole('button', { name: 'Close' })
     close.focus()
@@ -229,7 +231,8 @@ describe('note type and focus', () => {
 
     const notes = within(screen.getByRole('navigation', { name: 'Views' })).getByRole('button', { name: 'Notes' })
     notes.focus()
-    expectFontRem(notes, 1)
+    // Task 37.7: side rows are 0.875rem, as in Keep.
+    expectFontRem(notes, 0.875)
     expect(getComputedStyle(notes).outlineStyle).not.toBe('none')
 
     fireEvent.click(screen.getByRole('button', { name: 'Edit labels' }))

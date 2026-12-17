@@ -1,6 +1,8 @@
 import { createContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { IconButton } from './icons'
+import { noteSurface } from '../features/labels/colors'
+import { useScreenWidth } from './breakpoints'
 import './note-modal.css'
+import { useTheme } from './theme'
 
 /** Set when this modal pins `.editor-actions` outside the scrolling body. */
 export type NoteModalFixedSlot = {
@@ -42,7 +44,7 @@ type NoteModalProps = {
   children: ReactNode
 }
 
-function focusables(root: HTMLElement): HTMLElement[] {
+export function focusables(root: HTMLElement): HTMLElement[] {
   return Array.from(root.querySelectorAll<HTMLElement>(FOCUSABLE)).filter((element) => {
     const style = getComputedStyle(element)
     return style.display !== 'none' && style.visibility !== 'hidden'
@@ -50,7 +52,7 @@ function focusables(root: HTMLElement): HTMLElement[] {
 }
 
 /** Stops the page from scrolling without letting it move when the scrollbar goes away. */
-function lockPageScroll(): () => void {
+export function lockPageScroll(): () => void {
   const root = document.documentElement
   const body = document.body
   const gap = window.innerWidth - root.clientWidth
@@ -61,6 +63,35 @@ function lockPageScroll(): () => void {
   return () => {
     root.style.overflow = previous.overflow
     body.style.paddingRight = previous.paddingRight
+  }
+}
+
+/**
+ * Task 37.12: a full-screen note follows the visual viewport, so its bottom toolbar stays right
+ * above an on-screen keyboard. 100dvh is the CSS default; this covers browsers whose dvh doesn't
+ * shrink for the keyboard. It writes the panel's style directly, once per frame, and never
+ * re-renders, so typing never waits on it.
+ */
+export function followVisualViewport(panel: HTMLElement): () => void {
+  const viewport = window.visualViewport
+  if (!viewport) return () => {}
+  let frame: number | null = null
+  const apply = () => {
+    frame = null
+    panel.style.height = `${viewport.height}px`
+    panel.style.transform = viewport.offsetTop > 0 ? `translateY(${viewport.offsetTop}px)` : ''
+  }
+  const schedule = () => {
+    if (frame == null) frame = window.requestAnimationFrame(apply)
+  }
+  viewport.addEventListener('resize', schedule)
+  viewport.addEventListener('scroll', schedule)
+  return () => {
+    if (frame != null) window.cancelAnimationFrame(frame)
+    viewport.removeEventListener('resize', schedule)
+    viewport.removeEventListener('scroll', schedule)
+    panel.style.height = ''
+    panel.style.transform = ''
   }
 }
 
@@ -82,9 +113,12 @@ export function NoteModal({
   children,
 }: NoteModalProps) {
   const panelRef = useRef<HTMLDivElement>(null)
+  const theme = useTheme()
   const actionsHost = useRef<HTMLDivElement>(null)
   const [actionsEl, setActionsEl] = useState<HTMLDivElement | null>(null)
   const fixed = useMemo(() => (fixedBars ? { actionsEl } : null), [fixedBars, actionsEl])
+  // Task 37.12: an open note fills a narrow screen. Edit labels stays a small dialog.
+  const fullScreen = useScreenWidth() === 'narrow' && size === 'note'
 
   useLayoutEffect(() => {
     setActionsEl(fixedBars ? actionsHost.current : null)
@@ -114,6 +148,12 @@ export function NoteModal({
       target?.focus()
     }
   }, [opener])
+
+  useEffect(() => {
+    const panel = panelRef.current
+    if (!fullScreen || !panel) return
+    return followVisualViewport(panel)
+  }, [fullScreen])
 
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
@@ -151,7 +191,13 @@ export function NoteModal({
   return (
     <NoteModalFixedContext.Provider value={fixed}>
       <div
-        className={size === 'labels' ? 'note-modal-backdrop note-modal-backdrop-labels' : 'note-modal-backdrop'}
+        className={[
+          'note-modal-backdrop',
+          size === 'labels' ? 'note-modal-backdrop-labels' : null,
+          fullScreen ? 'note-modal-backdrop-full' : null,
+        ]
+          .filter(Boolean)
+          .join(' ')}
         data-testid="note-modal-backdrop"
         onClick={(event) => {
           if (event.target === event.currentTarget) onClose()
@@ -159,12 +205,20 @@ export function NoteModal({
       >
         <div
           ref={panelRef}
-          className={size === 'labels' ? 'note-modal note-modal-labels' : 'note-modal'}
+          className={[
+            'note-modal',
+            size === 'labels' ? 'note-modal-labels' : null,
+            fullScreen ? 'note-modal-full' : null,
+            color == null ? 'note-modal-default' : null,
+          ]
+            .filter(Boolean)
+            .join(' ')}
           role="dialog"
           aria-modal="true"
           aria-label={label}
           tabIndex={-1}
-          style={{ backgroundColor: color ?? '#ffffff' }}
+          // A default note's modal is raised off the page; in light that is the same white.
+          style={{ backgroundColor: color == null ? 'var(--tp-surface-raised)' : noteSurface(color, theme) }}
         >
           {archivedBar ? <span className="note-archived-bar" /> : null}
           <div className="note-modal-body">{children}</div>
@@ -172,13 +226,9 @@ export function NoteModal({
           {fixedBars ? <div className="editor-actions" ref={actionsHost} /> : null}
           <div className="note-modal-actions">
             {toolbar}
-            {closeText === 'Close' ? (
-              <IconButton className="note-modal-close" label="Close" icon="close" onClick={onClose} />
-            ) : (
-              <button type="button" className="note-modal-close" onClick={onClose}>
-                {closeText}
-              </button>
-            )}
+            <button type="button" className="note-modal-close" onClick={onClose}>
+              {closeText}
+            </button>
           </div>
         </div>
       </div>

@@ -16,4 +16,4 @@ It checks the repository skeleton (`tests/repo-skeleton.sh`), then runs the test
 
 The test code itself lives inside each part, as laid out in section 17 of `docs/Tracepad-Full-Flow.md`: `web/src` and `web/e2e`, `server/src/test`, and `android/app/src/test`. Shared JSON fixtures live in `contract/fixtures/`.
 
-Android emulator tests (`./gradlew connectedAndroidTest`) aren't part of this command, because they need a running emulator. Run them separately when a task touches Android screens or alarms.
+Android emulator tests (`./gradlew connectedAndroidTest`) aren't part of this command, because they need a running emulator. Run them separately when a task touches Android screens or alarms, on the emulator (`ANDROID_SERIAL=emulator-5554`). While working, run only the affected classes, for example `./gradlew connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=com.tracepad.ui.SideMenuScreenTest`, then the full suite once before committing.

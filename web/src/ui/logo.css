@@ -1,0 +1,11 @@
+.logo-mark,
+.logo-wordmark {
+  display: block;
+  flex: none;
+}
+
+/* The 1px ring sits half outside the tile, so it isn't clipped. */
+.logo-mark {
+  overflow: visible;
+}
+/* The dark ring around the tile lives in theme.css (task 37.3). */

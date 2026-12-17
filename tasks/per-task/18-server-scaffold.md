@@ -19,6 +19,7 @@ Always write tests for the feature you're building, before or alongside the code
 ```
 
 **Done when:**
+
 - `cd server && ./mvnw verify` passes, including a test that checks every schema table exists after the migration.
 - `docker compose up` starts all three services.
 - `./tests/run-all.sh` exits 0.

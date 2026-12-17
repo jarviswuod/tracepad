@@ -19,6 +19,7 @@ Always write tests for the feature you're building, before or alongside the code
 ```
 
 **Done when:**
+
 - Server tests: the due query, push_sent_at set once, trashed notes skipped, a dismissed reminder isn't pushed.
 - A web test: the service worker push handler shows a notification and opens the note.
 - `./tests/run-all.sh` exits 0.

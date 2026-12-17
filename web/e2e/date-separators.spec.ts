@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { chooseSort } from './boardHeader'
 
 test('groups notes by day on home, archive, and a label', async ({ page }) => {
   test.setTimeout(90_000)
@@ -22,10 +23,10 @@ test('groups notes by day on home, archive, and a label', async ({ page }) => {
   await expect(page.locator('.board-date h2').first()).toHaveCSS('text-transform', 'none')
   expect(await dateHeadingSpansBoard(page)).toBe(true)
 
-  await page.getByRole('button', { name: 'List', exact: true }).click()
+  await page.getByRole('button', { name: 'List view', exact: true }).click()
   await expect.poll(() => outline(page)).toEqual(edited)
   expect(await dateHeadingSpansBoard(page)).toBe(true)
-  await page.getByRole('button', { name: 'Grid', exact: true }).click()
+  await page.getByRole('button', { name: 'Grid view', exact: true }).click()
 
   await page.getByRole('searchbox', { name: 'Search' }).fill('es')
   await expect.poll(() => outline(page)).toEqual(edited)
@@ -45,7 +46,7 @@ test('groups notes by day on home, archive, and a label', async ({ page }) => {
   await page.getByRole('navigation', { name: 'Views' }).getByRole('button', { name: 'Work', exact: true }).click()
   await expect.poll(() => outline(page)).toEqual(edited)
 
-  await page.getByLabel('Sort').selectOption('created')
+  await chooseSort(page, 'created')
   await expect.poll(() => outline(page)).toEqual(created)
 })
 

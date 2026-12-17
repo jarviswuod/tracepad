@@ -2,6 +2,7 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { useState } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { installThemeCss, setTestTheme } from '../test/themeCss'
 import { NoteModal } from './NoteModal'
 
 afterEach(() => {
@@ -48,11 +49,26 @@ describe('NoteModal', () => {
     expect(screen.getByLabelText('Title')).toHaveFocus()
   })
 
-  it('uses white when the note has no color', async () => {
+  it('uses the raised surface when the note has no color: white in light', async () => {
+    installThemeCss()
     const { dialog } = await openModal()
-    expect(dialog.style.backgroundColor).toBe('rgb(255, 255, 255)')
+    expect(dialog.style.backgroundColor).toBe('var(--tp-surface-raised)')
+    expect(getComputedStyle(dialog).backgroundColor).toBe('rgb(255, 255, 255)')
   })
 
+  it('raises a default note off the page in dark, and draws a Red note in its deeper shade', async () => {
+    installThemeCss()
+    setTestTheme('dark')
+    try {
+      const plain = await openModal()
+      expect(getComputedStyle(plain.dialog).backgroundColor).toBe('rgb(33, 37, 47)')
+      cleanup()
+      const red = await openModal({ color: '#f28b82' })
+      expect(red.dialog.style.backgroundColor).toBe('rgb(92, 43, 41)')
+    } finally {
+      setTestTheme(null)
+    }
+  })
   it('closes on Esc and returns focus to the card', async () => {
     const onClose = vi.fn()
     const { user } = await openModal({ onClose })

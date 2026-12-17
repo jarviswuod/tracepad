@@ -1,29 +1,125 @@
+/* Keep's search box in the top bar (task 37.5). */
 .search-row {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
   gap: 0.75rem;
-  width: min(100%, 36rem);
-  margin: 0 auto 0.75rem;
+  min-width: 0;
 }
 
-.search-row input[type='search'] {
-  flex: 1 1 12rem;
+.search-box {
+  display: flex;
+  align-items: center;
+  flex: 1 1 auto;
   min-width: 0;
+  max-width: 720px;
+  height: 48px;
   box-sizing: border-box;
-  border: 1px solid #e0e0e0;
+  padding: 0 4px;
+  border: 0;
   border-radius: 8px;
-  background: #fff;
-  box-shadow: 0 1px 2px rgba(60, 64, 67, 0.15);
-  padding: 0.6rem 0.85rem;
-  font: inherit;
-  color: #202124;
+  background: var(--tp-surface-container);
+}
+
+.search-box:focus-within {
+  background: var(--tp-surface-raised);
+  box-shadow: var(--tp-shadow-1);
+}
+
+.search-box button.icon-button {
+  width: 40px;
+  height: 40px;
+  padding: 8px;
+  flex: none;
+  color: var(--tp-icon);
+}
+
+.search-box input[type='search'] {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 100%;
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0 8px;
+  border: 0;
+  outline: none;
+  background: transparent;
+  font-family: var(--tp-font);
+  font-size: 1rem;
+  color: var(--tp-text);
+  appearance: none;
+}
+
+.search-box input[type='search']::placeholder {
+  color: var(--tp-text-secondary);
+  opacity: 1;
+}
+
+/* The clear button is ours; hide the browser's own. */
+.search-box input[type='search']::-webkit-search-cancel-button {
+  appearance: none;
 }
 
 .search-row label {
   display: inline-flex;
+  font-family: var(--tp-font);
+  align-items: center;
+  gap: 0.4rem;
+  flex: none;
+  white-space: nowrap;
+  font-size: 0.875rem;
+  color: var(--tp-text-secondary);
+}
+
+/* The narrow screen's search row (task 37.11): back arrow, the input filling the rest, Clear. */
+.search-row.is-open button.icon-button {
+  width: 48px;
+  height: 48px;
+  padding: 12px;
+  flex: none;
+  color: var(--tp-icon);
+}
+.search-row.is-open button.icon-button:hover {
+  background: var(--tp-hover);
+}
+.search-row.is-open input[type='search'] {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 48px;
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0 8px;
+  border: 0;
+  outline: none;
+  background: transparent;
+  font-family: var(--tp-font);
+  font-size: 1rem;
+  color: var(--tp-text);
+  appearance: none;
+}
+.search-row.is-open input[type='search']::placeholder {
+  color: var(--tp-text-secondary);
+  opacity: 1;
+}
+.search-row.is-open input[type='search']::-webkit-search-cancel-button {
+  appearance: none;
+}
+/* The archived switch's own 48px row under the bar. */
+.search-archived-row {
+  display: flex;
+  align-items: center;
+  flex: none;
+  box-sizing: border-box;
+  height: 48px;
+  padding: 0 16px;
+  padding: 0 calc(16px + env(safe-area-inset-right, 0px)) 0 calc(16px + env(safe-area-inset-left, 0px));
+  border-top: 1px solid var(--tp-border);
+}
+.search-archived-row label {
+  display: inline-flex;
+  font-family: var(--tp-font);
   align-items: center;
   gap: 0.4rem;
   white-space: nowrap;
-  color: #5f6368;
+  font-size: 0.875rem;
+  color: var(--tp-text-secondary);
 }

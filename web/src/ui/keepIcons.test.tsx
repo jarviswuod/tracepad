@@ -3,6 +3,8 @@ import { deleteDB } from 'idb'
 import { afterEach, describe, expect, it } from 'vitest'
 import { MemoryRouter } from 'react-router-dom'
 import { AppRoutes } from '../app/AppRoutes'
+import { AppHeader } from '../app/AppShell'
+import { BoardSettingsProvider } from '../features/board/boardSettings'
 import { openTracepadDb, type TracepadDatabase } from '../data/db'
 import type { Note, NoteVersion } from '../domain/types'
 import { ReminderControl } from '../features/reminders/ReminderControl'
@@ -68,8 +70,10 @@ function version(row: Note, title = 'Shopping', body = 'Milk'): NoteVersion {
 async function renderHome(db: TracepadDatabase) {
   render(
     <MemoryRouter>
-      <h1>Tracepad</h1>
-      <AppRoutes db={db} />
+      <BoardSettingsProvider>
+        <AppHeader />
+        <AppRoutes db={db} />
+      </BoardSettingsProvider>
     </MemoryRouter>,
   )
   await waitFor(() => expect(screen.getByRole('button', { name: 'Take a note' })).toBeEnabled())
@@ -88,6 +92,12 @@ function expectIconOnly(element: HTMLElement, name: string) {
   expect(element.textContent?.trim() ?? '').toBe('')
 }
 
+/** A menu row keeps its name as its visible word, with no icon. */
+function expectWordOnly(element: HTMLElement, name: string) {
+  expect(element).toHaveAccessibleName(name)
+  expect(element).toHaveTextContent(name)
+  expect(element.querySelector('svg')).toBeNull()
+}
 /** A side-list row keeps its name, shows a 24px icon, and shows that name beside the icon. */
 function expectSideLink(element: HTMLElement, name: string) {
   expect(element).toHaveAccessibleName(name)
@@ -118,9 +128,10 @@ describe('Keep icons', () => {
     expectSideLink(within(nav).getByRole('button', { name: 'Edit labels' }), 'Edit labels')
     expect(within(nav).getByRole('button', { name: 'Notes' })).toHaveAttribute('aria-current', 'page')
 
-    expectIconOnly(screen.getByRole('button', { name: 'Grid' }), 'Grid')
-    expectIconOnly(screen.getByRole('button', { name: 'List' }), 'List')
-    expect(screen.getByRole('button', { name: 'Grid' })).toHaveAttribute('aria-pressed', 'true')
+    expectIconOnly(screen.getByRole('button', { name: 'List view' }), 'List view')
+    fireEvent.click(screen.getByRole('button', { name: 'List view' }))
+    expectIconOnly(screen.getByRole('button', { name: 'Grid view' }), 'Grid view')
+    fireEvent.click(screen.getByRole('button', { name: 'Grid view' }))
 
     fireEvent.click(within(nav).getByRole('button', { name: 'Edit labels' }))
     const dialog = await screen.findByRole('dialog', { name: 'Edit labels' })
@@ -172,18 +183,16 @@ describe('Keep icons', () => {
 
     expectIconOnly(within(dialog).getByRole('button', { name: 'Pin' }), 'Pin')
     expectIconOnly(within(dialog).getByRole('button', { name: 'More' }), 'More')
-    expectIconOnly(within(dialog).getByRole('button', { name: 'Close' }), 'Close')
+    // Task 37.9: Close is Keep's text button, not an icon.
+    expect(within(dialog).getByRole('button', { name: 'Close' })).toHaveTextContent('Close')
     expectIconOnly(within(dialog).getByRole('button', { name: 'Move Bread up' }), 'Move Bread up')
 
     fireEvent.click(within(dialog).getByRole('button', { name: 'More' }))
     const menu = within(dialog).getByRole('menu', { name: 'More' })
-    expectIconOnly(within(menu).getByRole('menuitem', { name: 'Remind me' }), 'Remind me')
-    expectIconOnly(within(menu).getByRole('menuitem', { name: 'Archive' }), 'Archive')
-    expectIconOnly(within(menu).getByRole('menuitem', { name: 'Change labels' }), 'Change labels')
-    expectIconOnly(within(menu).getByRole('menuitem', { name: 'Colors' }), 'Colors')
-    expectIconOnly(within(menu).getByRole('menuitem', { name: 'Version history' }), 'Version history')
-    expectIconOnly(within(menu).getByRole('menuitem', { name: 'Delete note' }), 'Delete note')
-
+    // Task 37.10: More's items are words only, as in Keep.
+    for (const name of ['Remind me', 'Archive', 'Change labels', 'Colors', 'Version history', 'Delete note']) {
+      expectWordOnly(within(menu).getByRole('menuitem', { name }), name)
+    }
     fireEvent.click(within(dialog).getByRole('button', { name: 'Pin' }))
     await waitFor(() => expectIconOnly(within(dialog).getByRole('button', { name: 'Unpin' }), 'Unpin'))
 
@@ -191,9 +200,7 @@ describe('Keep icons', () => {
     fireEvent.click(within(dialog).getByRole('menuitem', { name: 'Archive' }))
     await waitFor(() => expect(within(dialog).queryByRole('menu', { name: 'More' })).not.toBeInTheDocument())
     fireEvent.click(within(dialog).getByRole('button', { name: 'More' }))
-    await waitFor(() =>
-      expectIconOnly(within(dialog).getByRole('menuitem', { name: 'Unarchive' }), 'Unarchive'),
-    )
+    await waitFor(() => expectWordOnly(within(dialog).getByRole('menuitem', { name: 'Unarchive' }), 'Unarchive'))
   })
 
   it('draws restore and delete forever as icons on a trashed note', async () => {
@@ -211,7 +218,8 @@ describe('Keep icons', () => {
     const dialog = await screen.findByRole('dialog', { name: 'Note' })
     expectIconOnly(within(dialog).getByRole('button', { name: 'Restore' }), 'Restore')
     expectIconOnly(within(dialog).getByRole('button', { name: 'Delete forever' }), 'Delete forever')
-    expectIconOnly(within(dialog).getByRole('button', { name: 'Close' }), 'Close')
+    // Task 37.9: Close is Keep's text button, not an icon.
+    expect(within(dialog).getByRole('button', { name: 'Close' })).toHaveTextContent('Close')
 
     fireEvent.click(within(dialog).getByRole('button', { name: 'Delete forever' }))
     const confirm = await screen.findByRole('dialog', { name: 'Delete forever?' })

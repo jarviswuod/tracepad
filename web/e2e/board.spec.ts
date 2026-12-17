@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { chooseSort, currentSort } from './boardHeader'
 
 test('creates notes, pins one, switches sort and views, and toggles grid and list', async ({ page }) => {
   test.setTimeout(90_000)
@@ -11,8 +12,8 @@ test('creates notes, pins one, switches sort and views, and toggles grid and lis
   await expect(nav.getByRole('button', { name: 'Archive', exact: true })).toBeVisible()
   await expect(nav.getByRole('button', { name: 'Trash', exact: true })).toBeVisible()
   await expect(page.locator('.empty-state')).toHaveText('Take a note')
-  await expect(page.getByLabel('Sort')).toHaveValue('edited')
-  await expect(page.getByRole('button', { name: 'Grid', exact: true })).toHaveAttribute('aria-pressed', 'true')
+  await expect.poll(() => currentSort(page)).toBe('edited')
+  await expect(page.getByRole('button', { name: 'List view', exact: true })).toBeVisible()
   await expect(page.getByRole('list', { name: 'Board' })).toHaveAttribute('data-layout', 'grid')
 
   await createNote(page, 'Alpha', 'Apples')
@@ -25,16 +26,16 @@ test('creates notes, pins one, switches sort and views, and toggles grid and lis
   await expect.poll(() => cardLabels(page)).toEqual(['Alpha, Applesauce', 'Beta, Berries'])
   await expect(page.getByRole('button', { name: 'Beta, Berries', exact: true })).toContainText('Berries')
 
-  await page.getByLabel('Sort').selectOption('created')
+  await chooseSort(page, 'created')
   await expect.poll(() => cardLabels(page)).toEqual(['Beta, Berries', 'Alpha, Applesauce'])
-  await page.getByLabel('Sort').selectOption('edited')
+  await chooseSort(page, 'edited')
   await expect.poll(() => cardLabels(page)).toEqual(['Alpha, Applesauce', 'Beta, Berries'])
 
   await patchNote(page, 'Alpha', { isPinned: true, color: 'yellow' })
   await page.reload()
   await expect(page.getByRole('heading', { name: 'Pinned' })).toBeVisible()
   await expect.poll(() => cardLabels(page)).toEqual(['Alpha, Applesauce', 'Beta, Berries'])
-  await page.getByLabel('Sort').selectOption('created')
+  await chooseSort(page, 'created')
   await expect.poll(() => cardLabels(page)).toEqual(['Alpha, Applesauce', 'Beta, Berries'])
   await expect(page.getByRole('button', { name: 'Alpha, Applesauce', exact: true })).toHaveCSS(
     'background-color',
@@ -45,11 +46,11 @@ test('creates notes, pins one, switches sort and views, and toggles grid and lis
     'rgb(255, 255, 255)',
   )
 
-  await page.getByRole('button', { name: 'List', exact: true }).click()
+  await page.getByRole('button', { name: 'List view', exact: true }).click()
   await expect(page.getByRole('list', { name: 'Board' })).toHaveAttribute('data-layout', 'list')
-  await expect(page.getByRole('button', { name: 'List', exact: true })).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.getByRole('button', { name: 'Grid view', exact: true })).toBeVisible()
   await expect.poll(() => columnCount(page)).toBe(1)
-  await page.getByRole('button', { name: 'Grid', exact: true }).click()
+  await page.getByRole('button', { name: 'Grid view', exact: true }).click()
   await expect(page.getByRole('list', { name: 'Board' })).toHaveAttribute('data-layout', 'grid')
   await expect.poll(() => columnCount(page)).toBeGreaterThan(1)
 

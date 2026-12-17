@@ -4,6 +4,7 @@ import type { TracepadDatabase } from '../../data/db'
 import { PAST_TIME_MESSAGE, refusalForFireAt } from '../../domain/reminders'
 import type { Reminder, Uuid } from '../../domain/types'
 import { IconButton } from '../../ui/icons'
+import { useFitPopup } from '../../ui/popupPlacement'
 import { primeReminderAudio } from './tone'
 import './reminders.css'
 
@@ -79,6 +80,8 @@ export function ReminderControl({
   const rootRef = useRef<HTMLDivElement>(null)
   const inputRef = useRef<HTMLInputElement>(null)
   const touched = useRef(false)
+  // Task 37.12: the card's own reminder panel stays on screen. In More, NoteToolbar fits it.
+  useFitPopup(rootRef, ':scope > .reminder-panel', open && !embedded)
 
   useEffect(() => {
     let active = true
@@ -183,10 +186,12 @@ export function ReminderControl({
       aria-label="Reminder"
       onSubmit={(event) => void save(event)}
     >
-      <label>
+      <p className="reminder-heading">Remind me</p>
+      <label className="reminder-label">
         Date and time
         <input
           ref={inputRef}
+          className="reminder-input"
           type="datetime-local"
           step={60}
           value={value}
@@ -202,12 +207,17 @@ export function ReminderControl({
           {error}
         </p>
       ) : null}
-      <button type="submit">Save</button>
-      {reminder ? (
-        <button type="button" onClick={() => void remove()}>
-          Remove reminder
+      {/* Save stays first in the tab order; the row draws it at the right. */}
+      <div className="reminder-actions">
+        <button type="submit" className="reminder-save">
+          Save
         </button>
-      ) : null}
+        {reminder ? (
+          <button type="button" className="reminder-remove" onClick={() => void remove()}>
+            Remove reminder
+          </button>
+        ) : null}
+      </div>
     </form>
   ) : null
 

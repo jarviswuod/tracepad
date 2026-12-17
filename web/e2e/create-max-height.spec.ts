@@ -22,7 +22,7 @@ test('a long new note stops at the maximum and scrolls inside the box', async ({
 
   const scroller = editor.locator('.editor-scroll')
   await expect(scroller).toHaveCSS('scrollbar-width', 'thin')
-  await expect(scroller).toHaveCSS('scrollbar-color', 'rgb(189, 193, 198) rgba(0, 0, 0, 0)')
+  await expect(scroller).toHaveCSS('scrollbar-color', 'rgb(138, 147, 166) rgba(0, 0, 0, 0)')
 
   const more = editor.getByRole('button', { name: 'More', exact: true })
   const checklist = editor.getByRole('button', { name: 'Show checkboxes', exact: true })

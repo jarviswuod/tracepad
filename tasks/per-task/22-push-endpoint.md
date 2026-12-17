@@ -19,5 +19,6 @@ Conflict detection comes in task 26. Always write tests for the feature you're b
 ```
 
 **Done when:**
+
 - Server tests: pushing the fixture is accepted; pushing it twice changes nothing; batches over 100 are refused; another user's note is refused; "later wins" for pin and labels.
 - `./tests/run-all.sh` exits 0.

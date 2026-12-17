@@ -1,0 +1,106 @@
+/*
+ * Tracepad's colors (task 37.3), drawn from the logo: navy, cream and amber.
+ * This is the only stylesheet that holds color values. Every other one uses these variables.
+ * theme.ts sets data-theme="dark" on <html> when the browser prefers dark.
+ */
+:root {
+  color-scheme: light;
+
+  --tp-bg: #FFFFFF;
+  --tp-surface: #FFFFFF;
+  --tp-surface-raised: #FFFFFF;
+  --tp-surface-container: #F7F4EC;
+  --tp-hover: rgba(20, 33, 61, 0.06);
+  --tp-pressed: rgba(20, 33, 61, 0.1);
+  --tp-text: #080D18;
+  --tp-text-secondary: #5A6478;
+  --tp-icon: #5A6478;
+  --tp-border: #E4E0D6;
+  --tp-outline: #8A93A6;
+  --tp-primary: #080D18;
+  --tp-on-primary: #F7F4EC;
+  --tp-accent: #F5A524;
+  --tp-accent-text: #8A5300;
+  --tp-accent-container: #FDEBC8;
+  --tp-on-accent-container: #080D18;
+  --tp-focus: #080D18;
+  --tp-error: #C5221F;
+  --tp-error-container: #FCE8E6;
+  --tp-on-error-container: #A50E0E;
+  --tp-snackbar-bg: #080D18;
+  --tp-snackbar-text: #F7F4EC;
+  --tp-snackbar-action: #F5A524;
+  --tp-scrim: rgba(20, 33, 61, 0.5);
+  --tp-shadow-1: 0 1px 2px 0 rgba(20, 33, 61, 0.3), 0 1px 3px 1px rgba(20, 33, 61, 0.15);
+  --tp-shadow-2: 0 1px 3px 0 rgba(20, 33, 61, 0.3), 0 4px 8px 3px rgba(20, 33, 61, 0.15);
+  --tp-chip-bg: rgba(20, 33, 61, 0.08);
+  /* Under a card's hover icons when the note has a color (task 37.8). */
+  --tp-hover-on-color: rgba(0, 0, 0, 0.08);
+  --tp-empty-icon: #DAD5C8;
+  --tp-saving-dot: #8A93A6;
+  --tp-diff-added-text: #0B8043;
+  --tp-diff-added-bg: #E6F4EA;
+  --tp-diff-removed-text: #C5221F;
+  --tp-diff-removed-bg: #FCE8E6;
+  --tp-font: Roboto, system-ui, -apple-system, "Segoe UI", Arial, sans-serif;
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+
+  --tp-bg: #0E1628;
+  --tp-surface: #0E1628;
+  --tp-surface-raised: #21252F;
+  --tp-surface-container: #1F2C4A;
+  --tp-hover: rgba(247, 244, 236, 0.08);
+  --tp-pressed: rgba(247, 244, 236, 0.12);
+  --tp-text: #F7F4EC;
+  --tp-text-secondary: #B4BBC9;
+  --tp-icon: #B4BBC9;
+  --tp-border: #33405E;
+  --tp-outline: #6B7590;
+  --tp-primary: #F5A524;
+  --tp-on-primary: #080D18;
+  --tp-accent: #F5A524;
+  --tp-accent-text: #F5A524;
+  --tp-accent-container: #4F3E27;
+  --tp-on-accent-container: #F7F4EC;
+  --tp-focus: #F5A524;
+  --tp-error: #F28B82;
+  --tp-error-container: #5C2B29;
+  --tp-on-error-container: #F7F4EC;
+  --tp-snackbar-bg: #F7F4EC;
+  --tp-snackbar-text: #080D18;
+  --tp-snackbar-action: #8A5300;
+  --tp-scrim: rgba(0, 0, 0, 0.6);
+  --tp-shadow-1: 0 1px 2px 0 rgba(0, 0, 0, 0.6), 0 1px 3px 1px rgba(0, 0, 0, 0.3);
+  --tp-shadow-2: 0 1px 3px 0 rgba(0, 0, 0, 0.6), 0 4px 8px 3px rgba(0, 0, 0, 0.3);
+  --tp-chip-bg: rgba(247, 244, 236, 0.12);
+  --tp-hover-on-color: rgba(255, 255, 255, 0.12);
+  --tp-empty-icon: #33405E;
+  --tp-saving-dot: #8A93A6;
+  --tp-diff-added-text: #81C995;
+  --tp-diff-added-bg: rgba(129, 201, 149, 0.16);
+  --tp-diff-removed-text: #F28B82;
+  --tp-diff-removed-bg: rgba(242, 139, 130, 0.16);
+}
+
+body {
+  /* No browser margin, so the side list touches the page edge (task 37.7). */
+  margin: 0;
+  background: var(--tp-bg);
+  color: var(--tp-text);
+}
+
+/* Links. Class rules (the header logo, for one) override this. */
+a {
+  color: var(--tp-accent-text);
+}
+
+/* Dark only: a faint cream ring keeps the logo's navy tile off a dark page (task 37.2).
+   It lives here because it is a fixed brand color, not a theme variable. */
+:root[data-theme="dark"] .logo-mark-tile {
+  stroke: rgba(247, 244, 236, 0.12);
+  stroke-width: 1px;
+  vector-effect: non-scaling-stroke;
+}

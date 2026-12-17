@@ -90,6 +90,32 @@ async function historyCounts(db: TracepadDatabase): Promise<Record<string, numbe
 }
 
 describe('pin, archive, color and labels', () => {
+  it('draws the color swatches, the card and the modal in dark shades but stores the light value', async () => {
+    document.documentElement.dataset.theme = 'dark'
+    try {
+      const db = await open()
+      await db.put('noteVersions', version(note()))
+      await db.put('notes', note())
+      await renderHome(db)
+      fireEvent.click(await screen.findByRole('button', { name: 'Shopping, Milk' }))
+      const dialog = await screen.findByRole('dialog', { name: 'Note' })
+      openNoteMenu(dialog, 'Colors')
+      const swatch = (name: string) => within(dialog).getByRole('button', { name: `${name} color` })
+      expect(swatch('Default').style.backgroundColor).toBe('var(--tp-surface)')
+      expect(swatch('Red').style.backgroundColor).toBe('rgb(92, 43, 41)')
+      expect(swatch('Yellow').style.backgroundColor).toBe('rgb(99, 93, 25)')
+      expect(swatch('Green').style.backgroundColor).toBe('rgb(52, 89, 32)')
+      expect(swatch('Blue').style.backgroundColor).toBe('rgb(30, 58, 95)')
+      expect(swatch('Gray').style.backgroundColor).toBe('rgb(60, 63, 67)')
+      fireEvent.click(swatch('Yellow'))
+      await waitFor(async () => expect((await db.get('notes', noteId))?.color).toBe('#fff475'))
+      await waitFor(() => expect(dialog.style.backgroundColor).toBe('rgb(99, 93, 25)'))
+      await waitFor(() => expect(card().style.backgroundColor).toBe('rgb(99, 93, 25)'))
+      expect(card().style.borderColor).toBe('rgb(99, 93, 25)')
+    } finally {
+      delete document.documentElement.dataset.theme
+    }
+  })
   it('changes the note from the card and never cuts a version for those actions', async () => {
     const db = await open()
     await db.put('noteVersions', version(note()))

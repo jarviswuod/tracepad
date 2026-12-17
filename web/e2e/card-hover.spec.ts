@@ -79,7 +79,8 @@ test('the create box and the open note grow, and a card shows its action row', a
   await expect(actions.getByRole('button', { name: 'More', exact: true })).toBeVisible()
   await expect(closed).toHaveCSS('padding-top', '12px')
   await expect(closed).toHaveCSS('padding-right', '16px')
-  await expect(closed).toHaveCSS('padding-bottom', '12px')
+  // Task 37.8: the 40px action row closes the card, so there is no bottom padding.
+  await expect(closed).toHaveCSS('padding-bottom', '0px')
   await expect(closed).toHaveCSS('padding-left', '16px')
 
   const cardBox = await closed.boundingBox()
@@ -91,16 +92,19 @@ test('the create box and the open note grow, and a card shows its action row', a
   expect(rowBox!.x).toBeGreaterThanOrEqual(cardBox!.x + 12)
   expect(rowBox!.x + rowBox!.width).toBeLessThanOrEqual(cardBox!.x + cardBox!.width - 12)
   expect(rowBox!.y).toBeGreaterThanOrEqual(cardBox!.y + 8)
-  expect(rowBox!.y + rowBox!.height).toBeLessThanOrEqual(cardBox!.y + cardBox!.height - 8)
+  expect(rowBox!.height).toBeCloseTo(40, 0)
+  // The row sits on the card's bottom edge, inside the 1px border.
+  expect(Math.abs(rowBox!.y + rowBox!.height - (cardBox!.y + cardBox!.height - 1))).toBeLessThanOrEqual(1)
   expect(titleBox!.y + titleBox!.height).toBeLessThanOrEqual(rowBox!.y + 1)
 
   const pinBox = await actions.getByRole('button', { name: 'Pin', exact: true }).boundingBox()
   const remindBox = await actions.getByRole('button', { name: 'Remind me', exact: true }).boundingBox()
   expect(pinBox).not.toBeNull()
   expect(remindBox).not.toBeNull()
-  expect(remindBox!.x - (pinBox!.x + pinBox!.width)).toBeGreaterThanOrEqual(6)
-  expect(remindBox!.x - (pinBox!.x + pinBox!.width)).toBeLessThanOrEqual(10)
-  expect(pinBox!.height).toBeGreaterThanOrEqual(32)
+  // Task 37.8: 34px round buttons, 4px apart.
+  expect(Math.abs(remindBox!.x - (pinBox!.x + pinBox!.width) - 4)).toBeLessThanOrEqual(1)
+  expect(pinBox!.height).toBeCloseTo(34, 0)
+  expect(pinBox!.width).toBeCloseTo(34, 0)
   expect(pinBox!.y + pinBox!.height).toBeLessThanOrEqual(cardBox!.y + cardBox!.height)
 
   await page.mouse.move(0, 0)
@@ -129,7 +133,7 @@ test('the create box and the open note grow, and a card shows its action row', a
 
 test('a one-line preview keeps its gap and hover does not move the card below', async ({ page }) => {
   await page.goto('/')
-  await page.getByRole('button', { name: 'List', exact: true }).click()
+  await page.getByRole('button', { name: 'List view', exact: true }).click()
   await expect(page.getByRole('list', { name: 'Board' })).toHaveAttribute('data-layout', 'list')
 
   await saveNote(page, 'Below', null)

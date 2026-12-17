@@ -1,0 +1,280 @@
+.auth-page {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 2rem 1rem;
+}
+
+/* The Tracepad mark, centered 24px above the form's card. */
+.auth-logo {
+  margin-bottom: 24px;
+}
+/* Task 37.10: the account pages' form card. */
+.auth-form {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 400px;
+  padding: 32px 40px;
+  border: 1px solid var(--tp-border);
+  border-radius: 8px;
+  background: var(--tp-surface-raised);
+  color: var(--tp-text);
+  font-family: var(--tp-font);
+  font-size: 0.875rem;
+}
+.auth-form h2 {
+  margin: 0 0 16px;
+  color: var(--tp-text);
+  font-size: 1.5rem;
+  font-weight: 400;
+  line-height: 2rem;
+}
+.auth-form label {
+  margin-top: 6px;
+  color: var(--tp-text);
+  font-size: 0.875rem;
+  font-weight: 500;
+}
+.auth-form input {
+  box-sizing: border-box;
+  height: 48px;
+  margin: 0;
+  padding: 0 12px;
+  border: 1px solid var(--tp-outline);
+  border-radius: 4px;
+  background: transparent;
+  color: var(--tp-text);
+  font-family: var(--tp-font);
+  font-size: 1rem;
+}
+/* 2px when focused; 1px less padding keeps the text still. */
+.auth-form input:focus {
+  padding: 0 11px;
+  border: 2px solid var(--tp-focus);
+  outline: none;
+}
+.auth-form input[aria-invalid="true"] {
+  border-color: var(--tp-error);
+}
+.auth-form > button {
+  align-self: flex-end;
+  box-sizing: border-box;
+  height: 40px;
+  margin-top: 16px;
+  padding: 0 24px;
+  border: 0;
+  border-radius: 20px;
+  background: var(--tp-primary);
+  color: var(--tp-on-primary);
+  font-family: var(--tp-font);
+  font-size: 0.875rem;
+  font-weight: 500;
+  cursor: pointer;
+}
+.auth-form > button:disabled {
+  background: var(--tp-outline);
+  cursor: default;
+}
+.auth-error,
+.auth-field-error {
+  margin: 0;
+  color: var(--tp-error);
+  font-size: 0.75rem;
+  line-height: 1rem;
+}
+.auth-hint,
+.auth-footer {
+  margin: 8px 0 0;
+  color: var(--tp-text-secondary);
+  font-size: 0.875rem;
+}
+/* Keep's account button and card (task 37.6). The header's 8px padding sets the button 8px from
+   the right edge. The card is placed against the sticky .top-bar, its containing block. */
+.account-menu {
+  flex: none;
+}
+.account-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  width: 48px;
+  height: 48px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  cursor: pointer;
+}
+.account-button:hover {
+  background: var(--tp-hover);
+}
+.account-guest-icon {
+  display: inline-flex;
+  color: var(--tp-icon);
+}
+.account-guest-icon .icon {
+  width: 32px;
+  height: 32px;
+}
+.account-avatar {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  border-radius: 50%;
+  background: var(--tp-primary);
+  color: var(--tp-on-primary);
+  font-family: var(--tp-font);
+  font-weight: 500;
+  line-height: 1;
+}
+.account-avatar-small {
+  width: 32px;
+  height: 32px;
+  font-size: 0.875rem;
+}
+.account-avatar-large {
+  width: 72px;
+  height: 72px;
+  font-size: 1.75rem;
+}
+.account-avatar-large .icon {
+  width: 48px;
+  height: 48px;
+}
+.account-expired-dot {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--tp-error);
+}
+.account-card {
+  position: absolute;
+  /* 8px below the header's 1px bottom line. */
+  top: calc(100% + 1px + 8px);
+  right: 8px;
+  z-index: 20;
+  box-sizing: border-box;
+  width: 360px;
+  max-width: calc(100vw - 16px);
+  padding: 16px 24px 24px;
+  border-radius: 28px;
+  background: var(--tp-surface-raised);
+  box-shadow: var(--tp-shadow-2);
+  color: var(--tp-text);
+  font-family: var(--tp-font);
+  text-align: center;
+}
+.account-card button.account-close {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+}
+.account-card-body {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+.account-card-body > .account-avatar-large {
+  margin-bottom: 12px;
+}
+.account-card-email {
+  box-sizing: border-box;
+  max-width: 100%;
+  margin: 0;
+  overflow: hidden;
+  font-size: 1rem;
+  font-weight: 500;
+  color: var(--tp-text);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.account-card-sync {
+  margin: 4px 0 0;
+  font-size: 0.875rem;
+  color: var(--tp-text-secondary);
+}
+.account-card-title {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 500;
+  color: var(--tp-text);
+}
+.account-card-email + .account-card-title {
+  margin-top: 4px;
+}
+.account-card-hint {
+  margin: 8px 0 0;
+  font-size: 0.875rem;
+  color: var(--tp-text-secondary);
+}
+.account-card-actions {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  margin-top: 24px;
+}
+.account-card-actions.is-full {
+  align-self: stretch;
+  align-items: stretch;
+}
+.account-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  height: 40px;
+  margin: 0;
+  padding: 0 24px;
+  border: 1px solid transparent;
+  border-radius: 20px;
+  font-family: var(--tp-font);
+  font-size: 0.875rem;
+  font-weight: 500;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.account-pill.is-filled {
+  background: var(--tp-primary);
+  color: var(--tp-on-primary);
+}
+.account-pill.is-outlined {
+  border-color: var(--tp-outline);
+  background: transparent;
+  color: var(--tp-text);
+}
+.account-pill.is-outlined:hover {
+  background: var(--tp-hover);
+}
+.account-card-divider {
+  align-self: stretch;
+  height: 0;
+  margin: 16px 0 0;
+  border: 0;
+  border-top: 1px solid var(--tp-border);
+}
+.account-delete {
+  margin-top: 16px;
+  font-size: 0.875rem;
+  color: var(--tp-error);
+  text-decoration: none;
+}
+.account-delete:hover {
+  text-decoration: underline;
+}
+/* Task 37.12, narrow (under 600px; src/ui/breakpoints.ts): the account card is the screen less 8px at each side. */
+@media (max-width: 599.98px) {
+  .account-card {
+    width: calc(100vw - 16px);
+  }
+}

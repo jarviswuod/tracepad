@@ -6,9 +6,9 @@
   width: min(100%, 36rem);
   margin: 0 auto 1rem;
   box-sizing: border-box;
-  border: 1px solid #dadce0;
+  border: 1px solid var(--tp-border);
   border-radius: 8px;
-  background: #fff;
+  background: var(--tp-surface);
   padding: 0.75rem 1.75rem 0.75rem 1rem;
 }
 
@@ -19,6 +19,116 @@
   border-radius: 0;
   background: transparent;
   padding-bottom: 0;
+}
+
+/* Task 37.9: Keep's open note. The fields carry their own padding. */
+.note-modal .editor {
+  gap: 0;
+  padding: 0;
+}
+
+.note-modal .editor .saving-dot {
+  /* The top-right corner, clear of the 40px pin on the title's line. */
+  top: 4px;
+  right: 4px;
+}
+
+.note-modal .editor .editor-title-row {
+  align-items: flex-start;
+  gap: 0;
+}
+
+.note-modal .editor input.editor-title {
+  box-sizing: border-box;
+  padding: 16px 16px 12px;
+  font-size: 1.375rem;
+  font-weight: 400;
+  line-height: 1.75rem;
+  color: var(--tp-text);
+}
+
+.note-modal .editor .editor-pin.icon-button {
+  width: 40px;
+  height: 40px;
+  margin: 8px 8px 0 0;
+  padding: 8px;
+  border-radius: 50%;
+  color: var(--tp-icon);
+}
+
+.note-modal .editor textarea {
+  min-height: calc(1.5rem + 16px);
+  padding: 4px 16px 12px;
+  font-size: 1rem;
+  font-weight: 400;
+  line-height: 1.5rem;
+  letter-spacing: 0.00625em;
+  color: var(--tp-text);
+}
+
+.note-modal .editor input::placeholder,
+.note-modal .editor textarea::placeholder {
+  color: var(--tp-text-secondary);
+  opacity: 1;
+}
+
+.note-modal .editor .checklist {
+  gap: 0;
+  padding: 0 8px 0 0;
+}
+
+.note-modal .editor .checklist-item {
+  min-height: 32px;
+  gap: 0;
+}
+
+.note-modal .editor input[type="checkbox"] {
+  width: 18px;
+  height: 18px;
+  margin: 0 0 0 12px;
+}
+
+.note-modal .editor input.checklist-text {
+  margin-left: 12px;
+  font-size: 1rem;
+  line-height: 1.5rem;
+  color: var(--tp-text);
+}
+
+.note-modal .editor input.checklist-text.is-ticked {
+  color: var(--tp-text-secondary);
+}
+
+.note-modal .editor .checklist-item button.icon-button {
+  flex: none;
+  width: 28px;
+  height: 28px;
+  padding: 5px;
+  opacity: 0;
+}
+
+.note-modal .editor .checklist-item button.icon-button .icon {
+  width: 18px;
+  height: 18px;
+}
+
+.note-modal .editor .checklist-item:hover button.icon-button,
+.note-modal .editor .checklist-item:focus-within button.icon-button {
+  opacity: 1;
+}
+
+.note-modal .editor .checklist-item:hover button.icon-button:disabled,
+.note-modal .editor .checklist-item:focus-within button.icon-button:disabled {
+  opacity: 0.38;
+}
+
+.note-modal .editor button.checklist-add.icon-button {
+  /* Lines the + up over the 18px checkboxes. */
+  margin-left: 1px;
+}
+
+.note-modal .editor .editor-other-draft {
+  margin: 0 16px 12px;
 }
 
 .saving-dot {
@@ -48,7 +158,7 @@
   flex: none;
   border: 0;
   background: transparent;
-  color: #3c4043;
+  color: var(--tp-icon);
   font: inherit;
   cursor: pointer;
   padding: 0.15rem 0.15rem;
@@ -129,18 +239,45 @@
 }
 
 .checklist-item button {
-  color: #5f6368;
+  color: var(--tp-icon);
 }
 
 .checklist-add {
   align-self: flex-start;
-  color: #1a73e8;
+  color: var(--tp-primary);
   padding: 0.2rem 0;
 }
 
 /* A new note grows with the text until this cap, then the title and body scroll. */
 .editor-create {
   max-height: calc(100vh - 260px);
+}
+
+/* The create box sits where the Take a note bar was, raised the same way (task 37.8). */
+.editor.editor-create {
+  width: min(100%, 600px);
+  margin: 32px auto 16px;
+  border: 0;
+  box-shadow: var(--tp-shadow-1);
+  padding: 12px 16px;
+  /* The top and bottom border, which the scroll area's cap leaves out. */
+  --editor-create-borders: 0px;
+}
+
+:root[data-theme="dark"] .editor.editor-create {
+  border: 1px solid var(--tp-border);
+  --editor-create-borders: 2px;
+}
+
+.editor-create input.editor-title {
+  font-size: 1rem;
+  font-weight: 500;
+  line-height: 1.5rem;
+}
+
+.editor-create textarea {
+  font-size: 0.875rem;
+  line-height: 1.25rem;
 }
 
 .editor-create > .editor-scroll {
@@ -150,11 +287,11 @@
   flex: 0 1 auto;
   min-height: 0;
   /* Padding, the gap above the buttons, the 40px action row, and the border stay outside this. */
-  max-height: calc(100vh - 260px - 0.75rem - 0.75rem - 0.5rem - 40px - 2px);
+  max-height: calc(100vh - 260px - 0.75rem - 0.75rem - 0.5rem - 40px - var(--editor-create-borders, 2px));
   overflow-y: auto;
   overscroll-behavior: contain;
   scrollbar-width: thin;
-  scrollbar-color: #bdc1c6 transparent;
+  scrollbar-color: var(--tp-outline) transparent;
 }
 
 .editor-create > .editor-scroll > * {
@@ -166,7 +303,7 @@
 }
 
 .editor-create > .editor-scroll::-webkit-scrollbar-thumb {
-  background: #bdc1c6;
+  background: var(--tp-outline);
   border-radius: 6px;
 }
 
@@ -187,7 +324,7 @@
 .editor-actions button {
   border: 0;
   background: transparent;
-  color: #1a73e8;
+  color: var(--tp-primary);
   font: inherit;
   cursor: pointer;
   padding: 0.2rem 0;
@@ -197,9 +334,59 @@
 .checklist-item button.icon-button,
 button.checklist-add.icon-button,
 .editor-pin.icon-button {
-  color: #5f6368;
+  color: var(--tp-icon);
 }
 
 .editor-checklist-toggle.icon-button {
   margin-right: auto;
+}
+
+/* Another device's draft of the open note, read-only. */
+.editor-other-draft {
+  margin-top: 0.75rem;
+  padding: 0.5rem 0.75rem;
+  border-left: 3px solid var(--tp-border);
+  color: var(--tp-text-secondary);
+}
+
+.editor-other-draft-heading {
+  margin: 0 0 0.25rem;
+  font-size: 0.75rem;
+  font-weight: 500;
+}
+
+.editor-other-draft-title {
+  margin: 0 0 0.25rem;
+  font-weight: 500;
+}
+
+.editor-other-draft-body {
+  margin: 0;
+  white-space: pre-wrap;
+}
+
+.editor-other-draft-items {
+  margin: 0;
+  padding-left: 1.25rem;
+}
+/*
+ * Task 37.12, touch screens (TOUCH_QUERY in src/ui/breakpoints.ts): the checklist's arrows and
+ * remove button are 40px targets, and in the open note they show on the focused item, since a
+ * finger can't hover.
+ */
+@media (hover: none), (pointer: coarse) {
+  .checklist-item button.icon-button,
+  button.checklist-add.icon-button {
+    min-width: 40px;
+    min-height: 40px;
+  }
+  .note-modal .editor .checklist-item button.icon-button {
+    width: 40px;
+    height: 40px;
+    padding: 11px;
+  }
+  .note-modal .editor .checklist-item:hover:not(:focus-within) button.icon-button,
+  .note-modal .editor .checklist-item:hover:not(:focus-within) button.icon-button:disabled {
+    opacity: 0;
+  }
 }

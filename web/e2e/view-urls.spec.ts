@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { chooseSort } from './boardHeader'
 
 test('view URLs stay put across reload, rename, and Back to note', async ({ page }) => {
   test.setTimeout(120_000)
@@ -17,8 +18,8 @@ test('view URLs stay put across reload, rename, and Back to note', async ({ page
   await nav.getByRole('button', { name: 'Archive', exact: true }).click()
   await expectView(page, 'Archive', '/archive')
   await expect(page.getByRole('button', { name: 'Alpha, Apples', exact: true })).toBeVisible()
-  await page.getByLabel('Sort').selectOption('created')
-  await page.getByRole('button', { name: 'List', exact: true }).click()
+  await chooseSort(page, 'created')
+  await page.getByRole('button', { name: 'List view', exact: true }).click()
   await expect(page).toHaveURL('/archive')
   await page.reload()
   await expectView(page, 'Archive', '/archive')

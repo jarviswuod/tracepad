@@ -19,6 +19,7 @@ Always write tests for the feature you're building, before or alongside the code
 ```
 
 **Done when:**
+
 - Room tests for each action's rows, tick history, and the search query cases.
 - Compose UI tests for labels, a checklist and search.
 - `./tests/run-all.sh` exits 0.

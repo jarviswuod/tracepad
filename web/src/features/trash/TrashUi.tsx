@@ -28,12 +28,15 @@ export function ConfirmDialog({
   title,
   body,
   confirmLabel,
+  danger = false,
   onConfirm,
   onCancel,
 }: {
   title: string
   body: string
   confirmLabel: string
+  /** The action removes something for good, so it is drawn in the error color. */
+  danger?: boolean
   onConfirm: () => void
   onCancel: () => void
 }) {
@@ -62,10 +65,10 @@ export function ConfirmDialog({
         <h2 id={titleId}>{title}</h2>
         <p>{body}</p>
         <div className="dialog-actions">
-          <button type="button" onClick={onCancel} autoFocus>
+          <button type="button" className="dialog-cancel" onClick={onCancel} autoFocus>
             Cancel
           </button>
-          <button type="button" onClick={onConfirm}>
+          <button type="button" className={danger ? 'dialog-confirm is-danger' : 'dialog-confirm'} onClick={onConfirm}>
             {confirmLabel}
           </button>
         </div>

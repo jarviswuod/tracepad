@@ -16,13 +16,13 @@ button.icon-button {
   border: 0;
   border-radius: 50%;
   background: transparent;
-  color: #5f6368;
+  color: var(--tp-icon);
   line-height: 0;
   cursor: pointer;
 }
 
 button.icon-button:hover:not(:disabled) {
-  background: rgba(95, 99, 104, 0.08);
+  background: var(--tp-hover);
 }
 
 button.icon-button:disabled {

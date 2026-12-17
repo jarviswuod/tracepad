@@ -8,6 +8,8 @@ import type { Note, NoteVersion, Reminder } from '../../domain/types'
 import { openTracepadDb, type TracepadDatabase } from '../../data/db'
 import { MemoryRouter } from 'react-router-dom'
 import { AppRoutes } from '../../app/AppRoutes'
+import { AppHeader } from '../../app/AppShell'
+import { BoardSettingsProvider } from './boardSettings'
 
 const opened: TracepadDatabase[] = []
 const names: string[] = []
@@ -82,11 +84,30 @@ function reminder(noteId: string): Reminder {
 async function renderHome(db: TracepadDatabase) {
   render(
     <MemoryRouter>
-      <h1>Tracepad</h1>
-      <AppRoutes db={db} />
+      <BoardSettingsProvider>
+        <AppHeader />
+        <AppRoutes db={db} />
+      </BoardSettingsProvider>
     </MemoryRouter>,
   )
   await waitFor(() => expect(screen.getByRole('button', { name: 'Take a note' })).toBeEnabled())
+}
+
+/** Picks an order from the header's Sort menu. */
+function chooseSort(name: 'Recently edited' | 'Newest created' | 'Custom') {
+  fireEvent.click(screen.getByRole('button', { name: 'Sort' }))
+  fireEvent.click(within(screen.getByRole('menu', { name: 'Sort' })).getByRole('menuitemradio', { name }))
+}
+
+function checkedSort(): string | null {
+  fireEvent.click(screen.getByRole('button', { name: 'Sort' }))
+  const menu = screen.getByRole('menu', { name: 'Sort' })
+  const checked = within(menu)
+    .getAllByRole('menuitemradio')
+    .filter((item) => item.getAttribute('aria-checked') === 'true')
+    .map((item) => item.textContent)
+  fireEvent.keyDown(document, { key: 'Escape' })
+  return checked.length === 1 ? checked[0] : null
 }
 
 function boardLabels(): string[] {
@@ -107,15 +128,17 @@ describe('board', () => {
     expect(within(nav).getByRole('button', { name: 'Archive' })).toBeInTheDocument()
     expect(within(nav).getByRole('button', { name: 'Trash' })).toBeInTheDocument()
     expect(await screen.findByText('Take a note', { selector: '.empty-state' })).toBeInTheDocument()
-    expect(screen.getByLabelText('Sort')).toHaveValue('edited')
-    expect(screen.getByRole('button', { name: 'Grid' })).toHaveAttribute('aria-pressed', 'true')
+    expect(checkedSort()).toBe('Recently edited')
+    expect(screen.getByRole('button', { name: 'List view' })).toBeInTheDocument()
     expect(screen.getByRole('list', { name: 'Board' })).toHaveAttribute('data-layout', 'grid')
 
     fireEvent.click(within(nav).getByRole('button', { name: 'Reminders' }))
     await waitFor(() =>
       expect(within(nav).getByRole('button', { name: 'Reminders' })).toHaveAttribute('aria-current', 'page'),
     )
-    expect(await screen.findByText('Take a note', { selector: '.empty-state' })).toBeInTheDocument()
+    expect(
+      await screen.findByText('Notes with upcoming reminders appear here', { selector: '.empty-state' }),
+    ).toBeInTheDocument()
   })
 
   it('pins first, switches sort and layout, shows color, and opens the editor', async () => {
@@ -156,16 +179,16 @@ describe('board', () => {
     expect(pin.style.backgroundColor).toBe('yellow')
     expect(pin).toHaveAttribute('data-color', 'yellow')
     expect(edited).toHaveAttribute('data-color', 'default')
-    expect(edited.style.backgroundColor).toBe('rgb(255, 255, 255)')
+    expect(edited.style.backgroundColor).toBe('var(--tp-surface)')
     expect(screen.getByRole('button', { name: 'Pin, one' })).toHaveTextContent('one')
 
-    fireEvent.change(screen.getByLabelText('Sort'), { target: { value: 'created' } })
+    chooseSort('Newest created')
     await waitFor(() => expect(boardLabels()).toEqual(['Pin, one', 'Made, three', 'Edited, two']))
 
-    fireEvent.click(screen.getByRole('button', { name: 'List' }))
+    fireEvent.click(screen.getByRole('button', { name: 'List view' }))
     expect(screen.getByRole('list', { name: 'Board' })).toHaveAttribute('data-layout', 'list')
-    expect(screen.getByRole('button', { name: 'List' })).toHaveAttribute('aria-pressed', 'true')
-    fireEvent.click(screen.getByRole('button', { name: 'Grid' }))
+    expect(screen.getByRole('button', { name: 'Grid view' })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Grid view' }))
     expect(screen.getByRole('list', { name: 'Board' })).toHaveAttribute('data-layout', 'grid')
 
     fireEvent.click(screen.getByRole('button', { name: 'Pin, one' }))
@@ -240,7 +263,7 @@ describe('board', () => {
     expect(screen.getByRole('button', { name: 'Remind me' })).toBeInTheDocument()
     const more = screen.getByRole('button', { name: 'More' })
     fireEvent.click(more)
-    expect(within(screen.getByRole('menu', { name: 'More' })).getAllByRole('menuitem').map((item) => item.getAttribute('aria-label'))).toEqual([
+    expect(within(screen.getByRole('menu', { name: 'More' })).getAllByRole('menuitem').map((item) => item.textContent)).toEqual([
       'Archive',
       'Change labels',
       'Colors',
@@ -292,10 +315,12 @@ describe('board', () => {
     expect(getComputedStyle(actions!).display).toBe('flex')
     expect(getComputedStyle(actions!).display).not.toBe('none')
     expect(getComputedStyle(actions!).position).toBe('static')
-    expect(getComputedStyle(actions!).gap).toBe('8px')
+    // Task 37.8: Keep's 4px between the round buttons, and the 40px row closes the card.
+    expect(getComputedStyle(actions!).gap).toBe('4px')
+    expect(getComputedStyle(actions!).height).toBe('40px')
     expect(getComputedStyle(card).paddingTop).toBe('12px')
     expect(getComputedStyle(card).paddingRight).toBe('16px')
-    expect(getComputedStyle(card).paddingBottom).toBe('12px')
+    expect(getComputedStyle(card).paddingBottom).toBe('0px')
     expect(getComputedStyle(card).paddingLeft).toBe('16px')
 
     const title = card.querySelector('.note-title')

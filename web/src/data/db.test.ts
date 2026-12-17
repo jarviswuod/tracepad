@@ -34,6 +34,7 @@ const expectedStores: Record<string, { keyPath: string | string[]; indexes: Reco
   noteVersions: { keyPath: 'id', indexes: { byNoteCreatedAt: ['noteId', 'createdAt'] } },
   checklistTicks: { keyPath: ['noteId', 'itemId'], indexes: {} },
   drafts: { keyPath: ['noteId', 'deviceId'], indexes: { byDeviceId: 'deviceId' } },
+  devices: { keyPath: 'id', indexes: {} },
   conflicts: { keyPath: 'id', indexes: { byNoteId: 'noteId' } },
   historyEvents: { keyPath: 'id', indexes: { byNoteOccurredAt: ['noteId', 'occurredAt'] } },
   labels: { keyPath: 'id', indexes: {} },

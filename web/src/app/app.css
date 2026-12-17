@@ -1,65 +1,184 @@
+/* Keep's top bar (task 37.5): 64px, a line along the bottom, and a shadow once the page scrolls. */
 .top-bar {
+  position: sticky;
+  top: 0;
+  z-index: 10;
   display: flex;
   align-items: center;
-  gap: 1rem;
-  padding: 0.75rem 1rem 0;
+  gap: 4px;
+  box-sizing: border-box;
+  height: 64px;
+  padding: 8px;
+  /* Task 37.11: clear a phone's notch and rounded corners. Browsers without env() keep the 8px above. */
+  height: calc(64px + env(safe-area-inset-top, 0px));
+  padding: calc(8px + env(safe-area-inset-top, 0px)) calc(8px + env(safe-area-inset-right, 0px)) 8px
+    calc(8px + env(safe-area-inset-left, 0px));
+  border-bottom: 1px solid var(--tp-border);
+  background: var(--tp-bg);
+}
+
+.top-bar.is-scrolled {
+  box-shadow: var(--tp-shadow-1);
 }
 
 .main-menu {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 3rem;
-  height: 3rem;
+  box-sizing: border-box;
+  width: 48px;
+  height: 48px;
   flex: none;
-  margin-left: -0.35rem;
+  margin: 0 0 0 4px;
+  padding: 12px;
   border: 0;
   border-radius: 50%;
   background: transparent;
-  color: #5f6368;
+  color: var(--tp-icon);
   cursor: pointer;
 }
 
 .main-menu:hover {
-  background: rgba(95, 99, 104, 0.08);
+  background: var(--tp-hover);
 }
 
 .top-bar h1 {
   display: flex;
   align-items: center;
   gap: 0.7rem;
-  margin: 0;
+  box-sizing: border-box;
+  width: 232px;
+  min-width: 0;
   flex: none;
-  min-width: 15rem;
-  max-width: 24rem;
+  margin: 0;
+  padding-left: 4px;
   font-size: 1.375rem;
   font-weight: 400;
   line-height: 1.2;
-  color: #3c4043;
+  color: var(--tp-text);
 }
 
+/* A page name in place of the logo. The logo keeps the h1's color (task 37.2). */
 .top-bar-title {
+  color: var(--tp-text-secondary);
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.brand-bulb {
+/* The logo on Notes. The wordmark takes the title's color through currentColor. */
+.brand-link {
   display: flex;
-  flex: none;
-  color: #fbbc04;
+  align-items: center;
+  gap: 8px;
+  color: inherit;
+  text-decoration: none;
 }
 
-.brand-bulb .icon {
-  width: 32px;
-  height: 32px;
-}
-
+/* The search fills the middle; the round buttons sit together at the right end. */
 .top-bar .search-row {
-  margin: 0;
   flex: 1 1 auto;
-  width: auto;
-  max-width: 48rem;
   min-width: 0;
+  margin: 0 auto 0 0;
+  padding-right: 16px;
+}
+
+.top-bar .settings-menu,
+.top-bar .account-menu {
+  margin-left: 0;
+}
+
+.sort-menu {
+  position: relative;
+  flex: none;
+}
+
+.top-bar button.header-button {
+  width: 48px;
+  height: 48px;
+  padding: 12px;
+  flex: none;
+  color: var(--tp-icon);
+}
+
+.top-bar button.header-button:hover:not(:disabled) {
+  background: var(--tp-hover);
+}
+
+/*
+ * Task 37.11's widths. The numbers live in src/ui/breakpoints.ts; keep these queries in step.
+ * Medium, 600px to 1023px: the h1 fits its content, a page name stops at 160px,
+ * and the search box keeps 200px.
+ */
+@media (min-width: 600px) and (max-width: 1023.98px) {
+  .top-bar h1 {
+    width: auto;
+  }
+  .top-bar-title {
+    max-width: 160px;
+  }
+  .top-bar .search-box {
+    min-width: 200px;
+  }
+}
+
+/* Narrow, under 600px (src/ui/breakpoints.ts): a 56px bar padded 4px, icons only. */
+@media (max-width: 599.98px) {
+  .top-bar {
+    gap: 0;
+    height: calc(56px + env(safe-area-inset-top, 0px));
+    padding: calc(4px + env(safe-area-inset-top, 0px)) calc(4px + env(safe-area-inset-right, 0px)) 4px
+      calc(4px + env(safe-area-inset-left, 0px));
+  }
+  .main-menu {
+    margin: 0;
+  }
+  .top-bar h1 {
+    flex: 1 1 auto;
+    width: auto;
+    font-size: 1.125rem;
+    font-weight: 400;
+  }
+  .top-bar .sync-status {
+    padding: 0 4px;
+  }
+}
+
+/* The search row replaces the bar's contents; the archived switch sits in a row under it. */
+.top-bar.is-searching {
+  flex-direction: column;
+  align-items: stretch;
+  height: auto;
+  padding: 0;
+  gap: 0;
+}
+.top-bar.is-searching .search-row.is-open {
+  flex: none;
+  box-sizing: border-box;
+  height: calc(56px + env(safe-area-inset-top, 0px));
+  margin: 0;
+  padding: calc(4px + env(safe-area-inset-top, 0px)) calc(4px + env(safe-area-inset-right, 0px)) 4px
+    calc(4px + env(safe-area-inset-left, 0px));
+  gap: 0;
+}
+
+/* More options (task 37.11) anchors its menu like Sort and Settings do. */
+.more-options-menu {
+  position: relative;
+  flex: none;
+}
+
+/* On medium (src/ui/breakpoints.ts) the compact header keeps the 64px bar, so its search row matches it. */
+@media (min-width: 600px) and (max-width: 1023.98px) {
+  .top-bar.is-searching .search-row.is-open {
+    height: calc(64px + env(safe-area-inset-top, 0px));
+    padding: calc(8px + env(safe-area-inset-top, 0px)) calc(8px + env(safe-area-inset-right, 0px)) 8px
+      calc(8px + env(safe-area-inset-left, 0px));
+  }
+}
+
+/* The compact header's icons sit together at the right end, as the full header's do. */
+.top-bar.is-compact .search-open-button {
+  margin-left: auto;
 }

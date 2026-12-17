@@ -60,7 +60,7 @@ test('types steadily while a draft saves and keeps every keystroke in order', as
   await expect(body).toHaveValue(first)
   const unsaved = page.getByLabel('Unsaved')
   await expect(unsaved).toBeVisible()
-  await expect(unsaved).toHaveCSS('background-color', 'rgb(154, 160, 166)')
+  await expect(unsaved).toHaveCSS('background-color', 'rgb(138, 147, 166)')
   await expect(page.getByRole('dialog')).toHaveCount(0)
   await expect(page.getByRole('alert')).toHaveCount(0)
 

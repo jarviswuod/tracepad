@@ -14,21 +14,27 @@ async function lineHeightRatio(locator: Locator): Promise<number> {
   })
 }
 
+/** Task 37.9: the open note's chip is Keep's 12px chip too. */
 async function expectChipBox(locator: Locator) {
-  expect(await fontRem(locator)).toBeCloseTo(0.9, 2)
-  expect(await lineHeightRatio(locator)).toBeCloseTo(1.2, 2)
-  await expect(locator).toHaveCSS('padding-top', '4px')
-  await expect(locator).toHaveCSS('padding-bottom', '4px')
-  await expect(locator).toHaveCSS('padding-left', '8px')
-  await expect(locator).toHaveCSS('padding-right', '8px')
+  await expectCardChipBox(locator)
 }
 
+/** Task 37.8: Keep's 12px chip on a card, 24px tall, padded 0 10px. */
+async function expectCardChipBox(locator: Locator) {
+  expect(await fontRem(locator)).toBeCloseTo(0.75, 2)
+  await expect(locator).toHaveCSS('font-weight', '500')
+  await expect(locator).toHaveCSS('height', '24px')
+  await expect(locator).toHaveCSS('padding-top', '0px')
+  await expect(locator).toHaveCSS('padding-left', '10px')
+  await expect(locator).toHaveCSS('padding-right', '10px')
+  await expect(locator).toHaveCSS('border-radius', '12px')
+}
 async function leaveNote(page: Page) {
   await page.getByRole('heading', { name: 'Tracepad' }).click()
   await expect(page.getByLabel('Title')).toHaveCount(0)
 }
 
-test('note title, body, and label chips keep their sizes in the create box and the open note', async ({
+test('note title, body, and label chips have their sizes on the card, in the create box and in the open note', async ({
   page,
 }) => {
   await page.goto('/')
@@ -37,10 +43,12 @@ test('note title, body, and label chips keep their sizes in the create box and t
   const createBody = page.getByLabel('Body')
   await expect(createTitle).toBeVisible()
 
-  expect(await fontRem(createTitle)).toBeCloseTo(1.2, 2)
+  // Task 37.8: the create box uses Keep's sizes. Task 37.9 sets the open note's.
+  expect(await fontRem(createTitle)).toBeCloseTo(1, 2)
   await expect(createTitle).toHaveCSS('font-weight', '500')
-  expect(await fontRem(createBody)).toBeCloseTo(1, 2)
-  expect(await lineHeightRatio(createBody)).toBeCloseTo(1.5, 2)
+  await expect(createTitle).toHaveCSS('line-height', '24px')
+  expect(await fontRem(createBody)).toBeCloseTo(0.875, 2)
+  await expect(createBody).toHaveCSS('line-height', '20px')
 
   await createTitle.focus()
   expect(await createTitle.evaluate((el) => getComputedStyle(el).outlineStyle)).toBe('none')
@@ -62,18 +70,20 @@ test('note title, body, and label chips keep their sizes in the create box and t
   await expect(card).toBeVisible()
   const cardTitle = card.locator('.note-title')
   const preview = card.locator('.note-preview')
-  expect(await fontRem(cardTitle)).toBeCloseTo(1.2, 2)
+  expect(await fontRem(cardTitle)).toBeCloseTo(1, 2)
   await expect(cardTitle).toHaveCSS('font-weight', '500')
-  expect(await fontRem(preview)).toBeCloseTo(1, 2)
-  expect(await lineHeightRatio(preview)).toBeCloseTo(1.5, 2)
+  await expect(cardTitle).toHaveCSS('line-height', '24px')
+  expect(await fontRem(preview)).toBeCloseTo(0.875, 2)
+  await expect(preview).toHaveCSS('line-height', '20px')
 
   await card.click()
   const dialog = page.getByRole('dialog', { name: 'Note' })
   const openTitle = dialog.getByLabel('Title')
   const openBody = dialog.getByLabel('Body')
   await expect(openTitle).toHaveValue('Groceries')
-  expect(await fontRem(openTitle)).toBeCloseTo(1.2, 2)
-  await expect(openTitle).toHaveCSS('font-weight', '500')
+  expect(await fontRem(openTitle)).toBeCloseTo(1.375, 2)
+  await expect(openTitle).toHaveCSS('font-weight', '400')
+  await expect(openTitle).toHaveCSS('line-height', '28px')
   expect(await fontRem(openBody)).toBeCloseTo(1, 2)
   expect(await lineHeightRatio(openBody)).toBeCloseTo(1.5, 2)
   await openTitle.focus()
@@ -99,23 +109,25 @@ test('note title, body, and label chips keep their sizes in the create box and t
   await yellow.click()
   await expect(yellow).toHaveAttribute('aria-pressed', 'true')
   await yellow.focus()
+  // Task 37.10: a 2px --tp-accent border marks the chosen color.
   const ring = await yellow.evaluate((el) => {
     const style = getComputedStyle(el)
-    return { style: style.outlineStyle, width: style.outlineWidth, color: style.outlineColor }
+    return { style: style.borderTopStyle, width: style.borderTopWidth, color: style.borderTopColor }
   })
   expect(ring.style).toBe('solid')
   expect(ring.width).toBe('2px')
-  expect(ring.color).toBe('rgb(26, 115, 232)')
+  expect(ring.color).toBe('rgb(245, 165, 36)')
 
   await dialog.getByRole('button', { name: 'Close', exact: true }).click()
   await expect(dialog).toHaveCount(0)
 
   const cardChip = card.locator('.note-chip')
   await expect(cardChip).toHaveText('Work')
-  await expectChipBox(cardChip)
+  await expectCardChipBox(cardChip)
 
   const notes = page.getByRole('navigation', { name: 'Views' }).getByRole('button', { name: 'Notes', exact: true })
-  expect(await fontRem(notes)).toBeCloseTo(1, 2)
+  // Task 37.7: side rows are 0.875rem, as in Keep.
+  expect(await fontRem(notes)).toBeCloseTo(0.875, 2)
 
   await page.getByRole('button', { name: 'Edit labels', exact: true }).click()
   const editing = page.getByRole('dialog', { name: 'Edit labels' })

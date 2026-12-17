@@ -18,6 +18,7 @@ Always write tests for the feature you're building, before or alongside the code
 ```
 
 **Done when:**
+
 - Unit tests with a mock server (OkHttp MockWebServer) and the contract fixtures: push, pull, partial retry, bookmark safety, conflict detection.
 - A manual check against the local server: a web note appears on the phone, and the reverse.
 - `./tests/run-all.sh` exits 0.

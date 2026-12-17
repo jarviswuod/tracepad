@@ -19,5 +19,6 @@ Always write tests for the feature you're building, before or alongside the code
 ```
 
 **Done when:**
+
 - Server tests: pull after 0 returns everything, pull after a bookmark returns only newer rows, paging, tombstones included, "bookmark too old", sync_state updated, another user's rows never returned.
 - `./tests/run-all.sh` exits 0.

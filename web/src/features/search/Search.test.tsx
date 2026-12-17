@@ -8,8 +8,10 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { MemoryRouter, Router, UNSAFE_createMemoryHistory, useLocation } from 'react-router-dom'
 import { AppHeader } from '../../app/AppShell'
 import { AppRoutes } from '../../app/AppRoutes'
+import { BoardSettingsProvider } from '../board/boardSettings'
 import { openTracepadDb, type TracepadDatabase } from '../../data/db'
 import type { Note, NoteVersion, Reminder } from '../../domain/types'
+import { themeCssText } from '../../test/themeCss'
 
 const opened: TracepadDatabase[] = []
 const names: string[] = []
@@ -71,8 +73,10 @@ async function store(db: TracepadDatabase, row: Note, text: { title: string; bod
 async function renderHome(db: TracepadDatabase, path = '/home') {
   render(
     <MemoryRouter initialEntries={[path]}>
-      <AppHeader />
-      <AppRoutes db={db} />
+      <BoardSettingsProvider>
+        <AppHeader />
+        <AppRoutes db={db} />
+      </BoardSettingsProvider>
     </MemoryRouter>,
   )
   await waitFor(() => expect(screen.getByRole('button', { name: 'Take a note' })).toBeEnabled())
@@ -129,7 +133,7 @@ function installBoardCss() {
   if (document.getElementById('tracepad-board-css')) return
   const style = document.createElement('style')
   style.id = 'tracepad-board-css'
-  style.textContent = `${boardCssText}\n${modalCssText}`
+  style.textContent = `${themeCssText}\n${boardCssText}\n${modalCssText}`
   document.head.appendChild(style)
 }
 
@@ -139,7 +143,8 @@ function expectArchivedBar(parent: HTMLElement) {
   expect(bar).not.toBeNull()
   expect(parent.firstElementChild).toBe(bar)
   const style = getComputedStyle(bar!)
-  expect(style.backgroundColor).toBe('rgb(26, 115, 232)')
+  // --tp-accent: amber #F5A524.
+  expect(style.backgroundColor).toBe('rgb(245, 165, 36)')
   expect(style.height).toBe('3px')
   const barBox = bar!.getBoundingClientRect()
   const parentBox = parent.getBoundingClientRect()
@@ -467,7 +472,7 @@ describe('search', () => {
     }
   })
 
-  it('puts a blue bar across an archived search result and its open modal', async () => {
+  it('puts an amber bar across an archived search result and its open modal', async () => {
     const db = await open()
     await store(db, note('market'), { title: 'Market', body: 'Fresh apples' })
     await store(db, note('orchard', { isArchived: true }), { title: 'Orchard', body: 'Dried apples' })
@@ -484,7 +489,7 @@ describe('search', () => {
     expect(normal.querySelector('.note-archived-bar')).toBeNull()
     expect(normal).not.toHaveTextContent('Archived')
 
-    fireEvent.click(screen.getByRole('button', { name: 'List' }))
+    fireEvent.click(screen.getByRole('button', { name: 'List view' }))
     expect(screen.getByRole('list', { name: 'Board' })).toHaveAttribute('data-layout', 'list')
     expectArchivedBar(screen.getByRole('button', { name: 'Orchard, Dried apples' }))
     expect(screen.getByRole('button', { name: 'Market, Fresh apples' }).querySelector('.note-archived-bar')).toBeNull()

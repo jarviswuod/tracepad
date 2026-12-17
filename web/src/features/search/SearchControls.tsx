@@ -19,8 +19,16 @@ function address(pathname: string, query: string, hash: string): string {
  * The search box in the top bar. The address is the memory the board reads.
  * The box keeps the letters as they are typed, then the address catches up.
  * On a history page, typing opens Notes instead of searching that page.
+ * On a narrow screen it is the search row (task 37.11); closing the row clears the search,
+ * dropping both params the way changing page does (task 14.3).
  */
-export function SearchControls() {
+export function SearchControls({
+  variant = 'box',
+  onClose,
+}: {
+  variant?: 'box' | 'row'
+  onClose?: () => void
+} = {}) {
   const location = useLocation()
   const navigate = useNavigate()
   const url = readSearchQuery(location.search)
@@ -91,5 +99,30 @@ export function SearchControls() {
     )
   }
 
-  return <SearchBar query={text} includeArchived={includeArchived} onQuery={onQuery} onIncludeArchived={onIncludeArchived} />
+  function closeSearch() {
+    const loc = locationRef.current
+    const current = readSearchQuery(loc.search)
+    // The address can lag the box while the router catches up, so the box counts too.
+    const searched = current.text !== '' || current.includeArchived || textRef.current !== '' || archivedRef.current
+    setText('')
+    setIncludeArchived(false)
+    textRef.current = ''
+    archivedRef.current = false
+    pushedHome.current = false
+    if (searched) {
+      publish(loc.pathname, writeSearchQuery(loc.search, { text: '', includeArchived: false }), true, loc.state, loc.hash)
+    }
+    onClose?.()
+  }
+
+  return (
+    <SearchBar
+      query={text}
+      includeArchived={includeArchived}
+      onQuery={onQuery}
+      onIncludeArchived={onIncludeArchived}
+      variant={variant}
+      onClose={closeSearch}
+    />
+  )
 }

@@ -1,10 +1,13 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
+import { chooseSort, currentSort } from './boardHeader'
 
-test.use({ viewport: { width: 900, height: 1000 } })
+test.use({ viewport: { width: 1000, height: 1000 } })
 
 test('grid packs by height, drag order survives reload, and list stays one column', async ({ page }) => {
   test.setTimeout(90_000)
   await page.goto('/')
+  // 1000px is medium (task 37.11), where the side list starts on the rail. Opening it keeps two columns.
+  await page.getByRole('button', { name: 'Main menu', exact: true }).click()
 
   const longBody = 'Alpha long note. '.repeat(30).trim()
   await createNote(page, 'Long', longBody)
@@ -20,41 +23,41 @@ test('grid packs by height, drag order survives reload, and list stays one colum
   const longBox = await long.boundingBox()
   expect(laterBox && longBox && laterBox.height < longBox.height).toBe(true)
 
-  await page.getByRole('button', { name: 'List', exact: true }).click()
+  await page.getByRole('button', { name: 'List view', exact: true }).click()
   await expect.poll(() => columnCount(page)).toBe(1)
   const beforeDrag = await cardLabels(page)
   await drag(page, short, later)
   await expect.poll(() => cardLabels(page)).toEqual(beforeDrag)
-  await expect(page.getByLabel('Sort')).toHaveValue('edited')
+  await expect.poll(() => currentSort(page)).toBe('edited')
 
-  await page.getByRole('button', { name: 'Grid', exact: true }).click()
+  await page.getByRole('button', { name: 'Grid view', exact: true }).click()
   await later.click()
   await expect(page.getByLabel('Title')).toHaveValue('Later')
   await page.getByRole('dialog', { name: 'Note' }).getByRole('button', { name: 'Close' }).click()
   await expect(page.getByLabel('Title')).toHaveCount(0)
 
-  await page.getByLabel('Search').fill('Alpha')
+  await page.getByRole('searchbox', { name: 'Search' }).fill('Alpha')
   const whileSearching = await cardLabels(page)
   await expect.poll(() => cardLabels(page)).toHaveLength(3)
   await drag(page, short, later)
   await expect.poll(() => cardLabels(page)).toEqual(whileSearching)
-  await expect(page.getByLabel('Sort')).toHaveValue('edited')
-  await page.getByLabel('Search').fill('')
+  await expect.poll(() => currentSort(page)).toBe('edited')
+  await page.getByRole('searchbox', { name: 'Search' }).fill('')
   // A hovered card grows to fit its action row, so the pointer has to leave first.
   await page.mouse.move(0, 0)
 
   await expect.poll(async () => packed(later, short, long)).toBe(true)
   await drag(page, short, later)
-  await expect(page.getByLabel('Sort')).toHaveValue('custom')
+  await expect.poll(() => currentSort(page)).toBe('custom')
   await expect.poll(() => cardLabels(page)).not.toEqual(['Later, Alpha yo', 'Short, Alpha hi', `Long, ${longBody}`])
   const customOrder = await cardLabels(page)
   expect(customOrder[0]).toMatch(/^Short,/)
 
   await page.reload()
-  await expect(page.getByLabel('Sort')).toHaveValue('custom')
+  await expect.poll(() => currentSort(page)).toBe('custom')
   await expect.poll(() => cardLabels(page)).toEqual(customOrder)
 
-  await page.getByLabel('Sort').selectOption('edited')
+  await chooseSort(page, 'edited')
   await expect.poll(() => cardLabels(page)).toEqual(['Later, Alpha yo', 'Short, Alpha hi', `Long, ${longBody}`])
   await long.click()
   await page.getByLabel('Body').fill('Alpha edited')

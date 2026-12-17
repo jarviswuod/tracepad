@@ -1,8 +1,10 @@
 import { cleanup, render, screen } from '@testing-library/react'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { installThemeCss } from '../../test/themeCss'
 import { SavingDot, savingDotState } from './SavingDot'
 
 afterEach(() => cleanup())
+beforeEach(() => installThemeCss())
 
 describe('saving dot', () => {
   it('shows a grey dot while keystrokes are unsaved', () => {
@@ -10,7 +12,8 @@ describe('saving dot', () => {
     const dot = screen.getByLabelText('Unsaved')
     expect(dot).toHaveAttribute('data-saving', 'unsaved')
     expect(dot).toHaveClass('saving-dot-unsaved')
-    expect(getComputedStyle(dot).backgroundColor).toBe('rgb(154, 160, 166)')
+    // --tp-saving-dot: #8A93A6.
+    expect(getComputedStyle(dot).backgroundColor).toBe('rgb(138, 147, 166)')
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   })
@@ -29,7 +32,7 @@ describe('saving dot', () => {
     expect(dot).toHaveAttribute('data-saving', 'pending')
     expect(dot).toHaveClass('saving-dot-pending')
     expect(getComputedStyle(dot).backgroundColor).toBe('rgba(0, 0, 0, 0)')
-    expect(getComputedStyle(dot).borderTopColor).toBe('rgb(154, 160, 166)')
+    expect(getComputedStyle(dot).borderTopColor).toBe('rgb(138, 147, 166)')
     expect(screen.queryByLabelText('Unsaved')).not.toBeInTheDocument()
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
